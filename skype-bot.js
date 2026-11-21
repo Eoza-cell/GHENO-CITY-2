@@ -31,6 +31,34 @@ let reconnectTimer = null;
 let reconnectAttempts = 0;
 let reconnectScheduled = false;
 let undecryptableCount = 0;
+
+// Baileys peut fournir un JID LID (@lid) avec son numéro associé dans
+// remoteJidAlt/participantAlt. On conserve le LID d'origine pour le diagnostic,
+// mais on utilise le numéro WhatsApp lorsque Baileys le fournit.
+function normalizeIncomingJid(message) {
+    const key = message?.key;
+    if (!key) return;
+
+    if (key.remoteJid?.endsWith('@lid') && key.remoteJidAlt?.endsWith('@s.whatsapp.net')) {
+        key.remoteJidLid = key.remoteJid;
+        key.remoteJid = key.remoteJidAlt;
+    }
+
+    if (key.participant?.endsWith('@lid') && key.participantAlt?.endsWith('@s.whatsapp.net')) {
+        key.participantLid = key.participant;
+        key.participant = key.participantAlt;
+    }
+
+    // Compatibilité avec les variantes PN déjà exposées par Baileys 6.x.
+    if (key.participant?.endsWith('@lid') && key.participantPn?.endsWith('@s.whatsapp.net')) {
+        key.participantLid = key.participant;
+        key.participant = key.participantPn;
+    }
+    if (key.remoteJid?.endsWith('@lid') && key.senderPn?.endsWith('@s.whatsapp.net')) {
+        key.remoteJidLid = key.remoteJid;
+        key.remoteJid = key.senderPn;
+    }
+}
 let authResetAttempts = 0;
 const MAX_RECONNECT_DELAY = 60000;
 
@@ -435,7 +463,7 @@ async function connectToWhatsApp() {
     console.log(`[WA-IN] upsert type=${m?.type || 'unknown'} count=${batch.length}`);
     for (const message of batch) {
         const key = message?.key || {};
-        console.log(`[WA-IN] id=${key.id || 'n/a'} fromMe=${Boolean(key.fromMe)} remote=${key.remoteJid || 'n/a'} participant=${key.participant || 'n/a'} content=${Boolean(message?.message)}`);
+        console.log(`[WA-IN] id=${key.id || 'n/a'} fromMe=${Boolean(key.fromMe)} remote=${key.remoteJid || 'n/a'} remoteAlt=${key.remoteJidAlt || 'n/a'} participant=${key.participant || 'n/a'} participantAlt=${key.participantAlt || 'n/a'} content=${Boolean(message?.message)}`);
         messageQueue.add(async () => {
             try {
                 if (!message.message) {
@@ -447,6 +475,7 @@ async function connectToWhatsApp() {
                     return;
                 }
 
+                normalizeIncomingJid(message);
                 const jid = getJid(message);
                 if (!jid) {
                     console.warn(`[WA-IN] Message ignoré : expéditeur/JID introuvable (id=${key.id || 'n/a'}).`);
