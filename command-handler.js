@@ -318,6 +318,7 @@ function createStatusBar(current, max, filledChar = '▰', emptyChar = '▱', le
 const profileCommand = async (sock, message) => {
   const jid = getJid(message);
   const player = await Player.findOne({ where: { whatsappId: jid } });
+  console.log(`[FREE ACTION 2] trace=${freeActionTraceId} player=${player?.name || 'NOT_REGISTERED'} mode=${player?.mode || 'n/a'}`);
   const replyJid = message.key.remoteJid;
 
   if (!player) {
@@ -3456,6 +3457,9 @@ async function handleCommand(sock, message, downloadMediaMessage) {
   const replyJid = message.key.remoteJid;
   const senderName = message.pushName || jid;
 
+  const freeActionTraceId = String(message.key.id || Date.now());
+  console.log(`[FREE ACTION 1] trace=${freeActionTraceId} message parsed from=${jid} text="${String(messageText).slice(0, 180)}"`);
+
   console.log(`[MSG] From "${senderName}" (${jid}) in ${replyJid}: "${messageText}"`);
 
   const player = await Player.findOne({ where: { whatsappId: jid } });
@@ -3623,12 +3627,15 @@ async function handleCommand(sock, message, downloadMediaMessage) {
 
   // Handle free RP action for all non-command messages when player is registered and not sleeping
   if (player && player.mode !== 'sleep' && !messageText.startsWith('/')) {
+    console.log(`[FREE ACTION 3] trace=${freeActionTraceId} ROUTE_MATCHED`);
     try {
-        await handleFreeAction(sock, message, player, messageText);
+        console.log(`[FREE ACTION 3] trace=${freeActionTraceId} calling handleFreeAction`);
+        await handleFreeAction(sock, message, player, messageText, freeActionTraceId);
+        console.log(`[FREE ACTION 5] trace=${freeActionTraceId} handleFreeAction resolved`);
     } catch (error) {
       // Keep the full stack in Render logs: the user-facing fallback must not hide
       // which database/model/context operation failed before narration started.
-      console.error('[FREE ACTION FATAL]', {
+      console.error('[FREE ACTION ROUTER ERROR]', { trace: freeActionTraceId,
         player: player?.name,
         playerId: player?.whatsappId,
         location: player?.location,
