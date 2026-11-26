@@ -318,7 +318,6 @@ function createStatusBar(current, max, filledChar = '▰', emptyChar = '▱', le
 const profileCommand = async (sock, message) => {
   const jid = getJid(message);
   const player = await Player.findOne({ where: { whatsappId: jid } });
-  console.log(`[FREE ACTION 2] trace=${freeActionTraceId} player=${player?.name || 'NOT_REGISTERED'} mode=${player?.mode || 'n/a'}`);
   const replyJid = message.key.remoteJid;
 
   if (!player) {
@@ -3463,6 +3462,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
   console.log(`[MSG] From "${senderName}" (${jid}) in ${replyJid}: "${messageText}"`);
 
   const player = await Player.findOne({ where: { whatsappId: jid } });
+  console.log(`[FREE ACTION 2] trace=${freeActionTraceId} player=${player?.name || 'NOT_REGISTERED'} mode=${player?.mode || 'n/a'}`);
 
   // Handle sleep blocking logic
   if (player && (player.mode === 'sleep' || sleepingPlayers.has(player.whatsappId))) {
