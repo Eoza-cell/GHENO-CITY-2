@@ -1577,6 +1577,46 @@ ${infiniteRPState}
 
   try {
     let content = await callAI(systemPrompt, fullPrompt, { jsonMode: false, playerAction: actionText });
+
+    // FREE ACTION must accept both plain narration and structured JSON accidentally
+    // returned by a provider. Never let an object reach String.replace()/match().
+    const extractNarrative = (value) => {
+        if (value == null) return '';
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (!trimmed) return '';
+            const unfenced = trimmed
+                .replace(/^\x60{3}(?:json)?\s*/i, '')
+                .replace(/\s*\x60{3}$/i, '')
+                .trim();
+            if ((unfenced.startsWith('{') && unfenced.endsWith('}')) ||
+                (unfenced.startsWith('[') && unfenced.endsWith(']'))) {
+                try {
+                    return extractNarrative(JSON.parse(unfenced));
+                } catch (_) {
+                    return trimmed;
+                }
+            }
+            return trimmed;
+        }
+        if (Array.isArray(value)) {
+            return value.map(extractNarrative).filter(Boolean).join('\n\n');
+        }
+        if (typeof value === 'object') {
+            const candidates = [
+                value.narration, value.narrative, value.response,
+                value.content, value.text, value.message, value.output
+            ];
+            for (const candidate of candidates) {
+                const extracted = extractNarrative(candidate);
+                if (extracted) return extracted;
+            }
+            return '';
+        }
+        return String(value);
+    };
+
+    content = extractNarrative(content);
     if (!content) {
         content = "⚠️ *Le moteur de narration est temporairement indisponible.* Ton action et ta position ont été conservées : aucune téléportation ni modification fictive du monde n'a été appliquée.";
     }
