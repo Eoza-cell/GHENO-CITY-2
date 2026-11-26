@@ -630,7 +630,9 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     return { playersToUpdate, feedbackList };
 }
 
-async function handleFreeAction(sock, message, player, actionText) {
+async function handleFreeAction(sock, message, player, actionText, traceId = null) {
+  traceId = String(traceId || message.key?.id || Date.now());
+  console.log(`[FREE ACTION 3] trace=${traceId} ENTER handleFreeAction player=${player?.name} action="${String(actionText).slice(0, 180)}"`);
   const jid = message.key.remoteJid;
   const survivalWarnings = [];
 
@@ -1576,7 +1578,9 @@ ${infiniteRPState}
 11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.`;
 
   try {
+    console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
     let content = await callAI(systemPrompt, fullPrompt, { jsonMode: false, playerAction: actionText });
+    console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_RESOLVED type=${typeof content} chars=${typeof content === 'string' ? content.length : 'n/a'} empty=${content == null || content === ''}`);
 
     // FREE ACTION must accept both plain narration and structured JSON accidentally
     // returned by a provider. Never let an object reach String.replace()/match().
@@ -1849,7 +1853,9 @@ ${infiniteRPState}
         messagePayload.image = visualBuffer;
         messagePayload.caption = finalMsg;
     }
+    console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${targetChatJid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
     await sock.sendMessage(targetChatJid, messagePayload);
+    console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
 
     // Generate and send custom scene image asynchronously in the background as a follow-up to the active chat session
     if (imagePromptText) {
@@ -1879,6 +1885,7 @@ ${infiniteRPState}
     }
 
   } catch (error) {
+    console.error('[FREE ACTION INTERNAL ERROR]', { trace: traceId, player: player?.name, action: String(actionText).slice(0, 180), message: error?.message || String(error), stack: error?.stack || 'No stack available' });
     console.error('[AI/EMPERO] Erreur du moteur de narration:', error);
     await sock.sendMessage(jid, { text: "Erreur critique du MJ. L'action n'a pas pu être traitée." });
   }
