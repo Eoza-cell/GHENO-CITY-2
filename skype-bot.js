@@ -32,6 +32,7 @@ let reconnectAttempts = 0;
 let reconnectScheduled = false;
 // Un 401 LoggedOut est définitif pour ce processus : aucune reconnexion automatique.
 let authRejected = false;
+let authRecoveryAttempted = false;
 let undecryptableCount = 0;
 
 // Baileys peut fournir un JID LID (@lid) avec son numéro associé dans
@@ -339,7 +340,9 @@ async function connectToWhatsApp() {
             if (!sock.authState.creds.registered) await requestAndShowCode();
         }
         if (update.connection === 'connecting' && !sock.authState.creds.registered) {
-            console.log('[AUTH] Socket en cours de connexion. En attente de l’événement qr avant de demander le code.');
+            console.log('[AUTH] Socket en cours de connexion. Demande du code après le délai de stabilisation Baileys.');
+            // En mode pairing-code, l'événement QR n'est pas garanti : attendre le handshake initial.
+            schedulePairingRequest(1500);
         }
         if (update.connection === 'open') {
             if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
@@ -382,13 +385,34 @@ async function connectToWhatsApp() {
       if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
 
       if (isLoggedOut) {
-          authRejected = true;
           authResetAttempts += 1;
           if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
           reconnectScheduled = false;
-          console.error('[AUTH] 401 LoggedOut : WhatsApp a rejeté les credentials. ARRÊT des reconnexions automatiques.');
-          console.error('[AUTH] Aucun pairing code ne sera généré sur cette session rejetée. Vérifie/nettoie l’authentification de façon contrôlée avant un redémarrage manuel.');
-          // Ne jamais effacer automatiquement Creds : la base contient l'auth persistante.
+
+          if (!authRecoveryAttempted) {
+              // La table Creds ne contient que l'état d'auth Baileys (creds + clés Signal).
+              // Une seule récupération automatique : préserver toutes les tables du jeu.
+              authRecoveryAttempted = true;
+              authRejected = false;
+              console.error('[AUTH] 401 LoggedOut : tentative unique de récupération avec une session Baileys vierge.');
+              try {
+                  const removed = await Creds.destroy({ where: {} });
+                  console.warn(`[AUTH] ${removed} entrée(s) de la table Creds supprimée(s). Aucune donnée de joueur/monde touchée.`);
+                  setTimeout(() => {
+                      if (!isWhatsAppConnected) connectToWhatsApp().catch(error => {
+                          console.error('[AUTH] Échec du redémarrage après nettoyage:', error.message);
+                          authRejected = true;
+                      });
+                  }, 2000);
+              } catch (error) {
+                  authRejected = true;
+                  console.error('[AUTH] Impossible de nettoyer uniquement Creds :', error.message);
+              }
+              return;
+          }
+
+          authRejected = true;
+          console.error('[AUTH] Second 401 après session vierge : arrêt définitif des reconnexions. Vérifier l’état du compte/appareils liés et les restrictions WhatsApp.');
           return;
       }
 
