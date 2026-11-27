@@ -407,10 +407,7 @@ async function connectToWhatsApp() {
             if (!sock.authState.creds.registered) await requestAndShowCode();
         }
         if (update.connection === 'connecting' && !sock.authState.creds.registered) {
-            console.log('[AUTH] Événement connecting reçu : vérification de la demande de pairage.');
-            // La demande est lancée dès la création du socket (voir plus bas).
-            // Ce petit filet ne sert qu'en cas d'échec transitoire avant fermeture.
-            schedulePairingRequest(250);
+            console.log('[AUTH] Socket en cours de connexion. En attente de l’événement qr avant de demander le code.');
         }
         if (update.connection === 'open') {
             if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
@@ -420,11 +417,10 @@ async function connectToWhatsApp() {
         }
     });
 
-    // Baileys accepte la demande de code dès l'initialisation du socket.
-    // Ne pas attendre 1,2 à 4 secondes : WhatsApp peut fermer le handshake
-    // (401) avant que le timer ne s'exécute.
-    console.log('[AUTH] Lancement immédiat de la demande de code de pairage.');
-    void requestAndShowCode();
+    // La documentation Baileys recommande d'attendre l'événement "qr".
+    // Cet événement confirme que la connexion initiale est prête pour le pairage.
+    // requestAndShowCode() est appelé uniquement depuis le gestionnaire update.qr.
+    console.log('[AUTH] Demande de code armée : attente de l’événement qr.');
   }
 
   sock.ev.on('connection.update', async (update) => {
