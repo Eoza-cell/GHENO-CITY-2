@@ -1893,7 +1893,7 @@ ${infiniteRPState}
   } catch (fatalError) {
     console.error('[FREE ACTION FATAL]', { trace: traceId, player: player?.name, action: String(actionText).slice(0, 180), message: fatalError?.message || String(fatalError), stack: fatalError?.stack || 'No stack available' });
     try {
-      await sock.sendMessage(jid, { text: `⚠️ Erreur du moteur d'action : ${String(fatalError?.message || fatalError).slice(0, 200)}\\n(Ton personnage et sa position sont conservés.)` });
+      await sock.sendMessage(jid, { text: `⚠️ Erreur du moteur d'action : ${String(fatalError?.message || fatalError).slice(0, 200)}\n(Ton personnage et sa position sont conservés.)` });
     } catch (sendError) {
       console.error('[FREE ACTION FATAL] Impossible d’envoyer le message de secours:', sendError?.stack || sendError);
     }
