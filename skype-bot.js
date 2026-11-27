@@ -288,13 +288,14 @@ async function connectToWhatsApp() {
       const { Op } = require('sequelize');
       const sigMarker = await Creds.findOne({ where: { key: 'signal-reset-marker' } });
       if (!sigMarker || sigMarker.value !== signalResetToken) {
+          // Nettoyage exhaustif des clés d'authentification résiduelles :
+          // on conserve uniquement le snapshot principal et les marqueurs de reset.
+          // Les tables joueurs/monde/quêtes ne sont jamais touchées.
           const removed = await Creds.destroy({
               where: {
-                  [Op.or]: [
-                      { key: { [Op.like]: 'session-%' } },
-                      { key: { [Op.like]: 'sender-key-%' } },
-                      { key: { [Op.like]: 'sender-key-memory-%' } }
-                  ]
+                  key: {
+                      [Op.notIn]: ['creds', 'reset-marker', 'signal-reset-marker']
+                  }
               }
           });
           await Creds.upsert({ key: 'signal-reset-marker', value: signalResetToken });
