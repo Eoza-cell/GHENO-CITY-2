@@ -10,7 +10,6 @@ const pino = require('pino');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { default: PQueue } = require('p-queue');
 const { Sequelize } = require('sequelize');
 const { setupDatabase, Creds } = require('./database');
@@ -157,7 +156,6 @@ const server = http.createServer(async (req, res) => {
             commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
             branch: process.env.RENDER_GIT_BRANCH || 'unknown',
             connected: isWhatsAppConnected,
-            whatsappLeader: whatsappLeaderLockAcquired ? 'owner' : 'standby',
             database: /^(1|true|yes)$/i.test(process.env.LOCAL_DATABASE || '') || !(process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.AIVEN_DATABASE_URL) ? 'sqlite-local' : 'postgres-configured'
         }));
     }
@@ -177,76 +175,7 @@ const server = http.createServer(async (req, res) => {
 });
 const PORT = process.env.PORT || 3005;
 
-// Une seule instance Baileys doit manipuler les clés Signal d'un compte.
-// Le verrou PostgreSQL est détenu par une connexion dédiée pendant toute la vie
-// du processus (un verrou advisory lié à la session PG, pas au pool Sequelize).
-let whatsappLeaderLockClient = null;
-let whatsappLeaderLockAcquired = false;
-
-async function acquireWhatsAppLeaderLock() {
-    const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.AIVEN_DATABASE_URL;
-    if (!databaseUrl) {
-        throw new Error('[WA-LOCK] PostgreSQL requis pour protéger la session WhatsApp contre les instances concurrentes.');
-    }
-
-    const { Client } = require('pg');
-    let lockConnectionString = databaseUrl;
-    try {
-        const parsedUrl = new URL(databaseUrl);
-        parsedUrl.searchParams.delete('sslmode');
-        lockConnectionString = parsedUrl.toString();
-    } catch {}
-    const client = new Client({
-        connectionString: lockConnectionString,
-        ssl: { rejectUnauthorized: false },
-        keepAlive: true,
-        connectionTimeoutMillis: 20000,
-        application_name: `GHENO-CITY-2-WA-LOCK-${process.env.RENDER_INSTANCE_ID || os.hostname()}-${process.pid}`
-    });
-    client.on('error', (error) => {
-        console.error('[WA-LOCK] Connexion du verrou perdue : arrêt immédiat pour éviter deux sockets WhatsApp actifs.', error.message);
-        process.exit(1);
-    });
-    await client.connect();
-    whatsappLeaderLockClient = client;
-
-    while (!whatsappLeaderLockAcquired) {
-        const result = await client.query(
-            'SELECT pg_try_advisory_lock($1, $2) AS locked',
-            [20261117, 1]
-        );
-        whatsappLeaderLockAcquired = result.rows?.[0]?.locked === true;
-        if (whatsappLeaderLockAcquired) {
-            console.log('[WA-LOCK] Verrou exclusif obtenu : cette instance est la seule autorisée à ouvrir WhatsApp.');
-            break;
-        }
-        try {
-            const holders = await client.query(
-                `SELECT a.pid, a.application_name, a.client_addr, a.state,
-                        to_char(a.backend_start, 'YYYY-MM-DD HH24:MI:SS') AS backend_start
-                 FROM pg_locks l
-                 JOIN pg_stat_activity a ON a.pid = l.pid
-                 WHERE l.locktype = 'advisory'
-                   AND l.classid = 20261117::oid
-                   AND l.objid = 1::oid
-                   AND l.granted = true
-                   AND a.pid <> pg_backend_pid()`
-            );
-            if (holders.rows?.length) {
-                for (const holder of holders.rows) {
-                    console.error('[WA-LOCK] Verrou détenu par un autre processus :', JSON.stringify(holder));
-                }
-            } else {
-                console.warn('[WA-LOCK] Verrou occupé mais propriétaire non visible dans pg_stat_activity (droits PostgreSQL limités possibles).');
-            }
-        } catch (diagnosticError) {
-            console.warn('[WA-LOCK] Diagnostic du propriétaire impossible :', diagnosticError.message);
-        }
-        console.warn('[WA-LOCK] Instance en attente; aucun socket WhatsApp ne sera lancé tant que le verrou n’est pas obtenu. Nouvel essai dans 15 secondes.');
-        await delay(15000);
-    }
-}
-
+// Aucun verrou PostgreSQL : le bot suit le démarrage simple des anciennes branches ATR.
 server.listen(PORT, () => {
     console.log(`[SYSTEM] Serveur de santé actif sur le port ${PORT}`);
 });
@@ -538,10 +467,9 @@ async function connectToWhatsApp() {
 }
 
 if (require.main === module) {
-  acquireWhatsAppLeaderLock()
-    .then(() => setupDatabase())
+  setupDatabase()
     .then(() => {
-      console.log('[CORE] Base de données prête. Verrou WhatsApp exclusif actif; lancement prioritaire de WhatsApp...');
+      console.log('[CORE] Base de données prête. Lancement prioritaire de WhatsApp...');
 
       // Démarrer Baileys immédiatement après la base, sans attendre les tâches secondaires.
       try {
