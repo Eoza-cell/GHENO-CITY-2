@@ -10,6 +10,7 @@ const pino = require('pino');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { default: PQueue } = require('p-queue');
 const { Sequelize } = require('sequelize');
 const { setupDatabase, Creds } = require('./database');
@@ -199,7 +200,8 @@ async function acquireWhatsAppLeaderLock() {
         connectionString: lockConnectionString,
         ssl: { rejectUnauthorized: false },
         keepAlive: true,
-        connectionTimeoutMillis: 20000
+        connectionTimeoutMillis: 20000,
+        application_name: `GHENO-CITY-2-WA-LOCK-${process.env.RENDER_INSTANCE_ID || os.hostname()}-${process.pid}`
     });
     client.on('error', (error) => {
         console.error('[WA-LOCK] Connexion du verrou perdue : arrêt immédiat pour éviter deux sockets WhatsApp actifs.', error.message);
@@ -218,7 +220,29 @@ async function acquireWhatsAppLeaderLock() {
             console.log('[WA-LOCK] Verrou exclusif obtenu : cette instance est la seule autorisée à ouvrir WhatsApp.');
             break;
         }
-        console.warn('[WA-LOCK] Une autre instance utilise déjà la session WhatsApp. Cette instance reste en attente sans ouvrir de socket; nouvel essai dans 15 secondes.');
+        try {
+            const holders = await client.query(
+                `SELECT a.pid, a.application_name, a.client_addr, a.state,
+                        to_char(a.backend_start, 'YYYY-MM-DD HH24:MI:SS') AS backend_start
+                 FROM pg_locks l
+                 JOIN pg_stat_activity a ON a.pid = l.pid
+                 WHERE l.locktype = 'advisory'
+                   AND l.classid = 20261117::oid
+                   AND l.objid = 1::oid
+                   AND l.granted = true
+                   AND a.pid <> pg_backend_pid()`
+            );
+            if (holders.rows?.length) {
+                for (const holder of holders.rows) {
+                    console.error('[WA-LOCK] Verrou détenu par un autre processus :', JSON.stringify(holder));
+                }
+            } else {
+                console.warn('[WA-LOCK] Verrou occupé mais propriétaire non visible dans pg_stat_activity (droits PostgreSQL limités possibles).');
+            }
+        } catch (diagnosticError) {
+            console.warn('[WA-LOCK] Diagnostic du propriétaire impossible :', diagnosticError.message);
+        }
+        console.warn('[WA-LOCK] Instance en attente; aucun socket WhatsApp ne sera lancé tant que le verrou n’est pas obtenu. Nouvel essai dans 15 secondes.');
         await delay(15000);
     }
 }
