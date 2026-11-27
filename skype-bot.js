@@ -458,8 +458,10 @@ async function connectToWhatsApp() {
     }
   });
 
+  console.log('[WA-IN] Listener messages.upsert enregistré; en attente des événements entrants.');
   sock.ev.on('messages.upsert', async (m) => {
     const batch = Array.isArray(m?.messages) ? m.messages : [];
+    console.log(`[WA-IN RAW] événement reçu type=${m?.type || 'unknown'} messages=${batch.length}`);
     console.log(`[WA-IN] upsert type=${m?.type || 'unknown'} count=${batch.length}`);
     for (const message of batch) {
         const key = message?.key || {};
