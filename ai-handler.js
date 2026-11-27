@@ -635,6 +635,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   console.log(`[FREE ACTION 3] trace=${traceId} ENTER handleFreeAction player=${player?.name} action="${String(actionText).slice(0, 180)}"`);
   const jid = message.key.remoteJid;
   const survivalWarnings = [];
+  try { // OUTER GUARD: capture every failure escaping the narration pipeline.
 
   // "." / "…" means: no new voluntary action. It must NEVER reset or relocate the scene.
   const rawActionText = String(actionText || '').trim();
@@ -795,10 +796,10 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   });
 
   // Keep actions that are in the same sub-location OR interaction with a player here
-  const playersCurrentlyHere = nearbyPlayers.map(p => p.name.toLowerCase());
+  const playersCurrentlyHere = nearbyPlayers.map(p => String(p.name || '').toLowerCase());
   const recentActions = recentKingdomActions.filter(a => {
       if (a.subLocation === player.subLocation) return true;
-      const content = a.content.toLowerCase();
+      const content = String(a.content || '').toLowerCase();
       // If someone in another sub-location mentions a player here
       return playersCurrentlyHere.some(pName => content.includes(pName));
   });
@@ -816,7 +817,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const aggregatedActions = recentActions.length > 0
     ? recentActions.map(a => {
         let prefix = "";
-        const lowContent = a.content.toLowerCase();
+        const lowContent = String(a.content || '').toLowerCase();
 
         // Detection of movement
         if (lowContent.match(/\b(va|vers|sort|entre|part|dirige|direction|lieu|déplace|bouge|quitte|arrive)\b/i)) {
@@ -826,7 +827,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
         // Detection of interaction
         for (const p of playersInKingdom) {
-            if (a.senderName !== p.name && lowContent.includes(p.name.toLowerCase())) {
+            if (a.senderName !== p.name && lowContent.includes(String(p.name || '').toLowerCase())) {
                 prefix = `[🤝 INTERACTION avec ${p.name}] `;
                 hasInteraction = true;
                 if (p.subLocation !== player.subLocation) {
@@ -1118,7 +1119,7 @@ RÈGLES D'HISTOIRE STRUCTURÉE ET CANALISATION NARRATIVE OBLIGATOIRE :
   // Find current kingdom lore even if location is a city name
   let kingdom = allKingdoms.find(k => k.name === player.location);
   if (!kingdom) {
-      kingdom = allKingdoms.find(k => k.description.toLowerCase().includes(player.location.toLowerCase()));
+      kingdom = allKingdoms.find(k => String(k.description || '').toLowerCase().includes(String(player.location || '').toLowerCase()));
   }
   const subLocContext = kingdom ? `\nLORE_LIEU: ${kingdom.description}` : "";
 
@@ -1888,6 +1889,14 @@ ${infiniteRPState}
     console.error('[FREE ACTION INTERNAL ERROR]', { trace: traceId, player: player?.name, action: String(actionText).slice(0, 180), message: error?.message || String(error), stack: error?.stack || 'No stack available' });
     console.error('[AI/EMPERO] Erreur du moteur de narration:', error);
     await sock.sendMessage(jid, { text: "Erreur critique du MJ. L'action n'a pas pu être traitée." });
+  }
+  } catch (fatalError) {
+    console.error('[FREE ACTION FATAL]', { trace: traceId, player: player?.name, action: String(actionText).slice(0, 180), message: fatalError?.message || String(fatalError), stack: fatalError?.stack || 'No stack available' });
+    try {
+      await sock.sendMessage(jid, { text: `⚠️ Erreur du moteur d'action : ${String(fatalError?.message || fatalError).slice(0, 200)}\\n(Ton personnage et sa position sont conservés.)` });
+    } catch (sendError) {
+      console.error('[FREE ACTION FATAL] Impossible d’envoyer le message de secours:', sendError?.stack || sendError);
+    }
   }
 }
 
