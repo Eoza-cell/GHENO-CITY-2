@@ -3635,7 +3635,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
     } catch (error) {
       // Keep the full stack in Render logs: the user-facing fallback must not hide
       // which database/model/context operation failed before narration started.
-      console.error('[FREE ACTION ROUTER ERROR]', { trace: freeActionTraceId,
+      console.error('[FREE ACTION FATAL] [ROUTER]', { trace: freeActionTraceId,
         player: player?.name,
         playerId: player?.whatsappId,
         location: player?.location,
