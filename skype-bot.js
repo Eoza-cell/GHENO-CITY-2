@@ -30,6 +30,8 @@ let connectionStarting = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
 let reconnectScheduled = false;
+// Un 401 LoggedOut est définitif pour ce processus : aucune reconnexion automatique.
+let authRejected = false;
 let undecryptableCount = 0;
 
 // Baileys peut fournir un JID LID (@lid) avec son numéro associé dans
@@ -63,7 +65,7 @@ let authResetAttempts = 0;
 const MAX_RECONNECT_DELAY = 60000;
 
 function scheduleWhatsAppReconnect(reason, minimumDelay = 5000) {
-    if (reconnectScheduled || reconnectTimer || isWhatsAppConnected) return;
+    if (authRejected || reconnectScheduled || reconnectTimer || isWhatsAppConnected) return;
     reconnectScheduled = true;
     reconnectAttempts += 1;
     const backoff = Math.min(MAX_RECONNECT_DELAY, Math.max(minimumDelay, 3000 * (2 ** Math.min(reconnectAttempts - 1, 5))));
@@ -380,11 +382,13 @@ async function connectToWhatsApp() {
       if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
 
       if (isLoggedOut) {
+          authRejected = true;
           authResetAttempts += 1;
-          console.error(`[CONN] WhatsApp a signalé une déconnexion 401 (tentative ${authResetAttempts}). Session conservée : aucune clé ne sera effacée automatiquement. Vérifie l'état des appareils liés avant toute action manuelle.`);
-          // Une réponse 401 ne suffit pas à justifier la destruction des clés Signal.
-          // On laisse les credentials intacts pour éviter une perte de session irréversible.
-          scheduleWhatsAppReconnect('déconnexion 401 — génération d’un nouveau code au prochain démarrage', 5000);
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          reconnectScheduled = false;
+          console.error('[AUTH] 401 LoggedOut : WhatsApp a rejeté les credentials. ARRÊT des reconnexions automatiques.');
+          console.error('[AUTH] Aucun pairing code ne sera généré sur cette session rejetée. Vérifie/nettoie l’authentification de façon contrôlée avant un redémarrage manuel.');
+          // Ne jamais effacer automatiquement Creds : la base contient l'auth persistante.
           return;
       }
 
