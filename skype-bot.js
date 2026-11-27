@@ -422,7 +422,7 @@ async function connectToWhatsApp() {
           console.error(`[CONN] WhatsApp a signalé une déconnexion 401 (tentative ${authResetAttempts}). Session conservée : aucune clé ne sera effacée automatiquement. Vérifie l'état des appareils liés avant toute action manuelle.`);
           // Une réponse 401 ne suffit pas à justifier la destruction des clés Signal.
           // On laisse les credentials intacts pour éviter une perte de session irréversible.
-          scheduleWhatsAppReconnect('déconnexion 401 — session préservée', 15000);
+          scheduleWhatsAppReconnect('déconnexion 401 — génération d’un nouveau code au prochain démarrage', 5000);
           return;
       }
 
