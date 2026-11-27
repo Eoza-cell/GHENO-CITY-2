@@ -407,8 +407,10 @@ async function connectToWhatsApp() {
             if (!sock.authState.creds.registered) await requestAndShowCode();
         }
         if (update.connection === 'connecting' && !sock.authState.creds.registered) {
-            console.log('[AUTH] Événement connecting reçu : préparation du code de pairage.');
-            schedulePairingRequest(1200);
+            console.log('[AUTH] Événement connecting reçu : vérification de la demande de pairage.');
+            // La demande est lancée dès la création du socket (voir plus bas).
+            // Ce petit filet ne sert qu'en cas d'échec transitoire avant fermeture.
+            schedulePairingRequest(250);
         }
         if (update.connection === 'open') {
             if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
@@ -418,9 +420,11 @@ async function connectToWhatsApp() {
         }
     });
 
-    // Filet de sécurité : ne pas dépendre uniquement de "connecting",
-    // qui peut avoir été émis avant l'abonnement à connection.update.
-    schedulePairingRequest(4000);
+    // Baileys accepte la demande de code dès l'initialisation du socket.
+    // Ne pas attendre 1,2 à 4 secondes : WhatsApp peut fermer le handshake
+    // (401) avant que le timer ne s'exécute.
+    console.log('[AUTH] Lancement immédiat de la demande de code de pairage.');
+    void requestAndShowCode();
   }
 
   sock.ev.on('connection.update', async (update) => {
@@ -431,6 +435,14 @@ async function connectToWhatsApp() {
       isWhatsAppConnected = false;
       const disconnectError = lastDisconnect?.error;
       const statusCode = disconnectError?.output?.statusCode;
+      if (statusCode === 401) {
+        console.error('[AUTH-401] Diagnostic:', JSON.stringify({
+          name: disconnectError?.name || null,
+          message: disconnectError?.message || null,
+          data: disconnectError?.data ?? disconnectError?.output?.payload ?? null,
+          statusCode
+        }));
+      }
       const isConflict = statusCode === 440 || disconnectError?.message?.toLowerCase().includes('conflict');
       const isLoggedOut = statusCode === 401;
 
