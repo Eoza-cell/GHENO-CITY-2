@@ -20,7 +20,7 @@ const V2_ARCHIVE = path.join(__dirname, 'ATR-Aetheris-Visual-Pack-V2.zip');
 const V2_ROOT = path.join(__dirname, 'assets', 'atr_v2');
 
 function normalizeAssetName(value = '') {
-  return String(value).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+  return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
@@ -45,7 +45,7 @@ async function prepareAtrV2VisualPack() {
     let extractedCount = 0;
     for (const entry of entries) {
       const filename = path.basename(entry.name);
-      if (!/^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\\.webp$/i.test(filename)) continue;
+      if (!/^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\.webp$/i.test(filename)) continue;
       const destination = path.join(V2_ROOT, filename);
       if (fs.existsSync(destination)) continue;
       await fs.promises.writeFile(destination, extractEntry(archive, entry));
