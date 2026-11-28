@@ -1,4 +1,6 @@
 const sharp = require('sharp');
+const fs = require('fs');
+const path = require('path');
 
 const W = 1280, H = 720;
 
@@ -82,21 +84,29 @@ async function generateTacticalStatus(player, equipped={}) {
 }
 
 async function generateMenuPanel(player) {
-  const cards=[
-    ['⚔','ACTION','/action • /quests'],
-    ['👤','HÉRITIER','/profil • /statut'],
-    ['🗺','MONDE','/map • /lieux'],
-    ['👗','STYLE','/tenue • /boutique vetement'],
-    ['📚','ARCHIVES','/lore'],
-    ['⚙','SYSTÈME','/status • /help']
-  ];
-  const body=cards.map((c,i)=>{
-    const col=i%3,row=Math.floor(i/3),x=85+col*370,y=180+row*210;
-    return `<rect x="${x}" y="${y}" width="330" height="170" rx="16" fill="#0a1420" stroke="#294158"/><text x="${x+35}" y="${y+58}" font-size="34">${c[0]}</text><text x="${x+35}" y="${y+100}" fill="#eaf7ff" font-size="24" font-family="Arial" font-weight="700">${c[1]}</text><text x="${x+35}" y="${y+132}" fill="#8ca5ba" font-size="16" font-family="Arial">${c[2]}</text>`;
-  }).join('');
-  return render(shell('AFTER THE REBIRTH', `ACCÈS RAPIDE • ${player?.name || 'HÉRITIER'}`, body));
+  // Animation cinématique intégrée au dépôt : Buffer MP4 utilisé comme GIF WhatsApp.
+  const animationPath = path.join(__dirname, 'assets', 'visuals', 'atr-menu-animated.mp4.b64');
+  try {
+    const encoded = fs.readFileSync(animationPath, 'utf8').trim();
+    if (!encoded) throw new Error('Animation ATR vide');
+    return Buffer.from(encoded, 'base64');
+  } catch (error) {
+    console.warn('[UI] Animation ATR indisponible, génération du menu de secours :', error.message);
+    const cards = [
+      ['⚔','ACTION','/action • /quests'],
+      ['👤','HÉRITIER','/profil • /statut'],
+      ['🌌','MONDE','/map • /lieux'],
+      ['✦','STYLE','/tenue • /boutique vetement'],
+      ['📚','ARCHIVES','/lore'],
+      ['⚙','SYSTÈME','/status • /help']
+    ];
+    const body = cards.map((c,i) => {
+      const col=i%3,row=Math.floor(i/3),x=85+col*370,y=180+row*210;
+      return `<rect x="${x}" y="${y}" width="330" height="170" rx="18" fill="#100820" stroke="#9b4dff" stroke-width="2"/><text x="${x+35}" y="${y+58}" font-size="34" fill="#d8a5ff">${c[0]}</text><text x="${x+35}" y="${y+100}" fill="#ffffff" font-size="24" font-family="Arial" font-weight="700">${c[1]}</text><text x="${x+35}" y="${y+132}" fill="#d0b9e8" font-size="16" font-family="Arial">${c[2]}</text>`;
+    }).join('');
+    return render(shell('GHENO-CITY-2 • ATR', `MENU PRINCIPAL • ${player?.name || 'HÉRITIER'}`, body));
+  }
 }
-
 
 async function generateArchivePanel() {
   const entries=[
