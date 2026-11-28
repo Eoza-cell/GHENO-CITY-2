@@ -16,6 +16,49 @@ const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif']);
 
 let cachedManifest = null;
 
+const V2_ARCHIVE = path.join(__dirname, 'ATR-Aetheris-Visual-Pack-V2.zip');
+const V2_ROOT = path.join(__dirname, 'assets', 'atr_v2');
+
+function normalizeAssetName(value = '') {
+  return String(value).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function getAtrV2Asset(category, name) {
+  const safeCategory = ['world', 'npcs', 'bosses'].includes(category) ? category : null;
+  const slug = normalizeAssetName(name);
+  if (!safeCategory || !slug) return null;
+  const file = path.join(V2_ROOT, 'atr_v2_' + safeCategory + '_' + slug + '.webp');
+  return fs.existsSync(file) ? file : null;
+}
+
+async function prepareAtrV2VisualPack() {
+  if (!fs.existsSync(V2_ARCHIVE)) {
+    console.warn('[ATR V2] Archive absent : les nouveaux visuels seront ignorés sans affecter AETHERYS.');
+    return { extracted: 0, available: false };
+  }
+  try {
+    const archive = await fs.promises.readFile(V2_ARCHIVE);
+    const entries = readZipEntries(archive).filter(entry => entry.name.endsWith('.webp'));
+    if (!entries.length) throw new Error('Aucune image WEBP dans le pack ATR V2.');
+    await fs.promises.mkdir(V2_ROOT, { recursive: true });
+    let extractedCount = 0;
+    for (const entry of entries) {
+      const filename = path.basename(entry.name);
+      if (!/^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\\.webp$/i.test(filename)) continue;
+      const destination = path.join(V2_ROOT, filename);
+      if (fs.existsSync(destination)) continue;
+      await fs.promises.writeFile(destination, extractEntry(archive, entry));
+      extractedCount++;
+    }
+    console.log('[ATR V2] ' + extractedCount + ' nouvelle(s) image(s) extraite(s), anciens assets conservés.');
+    return { extracted: extractedCount, available: true };
+  } catch (error) {
+    console.error('[ATR V2] Extraction impossible, assets AETHERYS préservés :', error.message);
+    return { extracted: 0, available: false, error: error.message };
+  }
+}
+
 function safeImageName(name) {
   const normalized = String(name || '').replace(/\\/g, '/');
   if (!normalized || normalized.startsWith('/') || normalized.split('/').includes('..')) return false;
@@ -80,6 +123,7 @@ function extractEntry(buffer, entry) {
 }
 
 async function prepareAetherysVisualPack() {
+  await prepareAtrV2VisualPack();
   if (!fs.existsSync(ARCHIVE)) {
     console.warn('[AETHERYS VISUALS] Pack visuel absent : les visuels locaux déjà présents restent disponibles.');
     return { extracted: 0, available: false };
@@ -178,6 +222,8 @@ function normalize(value = '') {
 
 function getNpcPortrait(npc) {
   const name = normalize(npc?.name);
+  const v2Portrait = getAtrV2Asset('npcs', name);
+  if (v2Portrait) return v2Portrait;
   if (name.includes('darius') && name.includes('freindry')) {
     const file = path.join(ROOT, 'portraits', 'darius-freindry.jpg');
     return fs.existsSync(file) ? file : getPageAsset(9);
@@ -193,5 +239,6 @@ module.exports = {
   prepareAetherysVisualPack,
   getPageAsset,
   getNpcPortrait,
+  getAtrV2Asset,
   getManifest
 };
