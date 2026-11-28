@@ -84,28 +84,58 @@ async function generateTacticalStatus(player, equipped={}) {
 }
 
 async function generateMenuPanel(player) {
-  // Animation cinématique intégrée au dépôt : Buffer MP4 utilisé comme GIF WhatsApp.
-  const animationPath = path.join(__dirname, 'assets', 'visuals', 'atr-menu-animated.mp4.b64');
-  try {
-    const encoded = fs.readFileSync(animationPath, 'utf8').trim();
-    if (!encoded) throw new Error('Animation ATR vide');
-    return Buffer.from(encoded, 'base64');
-  } catch (error) {
-    console.warn('[UI] Animation ATR indisponible, génération du menu de secours :', error.message);
-    const cards = [
-      ['⚔','ACTION','/action • /quests'],
-      ['👤','HÉRITIER','/profil • /statut'],
-      ['🌌','MONDE','/map • /lieux'],
-      ['✦','STYLE','/tenue • /boutique vetement'],
-      ['📚','ARCHIVES','/lore'],
-      ['⚙','SYSTÈME','/status • /help']
-    ];
-    const body = cards.map((c,i) => {
-      const col=i%3,row=Math.floor(i/3),x=85+col*370,y=180+row*210;
-      return `<rect x="${x}" y="${y}" width="330" height="170" rx="18" fill="#100820" stroke="#9b4dff" stroke-width="2"/><text x="${x+35}" y="${y+58}" font-size="34" fill="#d8a5ff">${c[0]}</text><text x="${x+35}" y="${y+100}" fill="#ffffff" font-size="24" font-family="Arial" font-weight="700">${c[1]}</text><text x="${x+35}" y="${y+132}" fill="#d0b9e8" font-size="16" font-family="Arial">${c[2]}</text>`;
-    }).join('');
-    return render(shell('GHENO-CITY-2 • ATR', `MENU PRINCIPAL • ${player?.name || 'HÉRITIER'}`, body));
+  // WhatsApp affiche les images JPEG de manière plus fiable que les MP4/GIF
+  // envoyés comme animation. Le menu est donc rendu en image statique HD.
+  const backgroundCandidates = [
+    path.join(__dirname, 'assets', 'locations', 'eldoria.jpg'),
+    path.join(__dirname, 'assets', 'real_fantasy_world_map_bg.jpg'),
+    path.join(__dirname, 'assets', 'locations', 'academy.jpg')
+  ];
+  const backgroundPath = backgroundCandidates.find(p => fs.existsSync(p));
+  const name = esc(player?.name || 'VOYAGEUR');
+  const cards = [
+    ['01', 'AVENTURE', '/action  •  /quests'],
+    ['02', 'PERSONNAGE', '/profil  •  /statut'],
+    ['03', 'EXPLORATION', '/map  •  /lieux'],
+    ['04', 'ÉQUIPEMENT', '/tenue  •  /boutique'],
+    ['05', 'CHRONIQUES', '/lore  •  /bestiaire'],
+    ['06', 'SYSTÈME', '/status  •  /help']
+  ];
+  const cardSvg = cards.map((c, i) => {
+    const col = i % 3, row = Math.floor(i / 3);
+    const x = 74 + col * 382, y = 390 + row * 132;
+    return `<g>
+      <rect x="${x}" y="${y}" width="350" height="108" rx="13" fill="#080d18" fill-opacity=".91" stroke="#b18aff" stroke-opacity=".62" stroke-width="1.5"/>
+      <text x="${x+22}" y="${y+31}" fill="#bfa0ff" font-size="15" font-family="Arial" font-weight="700" letter-spacing="2">${c[0]}</text>
+      <text x="${x+22}" y="${y+61}" fill="#ffffff" font-size="22" font-family="Arial" font-weight="700" letter-spacing="1">${c[1]}</text>
+      <text x="${x+22}" y="${y+87}" fill="#c9bde0" font-size="15" font-family="Arial">${c[2]}</text>
+    </g>`;
+  }).join('');
+  const overlay = Buffer.from(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="veil" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#070512" stop-opacity=".70"/><stop offset=".48" stop-color="#090817" stop-opacity=".52"/><stop offset="1" stop-color="#050711" stop-opacity=".92"/></linearGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8e5bff"/><stop offset=".55" stop-color="#e1c3ff"/><stop offset="1" stop-color="#8e5bff"/></linearGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#veil)"/>
+    <rect x="48" y="42" width="1184" height="300" rx="18" fill="#070914" fill-opacity=".58" stroke="#a87cff" stroke-opacity=".52"/>
+    <text x="86" y="100" fill="#d4b7ff" font-size="17" font-family="Arial" font-weight="700" letter-spacing="5">GHENO-CITY-2 PRÉSENTE</text>
+    <text x="82" y="180" fill="#ffffff" font-size="62" font-family="Georgia,serif" font-weight="700" letter-spacing="3">AFTER THE REBIRTH</text>
+    <rect x="86" y="205" width="560" height="3" rx="2" fill="url(#gold)"/>
+    <text x="88" y="249" fill="#e7ddf5" font-size="24" font-family="Arial">AETHERIS • LES CHRONIQUES DU MONDE BRISÉ</text>
+    <text x="88" y="294" fill="#d1baff" font-size="20" font-family="Arial">Bienvenue, ${name}</text>
+    <text x="1190" y="294" text-anchor="end" fill="#d1baff" font-size="16" font-family="Arial" letter-spacing="3">UN MONDE • MILLE DESTINS</text>
+    ${cardSvg}
+    <text x="80" y="690" fill="#d4c7e9" font-size="14" font-family="Arial" letter-spacing="2">ATR  •  CREATED BY EOZA</text>
+  </svg>`);
+  if (backgroundPath) {
+    return sharp(backgroundPath)
+      .resize(W, H, { fit: 'cover', position: 'centre' })
+      .modulate({ brightness: 0.78, saturation: 0.82 })
+      .composite([{ input: overlay }])
+      .jpeg({ quality: 88, mozjpeg: true })
+      .toBuffer();
   }
+  return sharp(overlay).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 }
 
 async function generateArchivePanel() {
