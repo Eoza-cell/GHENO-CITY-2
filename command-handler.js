@@ -13,7 +13,7 @@ const { generateEquipmentStatusImage } = require('./equipment-visualizer');
 const { generateProfileCard } = require('./profile-generator');
 const { generateLorePoster } = require('./lore-generator');
 const { generateWorldMapImage } = require('./world-map');
-const { getPageAsset } = require('./aetherys-visual-pack');
+const { getPageAsset, getAtrV2Asset, getBossPortrait } = require('./aetherys-visual-pack');
 const { buildSceneVisual } = require('./world-visuals');
 const { generateMissionBoard } = require('./paper-generator');
 const { generateMainMenuImage } = require('./menu-generator');
@@ -49,6 +49,37 @@ function getJid(message) {
 const commands = new Map();
 
 // Catalogue des créatures connues.
+
+const ATR_V2_NPCS = [
+  'kael','lyra','nyx','zane','brynhild','noctis','ryo','mama-elda','dorin','vera',
+  'elia','captain-drake','mira','kai','yuki','kenji','nova','alex','mia','orin'
+];
+const ATR_V2_BOSSES = [
+  'azrael-roi-demon','morga-sorciere-noire','korvus-roi-squelette','drakor-dragon-ombre',
+  'seraphiel-ange-corrompu','dr-vex-savant-fou','vlad-seigneur-vampire',
+  'glacia-reine-demon-glace','terrax-golem-boss','kage-assassin-masque'
+];
+
+commands.set('pnj', async (sock, message, args = []) => {
+  const jid = message.key.remoteJid;
+  const query = args.join(' ').trim().toLowerCase();
+  if (!query) return sock.sendMessage(jid, { text: '👥 *GALERIE DES PNJ ATR*\\n\\n' + ATR_V2_NPCS.map((name, i) => (i + 1) + '. ' + name.replace(/-/g, ' ')).join('\\n') + '\\n\\nUtilisation : /pnj Kael' });
+  const match = ATR_V2_NPCS.find(name => name.replace(/-/g, ' ').includes(query.replace(/-/g, ' ')));
+  const file = match ? getAtrV2Asset('npcs', match) : null;
+  if (!file || !fs.existsSync(file)) return sock.sendMessage(jid, { text: 'Portrait introuvable. Vérifie le nom ou ajoute le pack ATR V2 dans le dépôt.' });
+  return sock.sendMessage(jid, { image: fs.readFileSync(file), caption: '👤 *' + match.replace(/-/g, ' ').toUpperCase() + '*\\nPNJ officiel — Aetheris / ATR' });
+});
+
+commands.set('boss', async (sock, message, args = []) => {
+  const jid = message.key.remoteJid;
+  const query = args.join(' ').trim().toLowerCase();
+  if (!query) return sock.sendMessage(jid, { text: '☠️ *BOSSES D’AETHERIS*\\n\\n' + ATR_V2_BOSSES.map((name, i) => (i + 1) + '. ' + name.replace(/-/g, ' ')).join('\\n') + '\\n\\nUtilisation : /boss Azrael' });
+  const match = ATR_V2_BOSSES.find(name => name.replace(/-/g, ' ').includes(query.replace(/-/g, ' ')));
+  const file = match ? getBossPortrait(match) : null;
+  if (!file || !fs.existsSync(file)) return sock.sendMessage(jid, { text: 'Portrait de boss introuvable. Vérifie le nom ou ajoute le pack ATR V2 dans le dépôt.' });
+  return sock.sendMessage(jid, { image: fs.readFileSync(file), caption: '☠️ *' + match.replace(/-/g, ' ').toUpperCase() + '*\\nBoss officiel — Aetheris / ATR' });
+});
+
 commands.set('bestiaire', async (sock, message, args = []) => {
   const replyJid = message.key.remoteJid;
   const filter = args.join(' ').trim();
