@@ -235,10 +235,16 @@ function getNpcPortrait(npc) {
   return null;
 }
 
+
+function getBossPortrait(name) {
+  return getAtrV2Asset('bosses', name);
+}
+
 module.exports = {
   prepareAetherysVisualPack,
   getPageAsset,
   getNpcPortrait,
   getAtrV2Asset,
+  getBossPortrait,
   getManifest
 };
