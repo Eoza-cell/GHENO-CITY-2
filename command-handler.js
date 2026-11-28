@@ -3044,7 +3044,7 @@ commands.set('menu', async (sock, message) => {
 
   try {
     const menuImage = await generateMenuPanel(player);
-    await sock.sendMessage(replyJid, { image: menuImage, caption: menuText });
+    await sock.sendMessage(replyJid, { video: menuImage, gifPlayback: true, mimetype: 'video/mp4', caption: menuText });
   } catch (error) {
     console.warn('[UI] Menu visual fallback:', error.message);
     await sock.sendMessage(replyJid, { text: menuText });
