@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { getPageAsset, getNpcPortrait } = require('./aetherys-visual-pack');
+const { getPageAsset, getNpcPortrait, getAtrV2Asset } = require('./aetherys-visual-pack');
 
 /**
  * Décors officiels du pack AETHERYS.
@@ -58,11 +58,36 @@ function normalize(value = '') {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+const V2_SCENE_ASSETS = [
+  { asset: 'aetheris-cover', terms: ['aetheris', 'monde brise', 'monde d aetheris'] },
+  { asset: 'empire-elion', terms: ['elion', 'empire d elion', 'elion prime'] },
+  { asset: 'valkyrr', terms: ['valkyrr', 'royaume de valkyrr'] },
+  { asset: 'dominion-noir', terms: ['dominion', 'noctis', 'vharos'] },
+  { asset: 'lycee-ether', terms: ['lycee de l ether', 'lycee de ether'] },
+  { asset: 'ecole-ombres', terms: ['ecole des ombres', 'ecole de l ombre'] },
+  { asset: 'ports-mers', terms: ['port', 'ports', 'mer', 'ocean'] },
+  { asset: 'marche-noir', terms: ['marche noir', 'syndicat'] },
+  { asset: 'iles-flottantes', terms: ['ile flottante', 'iles flottantes'] },
+  { asset: 'champs-ruines', terms: ['ruine', 'champ de bataille', 'bataille'] },
+  { asset: 'donjons-cristal', terms: ['donjon', 'cristal', 'labyrinthe'] },
+  { asset: 'villes-neon', terms: ['ville', 'gheno-city', 'gheno city'] },
+  { asset: 'temples-divins', terms: ['temple', 'sanctuaire', 'one above all'] },
+  { asset: 'forets-mystiques', terms: ['foret', 'bois', 'nature'] }
+];
+
 function findBackground(player = {}) {
   const location = normalize(player.location);
   const zone = normalize(player.zone);
   const subLocation = normalize(player.subLocation);
   const context = [location, zone, subLocation].filter(Boolean).join(' ');
+
+  const v2Scene = V2_SCENE_ASSETS.find(entry =>
+    entry.terms.some(term => context.includes(normalize(term)))
+  );
+  if (v2Scene) {
+    const file = getAtrV2Asset('world', v2Scene.asset);
+    if (file) return { key: 'atr-v2:' + v2Scene.asset, file };
+  }
 
   const official = SCENE_PAGES.find(entry =>
     entry.terms.some(term => context.includes(normalize(term)))
