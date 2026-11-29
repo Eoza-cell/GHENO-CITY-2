@@ -1836,8 +1836,8 @@ ${infiniteRPState}
         messagePayload.image = visualBuffer;
         messagePayload.caption = finalMsg;
     }
-    console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${targetChatJid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
-    await sock.sendMessage(targetChatJid, messagePayload);
+    console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${jid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
+    await sock.sendMessage(jid, messagePayload);
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
 
     // ATR NPC reactions: animate every official NPC who has an explicit speaker line.
@@ -1885,11 +1885,11 @@ ${infiniteRPState}
                 const portraitBuffer = fs.readFileSync(portraitPath);
                 const motionClip = createPortraitMotionClip(portraitBuffer, speakingNpc.name);
                 if (motionClip) {
-                    await sendAtrVideo(sock, targetChatJid, motionClip,
+                    await sendAtrVideo(sock, jid, motionClip,
                         '🎭 *' + speakingNpc.name + '* • réaction');
                     console.log('[ATR ANIMATION] Mouvement cinématique envoyé pour ' + speakingNpc.name + '.');
                 } else {
-                    await sock.sendMessage(targetChatJid, {
+                    await sock.sendMessage(jid, {
                         image: portraitBuffer,
                         caption: '🎭 *' + speakingNpc.name + '* • réaction'
                     });
