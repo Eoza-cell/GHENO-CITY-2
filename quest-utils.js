@@ -138,12 +138,17 @@ async function completeQuest(player, title, sock) {
  */
 async function startMultiplayerQuest(player, title) {
     const quest = await findQuest(title);
-    if (!quest) return null;
+    if (!quest || !quest.isMultiplayer) return null;
 
     const startedSelf = await startQuest(player, title);
 
+    // Only characters physically present in the same scene join the cooperative mission.
     const others = await Player.findAll({
-        where: { location: player.location, whatsappId: { [Op.ne]: player.whatsappId } }
+        where: {
+            location: player.location,
+            subLocation: player.subLocation,
+            whatsappId: { [Op.ne]: player.whatsappId }
+        }
     });
 
     const notified = [];
