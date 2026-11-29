@@ -1707,9 +1707,17 @@ ${infiniteRPState}
     // Keep the last clearly engaged NPC as the referent for later pronouns.
     try {
       const normalizedNarrative = normalizeCombatText(content);
+      const dialogueVerbs = /\\b(dit|repond|murmure|declare|demande|replique|crie|hurle|souffle|lance|s exclame|s ecrie)\\b/i;
+      const dialogueNpcs = npcs.filter(npc => {
+        const name = normalizeCombatText(npc.name);
+        if (name.length < 3) return false;
+        const index = normalizedNarrative.indexOf(name);
+        return index >= 0 && dialogueVerbs.test(normalizedNarrative.slice(index, index + 260));
+      });
       const mentionedNpcs = npcs.filter(npc => { const name = normalizeCombatText(npc.name); return name.length >= 3 && normalizedNarrative.includes(name); });
-      if (mentionedNpcs.length === 1) {
-        await player.update({ lastAction: JSON.stringify({ atrLastNpcId: mentionedNpcs[0].id, npcName: mentionedNpcs[0].name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
+      const engagedNpc = dialogueNpcs.length === 1 ? dialogueNpcs[0] : (mentionedNpcs.length === 1 ? mentionedNpcs[0] : null);
+      if (engagedNpc) {
+        await player.update({ lastAction: JSON.stringify({ atrLastNpcId: engagedNpc.id, npcName: engagedNpc.name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
       }
     } catch (npcTargetMemoryError) { console.warn('[COMBAT] Cible de scène non mémorisée:', npcTargetMemoryError.message); }
     if (!content) {
