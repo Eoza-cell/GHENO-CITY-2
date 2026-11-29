@@ -1623,7 +1623,23 @@ ${infiniteRPState}
 
     content = extractNarrative(content);
     if (!content) {
-        content = "⚠️ *Le moteur de narration est temporairement indisponible.* Ton action et ta position ont été conservées : aucune téléportation ni modification fictive du monde n'a été appliquée.";
+        // Last-resort local narration for simple physical actions.
+        // This keeps basic RP usable during provider outages without inventing travel,
+        // changing coordinates, spawning actors, or pretending the AI answered.
+        const actionLower = String(actionText || '').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const currentPlace = [player.subLocation, player.location].filter(Boolean).join(' — ');
+        const placePhrase = currentPlace ? ' dans ' + currentPlace : ' sans quitter ton emplacement actuel';
+        if (/^(je\s+)?(marche|marcher|avance|avancer|fais quelques pas|faire quelques pas)(\b|\s)/i.test(actionLower)) {
+            content = 'Tu avances de quelques pas' + placePhrase + '. Tes pas résonnent brièvement autour de toi. Tu restes dans le même lieu ; rien ne change dans ta position officielle.';
+        } else if (/^(je\s+)?(regarde|observe|scrute|jette un coup d.?oeil)(\b|\s)/i.test(actionLower)) {
+            content = 'Tu prends un instant pour observer les alentours' + placePhrase + '. Tu laisses ton regard parcourir les détails visibles, sans t’éloigner.';
+        } else if (/^(je\s+)?(attends|patiente|reste immobile)(\b|\s)/i.test(actionLower)) {
+            content = 'Tu restes sur place' + placePhrase + ', attentif à ce qui se passe autour de toi.';
+        } else {
+            content = "Le narrateur est momentanément indisponible. Ton action n'a pas modifié le monde ; réessaie dans un instant.";
+        }
+        console.warn('[AI FALLBACK] Narration locale utilisée après échec de tous les fournisseurs.');
     }
 
     // Strip out system prompt leaks or system headers if an LLM echoed system prompt
