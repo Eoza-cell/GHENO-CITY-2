@@ -457,6 +457,9 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
             const data = JSON.parse(match[1]);
             const title = String(data.title || '').trim();
             if (!title) continue;
+            const questGiver = data.questGiverName
+                ? await NPC.findOne({ where: { name: data.questGiverName, location: player.location, subLocation: player.subLocation } })
+                : null;
             const [quest, created] = await Quest.findOrCreate({
                 where: { title: title },
                 defaults: {
@@ -471,6 +474,8 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                     step: Math.max(1, Number(data.step) || 1),
                     nextQuestTitle: data.nextQuestTitle || null,
                     isMultiplayer: Boolean(data.isMultiplayer),
+                    questGiverId: questGiver ? questGiver.id : null,
+                    questGiverName: data.questGiverName || (questGiver ? questGiver.name : null),
                     location: player.location,
                     zone: player.zone || 'Centre-ville',
                     subLocation: player.subLocation
@@ -902,13 +907,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       await sock.sendMessage(jid, { text: isGroupChat ? '⏳ Aucun tour collectif en attente dans cette scène. Envoie directement ton action.' : '⏳ La commande *next* sert uniquement à résoudre un tour collectif dans un groupe.' });
       return;
   }
-  if (isTriggerWord && isCoopTurn) {
-      const pendingActions = await RPMessage.count({ where: { location: player.location, subLocation: player.subLocation, senderName: { [Op.ne]: 'ATR MJ' }, id: { [Op.gt]: lastMJMessage ? lastMJMessage.id : 0 }, content: { [Op.notLike]: 'next' } } });
-      if (!pendingActions) {
-          await sock.sendMessage(jid, { text: "⏳ Aucun joueur n'a encore envoyé d'action à résoudre." });
-          return;
-      }
-  }
+
 
   // Fetch all messages in the KINGDOM to detect people moving toward the scene
   const kingdomMessageQuery = {
@@ -922,7 +921,6 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const recentKingdomActions = await RPMessage.findAll({
       where: {
           ...kingdomMessageQuery,
-          content: { [Op.notLike]: 'next' }
       },
       order: [['id', 'ASC']]
   });
@@ -930,11 +928,17 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   // Keep actions that are in the same sub-location OR interaction with a player here
   const playersCurrentlyHere = nearbyPlayers.map(p => String(p.name || '').toLowerCase());
   const recentActions = recentKingdomActions.filter(a => {
+      if (String(a.content || '').trim().toLowerCase() === 'next') return false;
       if (a.subLocation === player.subLocation) return true;
       const content = String(a.content || '').toLowerCase();
       // If someone in another sub-location mentions a player here
       return playersCurrentlyHere.some(pName => content.includes(pName));
   });
+
+  if (isTriggerWord && recentActions.length === 0) {
+      await sock.sendMessage(jid, { text: "⏳ Aucun joueur n'a encore envoyé d'action à résoudre." });
+      return;
+  }
 
   // Enhanced aggregation: Detect movement and interaction intent
   const playersInKingdom = await Player.findAll({
@@ -1414,7 +1418,7 @@ ACADÉMIES, ROYAUMES ET VIE SOCIALE
 - Un rang supérieur conserve un avantage réel. Battre un adversaire nettement supérieur exige préparation, stratégie concrète, exploitation d'une faiblesse, ressources et risques crédibles. Aucune victoire miraculeuse sur une idée vague.
 
 MÉCANIQUE DE JEU — MARQUEURS INTERNES :
-Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Les marqueurs sont retirés avant l'envoi au joueur.
+Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
 
 PRIORITÉ ABSOLUE :
 CONTINUITÉ > COHÉRENCE > IMMERSION > DESCRIPTION.`;
