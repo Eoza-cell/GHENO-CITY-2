@@ -1426,6 +1426,7 @@ INTERDICTION ABSOLUE DE CONTRÔLER CE JOUEUR.
     const npcsInSceneBlock = npcs.length > 0
       ? npcs.map(n => `Nom : ${n.name}
 Rôle : ${n.role || 'Citoyen'}
+État de combat : PV ${n.health}/${n.maxHealth} | FOR ${n.strength} | AGI ${n.agility} | DEF ${n.defense} | INT ${n.intelligence}
 Position : ${n.location} > ${n.zone || 'Centre-ville'} > ${n.subLocation}
 Personnalité : ${n.personality || n.description || 'Neutre'}
 
@@ -1507,6 +1508,48 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       console.error('[WORLD] Context unavailable:', worldErr.message);
     }
 
+    // Deterministic NPC combat: the model narrates the result but never decides damage.
+    let combatResolution = "";
+    const normalizedAction = actionText.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet)\b/i.test(normalizedAction);
+    if (attackIntent && npcs.length > 0) {
+      const normalizeName = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const normalizedActionName = normalizedAction.replace(/[^a-z0-9]/g, '');
+      const targetNpc = npcs.find(n => {
+        const name = normalizeName(n.name);
+        return name.length >= 3 && normalizedActionName.includes(name);
+      }) || (npcs.length === 1 && /\b(lui|elle|son|sa|ses)\b/i.test(normalizedAction) ? npcs[0] : null);
+      if (targetNpc) {
+        const playerAgility = Math.max(1, Number(player.agility) || 1);
+        const npcAgility = Math.max(1, Number(targetNpc.agility) || Number(targetNpc.powerLevel) / 5 || 1);
+        const hitChance = Math.max(0.2, Math.min(0.9, 0.68 + (playerAgility - npcAgility) * 0.012));
+        const hit = Math.random() < hitChance;
+        const lines = [];
+        if (hit) {
+          const rawDamage = (Math.max(1, Number(player.strength) || 1) * 0.85) - (Math.max(0, Number(targetNpc.defense) || 0) * 0.3);
+          const damage = Math.max(1, Math.round(rawDamage * (0.85 + Math.random() * 0.3)));
+          const nextHp = Math.max(0, (Number(targetNpc.health) || Number(targetNpc.maxHealth) || 100) - damage);
+          await targetNpc.update({ health: nextHp });
+          lines.push(`Ton attaque touche ${targetNpc.name} : -${damage} PV (${nextHp}/${targetNpc.maxHealth || 100}).`);
+        } else {
+          lines.push(`Ton attaque contre ${targetNpc.name} est esquivée.`);
+        }
+        if ((Number(targetNpc.health) || 0) > 0 && Math.random() < 0.82) {
+          const counterChance = Math.max(0.25, Math.min(0.9, 0.62 + (npcAgility - playerAgility) * 0.012));
+          if (Math.random() < counterChance) {
+            const npcPower = Math.max(1, Number(targetNpc.strength) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
+            const counterDamage = Math.max(1, Math.round((npcPower * 0.75 - (Number(player.defense) || 0) * 0.25) * (0.85 + Math.random() * 0.3)));
+            const playerHp = Math.max(0, (Number(player.health) || 0) - counterDamage);
+            await player.update({ health: playerHp, state: playerHp <= 0 ? 'unconscious' : 'in_combat' });
+            lines.push(`${targetNpc.name} riposte : -${counterDamage} PV pour toi (${playerHp}/${player.maxHealth}).`);
+          } else {
+            lines.push(`${targetNpc.name} tente une riposte, mais tu l'évites.`);
+          }
+        }
+        await player.reload();
+        combatResolution = lines.join(' ');
+      }
+    }
     const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
 Ces informations proviennent directement de la base de données officielle du jeu.
 Elles constituent la SEULE VÉRITÉ ABSOLUE du monde d'ATR.
@@ -1576,7 +1619,10 @@ ${infiniteRPState}
 9. Privilégie toujours une narration fluide et humaine à une répétition mécanique des données officielles.
 10. CONTINUITÉ STRICTE : si l'action est une suite contextuelle comme "je rentre à l'intérieur", "j'entre", "je continue", "je marche", elle se produit obligatoirement dans ou depuis le SOUS-LIEU OFFICIEL ACTUEL. Tu n'as PAS le droit de choisir un autre bâtiment.
 11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.
-12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.`;
+12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.
+13. COMBAT : les PV et dégâts calculés par le moteur sont la vérité. Ne les remplace pas et n'ajoute aucun marqueur [HP +/-].
+14. RÉSOLUTION DE COMBAT CALCULÉE : ${combatResolution || "Aucun échange physique validé par le moteur ce tour."}
+15. Les PNJ présents réagissent selon leurs PV, force, agilité et défense.`;
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
