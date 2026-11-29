@@ -1862,31 +1862,6 @@ ${infiniteRPState}
     } catch (npcVisualError) {
         console.warn('[ATR ANIMATION] Réaction visuelle PNJ ignorée sans bloquer le RP:', npcVisualError.message);
     }
-    // Silent reload of any changed players to keep cache synchronized') + '\\s*[:—-]', 'i');
-            return speakerLine.test(String(content || '')) || Boolean(quoteMatch);
-        });
-        if (speakingNpc) {
-            const { getNpcPortrait } = require('./aetherys-visual-pack');
-            const { generateNpcDialogueCard } = require('./npc-dialogue-generator');
-            const { createPortraitMotionClip, sendAtrVideo } = require('./atr-animation');
-            const portraitPath = getNpcPortrait(speakingNpc);
-            if (portraitPath) {
-                const dialogue = quoteMatch ? quoteMatch[1] : String(content).slice(0, 220);
-                const portraitCard = await generateNpcDialogueCard(speakingNpc.name, dialogue, portraitPath);
-                const motionClip = createPortraitMotionClip(portraitCard, speakingNpc.name);
-                if (motionClip) {
-                    await sendAtrVideo(sock, targetChatJid, motionClip, '🎭 ' + speakingNpc.name + ' • réaction dans la scène', { gifPlayback: false });
-                    console.log('[ATR ANIMATION] Portrait cinématique envoyé pour ' + speakingNpc.name + '.');
-                } else {
-                    await sock.sendMessage(targetChatJid, { image: portraitCard, caption: '🎭 ' + speakingNpc.name + ' • réaction dans la scène' });
-                    console.log('[ATR ANIMATION] ffmpeg indisponible : portrait fixe envoyé pour ' + speakingNpc.name + '.');
-                }
-            }
-        }
-    } catch (npcVisualError) {
-        console.warn('[ATR ANIMATION] Réaction visuelle PNJ ignorée sans bloquer le RP:', npcVisualError.message);
-    }
-
     // Silent reload of any changed players to keep cache synchronized
     if (playersToUpdate.size > 0) {
         for (const pId of playersToUpdate) {
