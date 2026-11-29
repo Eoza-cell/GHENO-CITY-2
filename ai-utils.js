@@ -171,7 +171,19 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
     try {
         console.warn('[AI] GPT-OSS indisponible ; tentative du modèle Transformers.js local.');
         const { callTransformersJS } = require('./transformers-js-handler');
-        const localResult = await callTransformersJS(system, prompt, options);
+        const timeoutMs = Math.max(5000, Number.parseInt(process.env.TRANSFORMERS_RP_TIMEOUT_MS || '25000', 10));
+        let timeout;
+        const localResult = await Promise.race([
+            callTransformersJS(system, prompt, options),
+            new Promise(resolve => {
+                timeout = setTimeout(() => {
+                    console.error(`[AI] Transformers.js timeout après ${timeoutMs} ms ; retour au fallback narratif.`);
+                    resolve(null);
+                }, timeoutMs);
+            })
+        ]).finally(() => {
+            if (timeout) clearTimeout(timeout);
+        });
         if (isValidAIResponse(localResult)) {
             console.log('[AI] Réponse obtenue via Transformers.js.');
             return localResult;
