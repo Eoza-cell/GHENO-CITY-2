@@ -228,14 +228,34 @@ function normalize(value = '') {
 }
 
 function getNpcPortrait(npc) {
-  const name = normalize(npc?.name);
-  const v2Portrait = getAtrV2Asset('npcs', name);
-  if (v2Portrait) return v2Portrait;
-  if (name.includes('darius') && name.includes('freindry')) {
+  const rawName = normalize(npc?.name);
+  const candidates = [rawName, normalize(npc?.role)].filter(Boolean);
+  for (const candidate of candidates) {
+    const exact = getAtrV2Asset('npcs', candidate);
+    if (exact) return exact;
+  }
+
+  // NPC records sometimes include a title or role around the canonical name.
+  // Match only complete normalized name tokens against the 20 official V2 files.
+  if (fs.existsSync(V2_ROOT)) {
+    const files = fs.readdirSync(V2_ROOT)
+      .filter(file => /^atr_v2_npcs_[a-z0-9-]+\.webp$/i.test(file));
+    for (const file of files) {
+      const slug = file.replace(/^atr_v2_npcs_/, '').replace(/\.webp$/i, '').replace(/-/g, ' ');
+      const slugNorm = normalize(slug);
+      if (candidates.some(candidate =>
+        candidate === slugNorm ||
+        candidate.startsWith(slugNorm + ' ') ||
+        candidate.endsWith(' ' + slugNorm)
+      )) return path.join(V2_ROOT, file);
+    }
+  }
+
+  if (rawName.includes('darius') && rawName.includes('freindry')) {
     const file = path.join(ROOT, 'portraits', 'darius-freindry.jpg');
     return fs.existsSync(file) ? file : getPageAsset(9);
   }
-  if (name.includes('elysia') && name.includes('argentia')) {
+  if (rawName.includes('elysia') && rawName.includes('argentia')) {
     const file = path.join(ROOT, 'portraits', 'elysia-von-argentia.jpg');
     return fs.existsSync(file) ? file : getPageAsset(39);
   }
