@@ -778,10 +778,24 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       }
   });
 
-  // Every real action is processed immediately. Passive players never block the scene.
-  if (isTriggerWord) {
-      await sock.sendMessage(jid, { text: "⏳ *Le monde attend une action réelle.* Ton personnage n'avance pas automatiquement." });
+  const isGroupChat = typeof jid === 'string' && jid.endsWith('@g.us');
+  const isCoopTurn = isGroupChat && !isSolo;
+
+  // In a shared WhatsApp scene, collect actions before the MJ resolves the group turn.
+  if (isCoopTurn && !isTriggerWord) {
+      await sock.sendMessage(jid, { text: `⏳ *Action de ${player.name} enregistrée.*\nLes autres joueurs présents peuvent envoyer leur action. Quand le groupe est prêt, un joueur tape *next* pour résoudre le tour collectif.` });
       return;
+  }
+  if (isTriggerWord && !isCoopTurn) {
+      await sock.sendMessage(jid, { text: isGroupChat ? '⏳ Aucun tour collectif en attente dans cette scène. Envoie directement ton action.' : '⏳ La commande *next* sert uniquement à résoudre un tour collectif dans un groupe.' });
+      return;
+  }
+  if (isTriggerWord && isCoopTurn) {
+      const pendingActions = await RPMessage.count({ where: { location: player.location, subLocation: player.subLocation, senderName: { [Op.ne]: 'ATR MJ' }, id: { [Op.gt]: lastMJMessage ? lastMJMessage.id : 0 }, content: { [Op.notLike]: 'next' } } });
+      if (!pendingActions) {
+          await sock.sendMessage(jid, { text: \"⏳ Aucun joueur n'a encore envoyé d'action à résoudre.\" });
+          return;
+      }
   }
 
   // Fetch all messages in the KINGDOM to detect people moving toward the scene
@@ -1287,6 +1301,9 @@ ACADÉMIES, ROYAUMES ET VIE SOCIALE
 - La progression est exigeante : pas de rang S offert par narration, répétition d'actions ou XP faciles. Développe tes statistiques, maîtrise des techniques, réussis des épreuves adaptées, obtiens une reconnaissance officielle et assume les échecs, coûts et délais.
 - Un rang supérieur conserve un avantage réel. Battre un adversaire nettement supérieur exige préparation, stratégie concrète, exploitation d'une faiblesse, ressources et risques crédibles. Aucune victoire miraculeuse sur une idée vague.
 
+MÉCANIQUE DE JEU — MARQUEURS INTERNES :
+Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Les marqueurs sont retirés avant l'envoi au joueur.
+
 PRIORITÉ ABSOLUE :
 CONTINUITÉ > COHÉRENCE > IMMERSION > DESCRIPTION.`;
 
@@ -1527,57 +1544,6 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       console.error('[WORLD] Context unavailable:', worldErr.message);
     }
 
-    // Deterministic combat: PostgreSQL owns HP/MP; the narrator cannot invent outcomes.
-    let combatResolution = '';
-    const normalizeCombatText = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-    const normalizedAction = normalizeCombatText(actionText);
-    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet|coup de pied|pied circulaire|kick|epee|lame|estoc|transperce|transpercer|perce|percer|fente|taille|tranche|coup circulaire)\b/i.test(normalizedAction);
-    const normalizedNpcName = value => normalizeCombatText(value).replace(/ /g, '');
-    const explicitTarget = npcs.find(npc => { const name = normalizedNpcName(npc.name); return name.length >= 3 && normalizedAction.replace(/ /g, '').includes(name); });
-    let rememberedTarget = null;
-    if (!explicitTarget && /\b(lui|elle|son|sa|ses|le|la)\b/i.test(normalizedAction)) {
-      try { const memory = JSON.parse(String(player.lastAction || '{}')); if (memory.atrLastNpcId && memory.location === player.location && memory.subLocation === player.subLocation) rememberedTarget = npcs.find(npc => Number(npc.id) === Number(memory.atrLastNpcId)) || null; } catch (_) {}
-    }
-    const targetNpc = explicitTarget || rememberedTarget || (npcs.length === 1 ? npcs[0] : null);
-    const normalizedSkills = (playerSkills || []).map(skill => ({ skill, key: normalizedNpcName(skill.name) })).filter(entry => entry.key && entry.key.length >= 3);
-    const matchedSkillEntry = normalizedSkills.filter(entry => normalizedAction.replace(/ /g, '').includes(entry.key)).sort((a, b) => b.key.length - a.key.length)[0];
-    const matchedSkill = matchedSkillEntry ? matchedSkillEntry.skill : null;
-    if (attackIntent) {
-      if (!targetNpc) { combatResolution = 'Cible non identifiée : aucune blessure ni dépense de ressource n’est validée.'; }
-      else {
-        await targetNpc.reload();
-        const skillCost = matchedSkill ? Math.max(0, Number(matchedSkill.manaCost) || 0) : 0;
-        if (skillCost > Number(player.mana || 0)) { combatResolution = targetNpc.name + ' reste hors d’atteinte : mana insuffisant pour ' + matchedSkill.name + '.'; }
-        else {
-          if (skillCost > 0) await player.decrement('mana', { by: skillCost });
-          const playerAgility = Math.max(1, Number(player.agility) || 1);
-          const npcAgility = Math.max(1, Number(targetNpc.agility) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
-          const hitChance = Math.max(0.12, Math.min(0.92, 0.52 + (playerAgility - npcAgility) * 0.012 + (matchedSkill ? 0.12 : 0)));
-          const hit = Math.random() < hitChance;
-          const lines = [];
-          if (hit) {
-            const rawDamage = (Math.max(1, Number(player.strength) || 1) * 0.72) - (Math.max(0, Number(targetNpc.defense) || 0) * 0.28);
-            const damage = Math.max(1, Math.round(rawDamage * (matchedSkill ? 1.35 : 1) * (0.9 + Math.random() * 0.2)));
-            const nextNpcHp = Math.max(0, Number(targetNpc.health || targetNpc.maxHealth || 100) - damage);
-            await targetNpc.update({ health: nextNpcHp });
-            lines.push(targetNpc.name + ' reçoit ' + damage + ' dégâts (' + nextNpcHp + '/' + (targetNpc.maxHealth || 100) + ' PV).');
-          } else { lines.push(targetNpc.name + ' évite ton attaque.'); }
-          if (Number(targetNpc.health) > 0) {
-            const counterChance = Math.max(0.18, Math.min(0.78, 0.42 + (npcAgility - playerAgility) * 0.01));
-            if (Math.random() < counterChance) {
-              const npcForce = Math.max(1, Number(targetNpc.strength) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
-              const counterDamage = Math.max(1, Math.round((npcForce * 0.62 - (Number(player.defense) || 0) * 0.24) * (0.9 + Math.random() * 0.2)));
-              const nextPlayerHp = Math.max(0, Number(player.health || 0) - counterDamage);
-              await player.update({ health: nextPlayerHp, state: nextPlayerHp <= 0 ? 'unconscious' : 'in_combat' });
-              lines.push(targetNpc.name + ' riposte : ' + counterDamage + ' dégâts reçus (' + nextPlayerHp + '/' + player.maxHealth + ' PV).');
-            } else { lines.push(targetNpc.name + ' se replace et garde ses distances.'); }
-          } else { lines.push(targetNpc.name + ' est hors de combat.'); }
-          await player.update({ lastAction: JSON.stringify({ atrLastNpcId: targetNpc.id, npcName: targetNpc.name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
-          await Promise.all([player.reload(), targetNpc.reload()]);
-          combatResolution = (matchedSkill ? 'Technique ' + matchedSkill.name + ' — coût ' + skillCost + ' PM. ' : '') + lines.join(' ');
-        }
-      }
-    }
     const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
 Ces informations proviennent directement de la base de données officielle du jeu.
 Elles constituent la SEULE VÉRITÉ ABSOLUE du monde d'ATR.
@@ -1598,7 +1564,15 @@ JOUEUR ACTIF :
 === ÉCHELLE DE PUISSANCE ET RÈGLES DE COMBAT ATR ===
 ${rankPowerContext}
 
-=== ACTION ACTUELLE DU JOUEUR ===
+=== ACTION / DÉCLENCHEUR ===
+"${actionText}"
+
+=== TOUR COLLECTIF SYNCHRONISÉ — ORDRE STRICT ===
+${aggregatedActions}
+
+${sceneAnalysis}
+
+${actionSummary}
 "${actionText}"
 
 === JOUEURS RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES ===
@@ -1646,7 +1620,7 @@ ${infiniteRPState}
 
 === RÈGLES IMPÉRATIVES DU MJ ===
 1. Une ancienne réponse du MJ IA ne constitue JAMAIS une vérité officielle si elle n'est pas inscrite en Base de Données.
-2. Traite uniquement l'action actuelle du JOUEUR ACTIF (${player.name}) : "${actionText}".
+2. TRAITE LE TOUR COLLECTIF : résous chronologiquement toutes les actions réelles listées dans TOUR COLLECTIF SYNCHRONISÉ. Les personnages sans action restent spectateurs ; n'invente aucune décision, parole ou mouvement pour eux. Les conséquences des actions peuvent toutefois les affecter.
 3. Respecte à 100% la POSITION OFFICIELLE (${player.location} > ${player.subLocation}). N'invente aucun réveil, aucun bâtiment non répertorié ni aucune téléportation.
 4. N'invente jamais un PNJ IMPORTANT nommé absent des données officielles, mais une ambiance générique cohérente (passants anonymes, étudiants anonymes, foule, gardes anonymes) est autorisée.
 5. Les joueurs silencieux restent non-contrôlables et ne doivent pas être mentionnés inutilement.
@@ -1657,8 +1631,8 @@ ${infiniteRPState}
 10. CONTINUITÉ STRICTE : si l'action est une suite contextuelle comme "je rentre à l'intérieur", "j'entre", "je continue", "je marche", elle se produit obligatoirement dans ou depuis le SOUS-LIEU OFFICIEL ACTUEL. Tu n'as PAS le droit de choisir un autre bâtiment.
 11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.
 12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.
-13. COMBAT : les PV et dégâts calculés par le moteur sont la vérité. Ne les remplace pas et n'ajoute aucun marqueur [HP +/-].
-14. RÉSOLUTION DE COMBAT CALCULÉE : ${combatResolution || "Aucun échange physique validé par le moteur ce tour."}
+13. COMBAT : arbitre chaque résultat selon les statistiques réelles, le rang, les compétences, l'équipement, la distance, la fatigue, la surprise et l'environnement. Aucun succès automatique.
+14. SAUVEGARDE : après la narration, ajoute les marqueurs mécaniques justifiés sur des lignes séparées : [HP -N], [Nom exact: HP -N], [MP -N], [XP +N], [COL +N], [FOR +N], [AGI +N], [INT +N], [DEF +N], [LUK +N], [NPC_HP: Nom PNJ | -N], [MONSTER_HP: Nom monstre | -N], [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}], [UPDATE_QUEST: titre | branche | notes], [LEARN_SKILL: nom]. Ces marqueurs sont cachés au joueur et ne doivent correspondre qu'à des conséquences réellement décrites.
 15. Les PNJ présents réagissent selon leurs PV, force, agilité et défense.
 16. INDIVIDUALITÉ : respecte les biographies, valeurs, peurs, ambitions, habitudes, voix, humeur, stress, relations et souvenirs fournis pour chaque PNJ. Aucun PNJ n'est un figurant interchangeable.
 17. AUTONOMIE : pendant que le joueur agit, les PNJ peuvent poursuivre leurs tâches, discuter entre eux, enseigner, s'entraîner, surveiller, commercer, enquêter, refuser ou intervenir selon leur rôle et leur caractère. Ne les fais pas attendre systématiquement le joueur.
@@ -1711,22 +1685,6 @@ ${infiniteRPState}
 
     content = extractNarrative(content);
 
-    // Keep the last clearly engaged NPC as the referent for later pronouns.
-    try {
-      const normalizedNarrative = normalizeCombatText(content);
-      const dialogueVerbs = /\b(dit|repond|murmure|declare|demande|replique|crie|hurle|souffle|lance|s exclame|s ecrie)\b/i;
-      const dialogueNpcs = npcs.filter(npc => {
-        const name = normalizeCombatText(npc.name);
-        if (name.length < 3) return false;
-        const index = normalizedNarrative.indexOf(name);
-        return index >= 0 && dialogueVerbs.test(normalizedNarrative.slice(index, index + 260));
-      });
-      const mentionedNpcs = npcs.filter(npc => { const name = normalizeCombatText(npc.name); return name.length >= 3 && normalizedNarrative.includes(name); });
-      const engagedNpc = dialogueNpcs.length === 1 ? dialogueNpcs[0] : (mentionedNpcs.length === 1 ? mentionedNpcs[0] : null);
-      if (engagedNpc) {
-        await player.update({ lastAction: JSON.stringify({ atrLastNpcId: engagedNpc.id, npcName: engagedNpc.name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
-      }
-    } catch (npcTargetMemoryError) { console.warn('[COMBAT] Cible de scène non mémorisée:', npcTargetMemoryError.message); }
     if (!content) {
         // Last-resort local narration for simple physical actions.
         // This keeps basic RP usable during provider outages without inventing travel,
