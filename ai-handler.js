@@ -1,5 +1,4 @@
 const { Player, Dungeon, Quest, PlayerQuest, Bank, Item, sequelize, Kingdom, Conflict, School, NPC, NPCRelationship, Skill, RPMessage, WorldJournal, Monster, Entity, Club, Pact, House, Duel, TournamentParticipant, safeFindOrCreate } = require('./database');
-const { buildSceneVisual } = require('./world-visuals');
 const { sendWithImage, shouldNotifyPlayer } = require('./message-handler');
 const { generatePaperImage } = require('./paper-generator');
 const { generateBlackboardImage } = require('./blackboard-generator');
@@ -1655,22 +1654,7 @@ ${infiniteRPState}
     };
     content = sanitizeGodmoding(content, player.name);
 
-    // Parse image generation bracket [IMAGE: ...] from content, or fallback to auto-constructing an action image prompt
-    let imagePromptText = null;
-    const imageRegex = /\[IMAGE:\s*([^\]]+)\]/i;
-    const imageMatch = content.match(imageRegex);
-    const outfitPrompt = player.equippedOutfit ? `Current outfit (must remain visually consistent): ${player.equippedOutfit}. ` : '';
-    const charDescPrompt = `${player.characterDescription ? `Character visual appearance: (${player.characterDescription}). ` : ''}${outfitPrompt}`;
-
-    if (imageMatch) {
-        imagePromptText = `${charDescPrompt}${imageMatch[1].trim()}`;
-        content = content.replace(imageRegex, '').trim(); // Strip bracket from output
-    } else {
-        // Fallback automatic prompt from narrative and action text
-        const cleanNarrative = content.replace(/[*_#\[\]]/g, ' ').substring(0, 180).trim();
-        imagePromptText = `${charDescPrompt}anime digital painting of ${player.name} (${player.class || 'adventurer'}) in ${player.location}, ${cleanNarrative}, high fantasy masterpiece, highly detailed, dynamic lighting, 8k resolution`;
-    }
-
+    // Scene/image prompts are intentionally disabled for normal RP turns.
     // Extract dynamic statistics changes from the text
     const { playersToUpdate, feedbackList } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid);
 
@@ -1829,25 +1813,6 @@ ${infiniteRPState}
         await sock.sendPresenceUpdate('composing', jid);
     } catch (e) {}
 
-    // CURATED WORLD VISUALS:
-    // A location image is sent when the player enters a new visual scene.
-    // If an illustrated NPC is physically present, the NPC is composed over the real background.
-    // The same visual is never spammed every turn.
-    const targetChatJid = message.key.remoteJid || jid;
-    let sceneVisual = null;
-    try {
-        sceneVisual = await buildSceneVisual({ player, npcs });
-        if (sceneVisual && sceneVisual.key !== player.lastVisualKey) {
-            await sock.sendMessage(targetChatJid, {
-                image: sceneVisual.buffer,
-                caption: sceneVisual.caption
-            });
-            await player.update({ lastVisualKey: sceneVisual.key });
-        }
-    } catch (visualErr) {
-        console.error('[WORLD VISUAL] Scene visual skipped:', visualErr.message);
-    }
-
     // Send the final immersive output to the active group/chat session
     const messagePayload = { text: finalMsg };
     if (visualBuffer) {
@@ -1857,23 +1822,6 @@ ${infiniteRPState}
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${targetChatJid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
     await sock.sendMessage(targetChatJid, messagePayload);
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
-
-    // Generate and send custom scene image asynchronously in the background as a follow-up to the active chat session
-    if (imagePromptText) {
-        // Run asynchronously without blocking the main text response
-        (async () => {
-            try {
-                console.log(`[HF] Generating custom scene image in background for: "${imagePromptText}"...`);
-                const { generateHuggingFaceImage } = require('./message-handler');
-                const buf = await generateHuggingFaceImage(imagePromptText);
-                if (buf) {
-                    await sock.sendMessage(targetChatJid, { image: buf, caption: `🖼️ *Visualisation de la scène :* ${player.name}` });
-                }
-            } catch (imgErr) {
-                console.error("[HF] Asynchronous image generation failed:", imgErr.message);
-            }
-        })();
-    }
 
     // Silent reload of any changed players to keep cache synchronized
     if (playersToUpdate.size > 0) {
