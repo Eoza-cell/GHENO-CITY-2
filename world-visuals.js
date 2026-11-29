@@ -58,33 +58,36 @@ function normalize(value = '') {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+// Each illustration is associated with its real subject. Avoid generic
+// keywords (e.g. "ville", "port", "forêt") that can match unrelated locations.
 const V2_SCENE_ASSETS = [
-  { asset: 'creatures-aetheris', terms: ['creature', 'creatures', 'monstre', 'bestiaire', 'bestiary'] },
-  { asset: 'aetheris-cover', terms: ['aetheris', 'monde brise', 'monde d aetheris'] },
-  { asset: 'empire-elion', terms: ['elion', 'empire d elion', 'elion prime'] },
-  { asset: 'valkyrr', terms: ['valkyrr', 'royaume de valkyrr'] },
-  { asset: 'dominion-noir', terms: ['dominion', 'noctis', 'vharos'] },
-  { asset: 'lycee-ether', terms: ['lycee de l ether', 'lycee de ether'] },
-  { asset: 'ecole-ombres', terms: ['ecole des ombres', 'ecole de l ombre'] },
-  { asset: 'ports-mers', terms: ['port', 'ports', 'mer', 'ocean'] },
-  { asset: 'marche-noir', terms: ['marche noir', 'syndicat'] },
-  { asset: 'iles-flottantes', terms: ['ile flottante', 'iles flottantes'] },
-  { asset: 'champs-ruines', terms: ['ruine', 'champ de bataille', 'bataille'] },
-  { asset: 'donjons-cristal', terms: ['donjon', 'cristal', 'labyrinthe'] },
-  { asset: 'villes-neon', terms: ['ville', 'gheno-city', 'gheno city'] },
-  { asset: 'temples-divins', terms: ['temple', 'sanctuaire', 'one above all'] },
-  { asset: 'forets-mystiques', terms: ['foret', 'bois', 'nature'] }
+  { asset: 'empire-elion', terms: ['empire d elion', 'elion'] },
+  { asset: 'valkyrr', terms: ['royaume de valkyrr', 'valkyrr'] },
+  { asset: 'dominion-noir', terms: ['dominion noir', 'vharos', 'necropolis'] },
+  { asset: 'lycee-ether', terms: ['lycee de l ether', 'lycee superieur de l ether'] },
+  { asset: 'ecole-ombres', terms: ['ecole des ombres', 'ecole de l ombre silencieuse'] },
+  { asset: 'ports-mers', terms: ['ports et mers', 'port des brumes', 'ports mers'] },
+  { asset: 'marche-noir', terms: ['marche noir', 'syndicat du marche noir'] },
+  { asset: 'iles-flottantes', terms: ['iles flottantes', 'ile flottante'] },
+  { asset: 'champs-ruines', terms: ['champs de bataille', 'champs ruines', 'ruines'] },
+  { asset: 'donjons-cristal', terms: ['donjons de cristal', 'donjon de cristal', 'labyrinthe'] },
+  { asset: 'villes-neon', terms: ['villes neon', 'gheno city 2', 'gheno city'] },
+  { asset: 'temples-divins', terms: ['temples divins', 'temple du one above all', 'sanctuaire'] },
+  { asset: 'forets-mystiques', terms: ['forets mystiques', 'foret de l eveil', 'sylva lumia'] },
+  { asset: 'creatures-aetheris', terms: ['creatures d aetheris', 'bestiaire', 'bestiary'] }
 ];
 
 function findBackground(player = {}) {
   const location = normalize(player.location);
   const zone = normalize(player.zone);
   const subLocation = normalize(player.subLocation);
-  const context = [location, zone, subLocation].filter(Boolean).join(' ');
-
-  const v2Scene = V2_SCENE_ASSETS.find(entry =>
-    entry.terms.some(term => context.includes(normalize(term)))
-  );
+  // Resolve the main location first. A zone/sub-location must never
+  // accidentally replace the kingdom backdrop because of a loose keyword.
+  const v2Scene = [location, subLocation, zone]
+    .map(field => V2_SCENE_ASSETS.find(entry =>
+      entry.terms.some(term => field && field.includes(normalize(term)))
+    ))
+    .find(Boolean);
   if (v2Scene) {
     const file = getAtrV2Asset('world', v2Scene.asset);
     if (file) return { key: 'atr-v2:' + v2Scene.asset, file };
