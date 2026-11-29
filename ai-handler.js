@@ -1156,7 +1156,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           est_god: p.isGod,
           lieu_precis: p.subLocation,
           est_proche: p.subLocation === player.subLocation,
-          est_acteur: (actingPlayerNames.has(p.name) || p.whatsappId === player.whatsappId),
+          est_acteur: actingPlayerNames.has(p.name),
           distance_en_metres_de_l_acteur: distToActive,
           extension_du_territoire: p.territoryExtension || "Non éveillée ou non configurée.",
           etat: `Race:${p.race} | Sexe:${p.gender} | Age:${p.age} | Niv:${p.level} | Rang:${p.rank} | PV:${p.health}/${p.maxHealth} | PM:${p.mana}/${p.maxMana} | Faim:${p.hunger} | Sommeil:${p.sleep} | Argent(Col):${p.col} | Banque:${bankBalance} | FOR:${Math.round(displayFor)} AGI:${Math.round(displayAgi)} INT:${Math.round(displayInt)} DEF:${p.defense} LUK:${p.luck} | SP:${p.skillPoints}${bondInfo}`,
@@ -1563,11 +1563,12 @@ ${scenePlayersData.map(p => {
           const distMeters = Math.max(1, Math.round(Math.sqrt(dx*dx + dy*dy) / 10));
           return `Nom : ${p.name}
 Position : ${distMeters} mètres du joueur actif (${p.location} > ${p.zone || 'Centre-ville'} > ${p.subLocation})
-État officiel : ${p.state || 'idle'} (IMMOBILE)
+État officiel : ${p.state || 'idle'}.
 
 ⚠️ AUTORITÉ IA :
-INTERDICTION ABSOLUE DE CONTRÔLER CE JOUEUR.
-- Ne jamais inventer une action, un déplacement, une phrase, un dialogue, une pensée ou une décision pour ce joueur.`;
+- Ne contrôle jamais ses choix ni ses paroles.
+- S'il figure parmi les ACTEURS du TOUR COLLECTIF SYNCHRONISÉ, résous uniquement l'action qu'il a réellement envoyée.
+- S'il n'a envoyé aucune action, il reste spectateur immobile et silencieux.`;
       }).join('\n\n')
       : "Aucun autre joueur dans la scène immédiate.";
 
@@ -1685,7 +1686,6 @@ ${aggregatedActions}
 ${sceneAnalysis}
 
 ${actionSummary}
-"${actionText}"
 
 === JOUEURS RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES ===
 ${otherPlayersBlock}
