@@ -1522,13 +1522,13 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
 
     // Deterministic combat: PostgreSQL owns HP/MP; the narrator cannot invent outcomes.
     let combatResolution = '';
-    const normalizeCombatText = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+    const normalizeCombatText = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     const normalizedAction = normalizeCombatText(actionText);
-    const attackIntent = /\\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet|coup de pied|pied circulaire|kick|epee|lame|estoc|transperce|transpercer|perce|percer|fente|taille|tranche|coup circulaire)\\b/i.test(normalizedAction);
+    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet|coup de pied|pied circulaire|kick|epee|lame|estoc|transperce|transpercer|perce|percer|fente|taille|tranche|coup circulaire)\b/i.test(normalizedAction);
     const normalizedNpcName = value => normalizeCombatText(value).replace(/ /g, '');
     const explicitTarget = npcs.find(npc => { const name = normalizedNpcName(npc.name); return name.length >= 3 && normalizedAction.replace(/ /g, '').includes(name); });
     let rememberedTarget = null;
-    if (!explicitTarget && /\\b(lui|elle|son|sa|ses|le|la)\\b/i.test(normalizedAction)) {
+    if (!explicitTarget && /\b(lui|elle|son|sa|ses|le|la)\b/i.test(normalizedAction)) {
       try { const memory = JSON.parse(String(player.lastAction || '{}')); if (memory.atrLastNpcId && memory.location === player.location && memory.subLocation === player.subLocation) rememberedTarget = npcs.find(npc => Number(npc.id) === Number(memory.atrLastNpcId)) || null; } catch (_) {}
     }
     const targetNpc = explicitTarget || rememberedTarget || (npcs.length === 1 ? npcs[0] : null);
