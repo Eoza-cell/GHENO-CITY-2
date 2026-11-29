@@ -83,45 +83,57 @@ function isValidAIResponse(input) {
 }
 
 
-/** Google Gemini API primary provider. Configure the Render variable G-API-KEY. */
+/** Google Gemini API free Flash models. Configure Render variable G-API-KEY. */
 async function callGemini(system, prompt, options = {}) {
     const apiKey = process.env['G-API-KEY'];
     if (!apiKey) {
         console.warn('[AI] Variable G-API-KEY absente ; Gemini API désactivée.');
         return null;
     }
-    const model = options.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-2.5-flash-lite,gemini-2.5-flash')
+        .split(',').map(model => model.trim()).filter(Boolean);
+    const models = options.model ? [options.model] : configuredModels;
     const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '60000', 10));
     const maxOutputTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10));
-    try {
-        console.log('[AI] Google Gemini API → ' + model);
-        const response = await axios.post(
-            'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
-            {
-                system_instruction: { parts: [{ text: String(system || 'Tu es le maître du jeu ATR.') }] },
-                contents: [{ role: 'user', parts: [{ text: String(prompt || '') }] }],
-                generationConfig: { maxOutputTokens: maxOutputTokens, temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.8 }
-            },
-            {
-                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-                timeout: timeoutMs
+
+    for (const model of models) {
+        try {
+            console.log('[AI] Google Gemini API (free Flash tier) → ' + model);
+            const response = await axios.post(
+                'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+                {
+                    system_instruction: { parts: [{ text: String(system || 'Tu es le maître du jeu ATR.') }] },
+                    contents: [{ role: 'user', parts: [{ text: String(prompt || '') }] }],
+                    generationConfig: {
+                        maxOutputTokens: maxOutputTokens,
+                        temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.8
+                    }
+                },
+                {
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                    timeout: timeoutMs
+                }
+            );
+            const candidate = response.data && response.data.candidates && response.data.candidates[0];
+            const parts = candidate && candidate.content && candidate.content.parts;
+            const content = Array.isArray(parts)
+                ? parts.map(part => typeof part.text === 'string' ? part.text : '').join('').trim()
+                : '';
+            if (isValidAIResponse(content)) {
+                console.log('[AI] Réponse reçue via Google Gemini API (' + model + ').');
+                return content;
             }
-        );
-        const candidate = response.data && response.data.candidates && response.data.candidates[0];
-        const parts = candidate && candidate.content && candidate.content.parts;
-        const content = Array.isArray(parts) ? parts.map(part => typeof part.text === 'string' ? part.text : '').join('').trim() : '';
-        if (isValidAIResponse(content)) {
-            console.log('[AI] Réponse reçue via Google Gemini API.');
-            return content;
+            const reason = (candidate && candidate.finishReason) ||
+                (response.data && response.data.promptFeedback && response.data.promptFeedback.blockReason);
+            console.warn('[AI] Gemini ' + model + ' réponse vide/invalide' + (reason ? ' (reason: ' + reason + ')' : '') + '.');
+        } catch (error) {
+            const detail = error.response && error.response.data && error.response.data.error && error.response.data.error.message;
+            console.warn('[AI] Gemini ' + model + ' indisponible:', detail || error.message);
         }
-        const reason = (candidate && candidate.finishReason) || (response.data && response.data.promptFeedback && response.data.promptFeedback.blockReason);
-        console.warn('[AI] Gemini réponse vide/invalide' + (reason ? ' (reason: ' + reason + ')' : '') + '.');
-        return null;
-    } catch (error) {
-        const detail = error.response && error.response.data && error.response.data.error && error.response.data.error.message;
-        console.warn('[AI] Gemini API indisponible:', detail || error.message);
-        return null;
     }
+    console.warn('[AI] Tous les modèles Gemini Flash configurés ont échoué ou atteint leurs limites.');
+    return null;
 }
 
 async function callPuter(system, prompt, options = {}) {
