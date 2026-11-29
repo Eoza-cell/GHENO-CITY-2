@@ -793,7 +793,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   if (isTriggerWord && isCoopTurn) {
       const pendingActions = await RPMessage.count({ where: { location: player.location, subLocation: player.subLocation, senderName: { [Op.ne]: 'ATR MJ' }, id: { [Op.gt]: lastMJMessage ? lastMJMessage.id : 0 }, content: { [Op.notLike]: 'next' } } });
       if (!pendingActions) {
-          await sock.sendMessage(jid, { text: \"⏳ Aucun joueur n'a encore envoyé d'action à résoudre.\" });
+          await sock.sendMessage(jid, { text: "⏳ Aucun joueur n'a encore envoyé d'action à résoudre." });
           return;
       }
   }
