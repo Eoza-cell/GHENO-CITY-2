@@ -11,7 +11,7 @@ const questUtils = require('./quest-utils');
 const { processActions } = require('./action-processor');
 const { checkLevelUp } = require('./level-utils');
 const { isDay, getWeather } = require('./game-state');
-const { getRPTime, getWorldHeader } = require('./world-clock');
+const { getPersistentRPTime, getWorldHeader } = require('./world-clock');
 const { formatRankProfile, rankIndex } = require('./rank-power');
 const { getNarrativeContext, formatMemoryContext, rememberValidatedAction } = require('./upstash-memory');
 
@@ -1156,7 +1156,7 @@ RÈGLES D'HISTOIRE STRUCTURÉE ET CANALISATION NARRATIVE OBLIGATOIRE :
   const playerHouses = houses.map(h => `${h.name}(${h.location})`).join(', ');
 
   // Updated Time Logic: 1:9 scale + 10 mins per action
-  const rpTime = getRPTime(actionsSinceLastMJ);
+  const rpTime = await getPersistentRPTime(actionsSinceLastMJ);
   const rpYearString = rpTime.formatted;
   const cycleInfo = rpTime.isDay ? "JOUR (Soleil, visibilité claire)" : "NUIT (Lune, ombres, visibilité réduite)";
   const weather = getWeather();
