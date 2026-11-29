@@ -1579,6 +1579,7 @@ Position : ${distMeters} mètres du joueur actif (${p.location} > ${p.zone || 'C
     const npcsInSceneBlock = npcs.length > 0
       ? npcs.map(n => `Nom : ${n.name}
 Rôle : ${n.role || 'Citoyen'}
+Donneur de mission : ${n.questGiver ? 'OUI' : 'NON'}
 État de combat : PV ${n.health}/${n.maxHealth} | FOR ${n.strength} | AGI ${n.agility} | DEF ${n.defense} | INT ${n.intelligence}
 Position : ${n.location} > ${n.zone || 'Centre-ville'} > ${n.subLocation}
 Personnalité : ${n.personality || n.description || 'Neutre'}
@@ -1682,7 +1683,7 @@ JOUEUR ACTIF :
 ${rankPowerContext}
 
 === ACTION / DÉCLENCHEUR ===
-"${actionText}"
+"${isTriggerWord ? "Résolution du tour collectif" : actionText}"
 
 === TOUR COLLECTIF SYNCHRONISÉ — ORDRE STRICT ===
 ${aggregatedActions}
