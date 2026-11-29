@@ -3074,14 +3074,21 @@ commands.set('menu', async (sock, message) => {
   const menuText = `🎮 *AFTER THE REBIRTH — MENU RAPIDE*\n\n⚔️ /action • 👤 /profil • 🛡️ /statut\n🗺️ /map • 📜 /quests • 📍 /lieux\n🏫 /academies • 👗 /tenue • 🛒 /boutique\n⚙️ /status • ❓ /help\n\n_Choisis ta prochaine action._`;
 
   try {
-    const { getMenuAnimation, sendAtrVideo } = require('./atr-animation');
-    const menuVideo = getMenuAnimation();
+    const { getMenuAnimation, createMenuMotionClip, sendAtrVideo } = require('./atr-animation');
+    let menuVideo = getMenuAnimation();
     if (menuVideo) {
       await sendAtrVideo(sock, replyJid, menuVideo, menuText, { gifPlayback: true });
-      console.log('[ATR ANIMATION] Menu animé MP4 envoyé.');
+      console.log('[ATR ANIMATION] Menu animé MP4 validé et envoyé.');
     } else {
       const menuImage = await generateMenuPanel(player);
-      await sock.sendMessage(replyJid, { image: menuImage, mimetype: 'image/jpeg', caption: menuText });
+      menuVideo = createMenuMotionClip(menuImage);
+      if (menuVideo) {
+        await sendAtrVideo(sock, replyJid, menuVideo, menuText, { gifPlayback: true });
+        console.log('[ATR ANIMATION] Animation de remplacement du menu générée et envoyée.');
+      } else {
+        await sock.sendMessage(replyJid, { image: menuImage, mimetype: 'image/jpeg', caption: menuText });
+        console.warn('[ATR ANIMATION] FFmpeg indisponible : menu envoyé en image HD.');
+      }
     }
   } catch (error) {
     console.warn('[UI] Menu animé indisponible, retour à l’image HD:', error.message);
