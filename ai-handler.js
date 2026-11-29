@@ -994,7 +994,7 @@ RÈGLES D'HISTOIRE STRUCTURÉE ET CANALISATION NARRATIVE OBLIGATOIRE :
   }
   const subLocContext = kingdom ? `\nLORE_LIEU: ${kingdom.description}` : "";
 
-  const npcState = "PNJ_PRÉSENTS: " + npcs.map(n => `${n.name}(Rôle:${n.role}, Force:${n.powerLevel}, Spé:${n.specialty})`).join(' | ');
+  const npcState = "PNJ_PRÉSENTS: " + npcs.map(n => `${n.name}(Rôle:${n.role}, PV:${n.health}/${n.maxHealth}, FOR:${n.strength}, AGI:${n.agility}, DEF:${n.defense}, INT:${n.intelligence}, Spé:${n.specialty})`).join(' | ');
   const playerPacts = await player.getEntities();
   const pactState = playerPacts.length > 0 ? "Pactes: " + playerPacts.map(e => e.name).join(', ') : "Pas de pacte";
   const playerClubs = await player.getClubs();
@@ -1198,6 +1198,48 @@ AUTORITÉ IA :
 AUTORISÉ À CONTRÔLER ET FAIRE PARLER CE PNJ.`).join('\n\n')
       : "Aucun PNJ présent dans la scène immédiate.";
 
+    // Deterministic NPC combat: the model narrates the result but never decides damage.
+    let combatResolution = "";
+    const normalizedAction = actionText.toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+    const attackIntent = /\\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet)\\b/i.test(normalizedAction);
+    if (attackIntent && npcs.length > 0) {
+      const normalizeName = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const normalizedActionName = normalizedAction.replace(/[^a-z0-9]/g, '');
+      const targetNpc = npcs.find(n => {
+        const name = normalizeName(n.name);
+        return name.length >= 3 && normalizedActionName.includes(name);
+      });
+      if (targetNpc) {
+        const playerAgility = Math.max(1, Number(player.agility) || 1);
+        const npcAgility = Math.max(1, Number(targetNpc.agility) || Number(targetNpc.powerLevel) / 5 || 1);
+        const hitChance = Math.max(0.2, Math.min(0.9, 0.68 + (playerAgility - npcAgility) * 0.012));
+        const hit = Math.random() < hitChance;
+        const lines = [];
+        if (hit) {
+          const rawDamage = (Math.max(1, Number(player.strength) || 1) * 0.85) - (Math.max(0, Number(targetNpc.defense) || 0) * 0.3);
+          const damage = Math.max(1, Math.round(rawDamage * (0.85 + Math.random() * 0.3)));
+          const nextHp = Math.max(0, (Number(targetNpc.health) || Number(targetNpc.maxHealth) || 100) - damage);
+          await targetNpc.update({ health: nextHp });
+          lines.push(`Ton attaque touche ${targetNpc.name} : -${damage} PV (${nextHp}/${targetNpc.maxHealth || 100}).`);
+        } else {
+          lines.push(`Ton attaque contre ${targetNpc.name} est esquivée.`);
+        }
+        if ((Number(targetNpc.health) || 0) > 0 && Math.random() < 0.82) {
+          const counterChance = Math.max(0.25, Math.min(0.9, 0.62 + (npcAgility - playerAgility) * 0.012));
+          if (Math.random() < counterChance) {
+            const npcPower = Math.max(1, Number(targetNpc.strength) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
+            const counterDamage = Math.max(1, Math.round((npcPower * 0.75 - (Number(player.defense) || 0) * 0.25) * (0.85 + Math.random() * 0.3)));
+            const playerHp = Math.max(0, (Number(player.health) || 0) - counterDamage);
+            await player.update({ health: playerHp, state: playerHp <= 0 ? 'unconscious' : 'in_combat' });
+            lines.push(`${targetNpc.name} riposte : -${counterDamage} PV pour toi (${playerHp}/${player.maxHealth}).`);
+          } else {
+            lines.push(`${targetNpc.name} tente une riposte, mais tu l'évites.`);
+          }
+        }
+        await player.reload();
+        combatResolution = lines.join(' ');
+      }
+    }
     const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
 Ces informations proviennent directement de la base de données officielle du jeu.
 Elles constituent la SEULE VÉRITÉ ABSOLUE du monde d'ATR.
@@ -1237,12 +1279,15 @@ Quêtes Actives : ${questState}
 ${infiniteRPState}
 
 === RÈGLES IMPÉRATIVES DU MJ ===
-1. Une ancienne réponse du MJ IA ne constitue JAMAIS une vérité officielle si elle n'est pas inscrite en Base de Données.
+1. Une ancienne réponse du MJ IA ne constitue JAMAIS une vérité officielle si elle n'est pas inscrite en BD.
 2. Traite uniquement l'action actuelle du JOUEUR ACTIF (${player.name}) : "${actionText}".
-3. Respecte à 100% la POSITION OFFICIELLE (${player.location} > ${player.subLocation}). N'invente aucun réveil, aucun bâtiment non répertorié ni aucune téléportation.
+3. Respecte la POSITION OFFICIELLE (${player.location} > ${player.subLocation}) et les lieux réellement enregistrés.
 4. N'invente JAMAIS un PNJ ou un joueur absent des données officielles.
 5. Les joueurs silencieux restent immobiles et non-controllables.
-6. Une action simple ("Je marche") doit produire une conséquence simple et proportionnelle.`;
+6. Une action simple doit produire une conséquence proportionnelle.
+7. COMBAT : les PV et dégâts calculés par le moteur sont la vérité. Ne les remplace pas, n'invente pas de dégâts et n'ajoute aucun marqueur [HP +/-].
+8. Les PNJ présents réagissent selon leurs PV, force, agilité et défense. Ils peuvent esquiver, riposter, se défendre ou battre en retraite selon leur état.
+RÉSOLUTION DE COMBAT CALCULÉE : ${combatResolution || "Aucun échange physique validé par le moteur ce tour."}`;
 
   try {
     let content = await callAI(systemPrompt, fullPrompt, { jsonMode: false, playerAction: actionText });
