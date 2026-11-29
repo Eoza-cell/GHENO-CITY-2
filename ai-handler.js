@@ -573,6 +573,13 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         }
     }
 
+    // Redirect an active quest branch while preserving its recorded progress.
+    const updateQuestRegex = /\[\s*UPDATE_QUEST\s*:\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\]/gi;
+    while ((match = updateQuestRegex.exec(text)) !== null) {
+        const line = await questUtils.modifyQuest(player, match[1].trim(), match[2].trim(), match[3].trim());
+        if (line) feedbackList.push(line);
+    }
+
     // 7) Learn/Unlock Skills: [LEARN_SKILL: Skill Name] or [APPRENDRE_COMPETENCE: Skill Name] or [TECHNIQUE: Skill Name]
     const skillLearnRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE)\s*:\s*(.+?)\s*\]/gi;
     while ((match = skillLearnRegex.exec(text)) !== null) {
@@ -730,7 +737,15 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         } catch (err) {}
     }
 
-    return { playersToUpdate, feedbackList };
+    const cleanedText = String(text || '')
+        .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
+        .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
+        .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
+        .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    return { playersToUpdate, feedbackList, cleanedText };
 }
 
 async function handleFreeAction(sock, message, player, actionText, traceId = null) {
@@ -1833,7 +1848,8 @@ ${infiniteRPState}
 
     // Scene/image prompts are intentionally disabled for normal RP turns.
     // Extract dynamic statistics changes from the text
-    const { playersToUpdate, feedbackList } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid);
+    const { playersToUpdate, feedbackList, cleanedText } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid);
+    if (cleanedText) content = cleanedText;
 
     // Append survival decay warnings to the feedback list so they are clearly explained to the player
     if (survivalWarnings.length > 0) {
