@@ -1136,7 +1136,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const dungeons = await Dungeon.findAll({ limit: 1 });
   const dungeonState = "Donjon: " + dungeons.map(d => `${d.name}(${d.rank})`).join(',');
 
-  const actingPlayerNames = new Set(recentActions.map(a => a.senderName));
+  const actingPlayerIds = new Set(recentActions.map(a => String(a.senderJid || '')));
 
   // STRICT SCENE AUTHORITY: only players physically in the exact same sub-location
   // are part of this scene. Everyone else stays completely outside the narration.
@@ -1148,7 +1148,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       const pBank = await Bank.findOne({ where: { PlayerWhatsappId: p.whatsappId } });
       const bankBalance = pBank ? pBank.balance : 100;
       const pActiveQuests = pQuests.filter(q => q.PlayerQuest.status === 'in_progress');
-      const pActions = recentActions.filter(a => a.senderName === p.name).map(a => a.content);
+      const pActions = recentActions.filter(a => String(a.senderJid || '') === String(p.whatsappId)).map(a => a.content);
 
       let displayFor = p.strength;
       let displayAgi = p.agility;
@@ -1184,7 +1184,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           est_god: p.isGod,
           lieu_precis: p.subLocation,
           est_proche: p.subLocation === player.subLocation,
-          est_acteur: actingPlayerNames.has(p.name),
+          est_acteur: actingPlayerIds.has(String(p.whatsappId)),
           distance_en_metres_de_l_acteur: distToActive,
           extension_du_territoire: p.territoryExtension || "Non éveillée ou non configurée.",
           etat: `Race:${p.race} | Sexe:${p.gender} | Age:${p.age} | Niv:${p.level} | Rang:${p.rank} | PV:${p.health}/${p.maxHealth} | PM:${p.mana}/${p.maxMana} | Faim:${p.hunger} | Sommeil:${p.sleep} | Argent(Col):${p.col} | Banque:${bankBalance} | FOR:${Math.round(displayFor)} AGI:${Math.round(displayAgi)} INT:${Math.round(displayInt)} DEF:${p.defense} LUK:${p.luck} | SP:${p.skillPoints}${bondInfo}`,
