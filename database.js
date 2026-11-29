@@ -585,6 +585,13 @@ const NPC = sequelize.define('NPC', {
     x: { type: DataTypes.INTEGER, defaultValue: 100 },
     y: { type: DataTypes.INTEGER, defaultValue: 100 },
     powerLevel: { type: DataTypes.INTEGER, defaultValue: 50 },
+    // Persisted NPC combat attributes; existing NPC records receive safe defaults.
+    health: { type: DataTypes.INTEGER, defaultValue: 100 },
+    maxHealth: { type: DataTypes.INTEGER, defaultValue: 100 },
+    strength: { type: DataTypes.INTEGER, defaultValue: 10 },
+    agility: { type: DataTypes.INTEGER, defaultValue: 10 },
+    defense: { type: DataTypes.INTEGER, defaultValue: 5 },
+    intelligence: { type: DataTypes.INTEGER, defaultValue: 10 },
     specialty: { type: DataTypes.STRING },
     questGiver: { type: DataTypes.BOOLEAN, defaultValue: false },
     faction: { type: DataTypes.STRING, allowNull: true },
