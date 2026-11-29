@@ -207,27 +207,28 @@ async function resolveExplicitDestination(player, actionText) {
 
 function findMatchingPlayer(targetName, player, nearbyPlayers) {
     if (!targetName) return null;
-    const clean = (str) => str.toLowerCase().replace(/[^a-z0-9]/g, '').trim();
+    const clean = (str) => String(str || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]/g, '').trim();
     const targetClean = clean(targetName);
     if (!targetClean) return null;
 
-    if (clean(player.name).includes(targetClean) || targetClean.includes(clean(player.name))) {
-        return player;
-    }
+    const candidates = [player, ...(nearbyPlayers || [])]
+        .filter(Boolean)
+        .filter((candidate, index, all) =>
+            all.findIndex(other => other.whatsappId === candidate.whatsappId) === index
+        );
+    const exact = candidates.filter(candidate => clean(candidate.name) === targetClean);
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return null;
 
-    for (const p of nearbyPlayers) {
-        const pClean = clean(p.name);
-        if (pClean.includes(targetClean) || targetClean.includes(pClean)) {
-            return p;
-        }
-    }
-    return null;
+    const partial = candidates.filter(candidate => {
+        const name = clean(candidate.name);
+        return name && (name.includes(targetClean) || targetClean.includes(name));
+    });
+    return partial.length === 1 ? partial[0] : null;
 }
 
-/**
- * Robustly parses stat updates and save commands from pure-text AI narratives.
- * Format examples: [SINGAM II: HP -18] [HP -18] [XP +50] [Col +100] /save HP -18
- */
 async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     const updates = [];
     const playersToUpdate = new Set();
@@ -252,7 +253,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
 
     // 1) Named stats inside brackets or pipes: [PlayerName: STAT +/- VALUE] or [foo | PlayerName: STAT +/- VALUE]
     // e.g. [SINGAM II: HP -18] or [E.L.King: EXP +750] or [E.L.King: GOLD +950]
-    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
+    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
     let match;
     while ((match = namedRegex.exec(text)) !== null) {
         const targetName = match[1].trim();
@@ -280,26 +281,26 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     }
 
     // 3) Support loose text-based "/save STAT +/- VALUE" commands
-    const saveRegex = /\/save\s+(?:([A-Za-z0-9\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
+    const saveRegex = /\/save\s+(?:([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
     while ((match = saveRegex.exec(text)) !== null) {
         const targetName = match[1] ? match[1].trim() : null;
         const statName = normalizeStat(match[2].trim());
         const value = parseInt(match[3].replace(/\s+/g, ''));
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         updates.push({ player: targetPlayer, stat: statName, value });
     }
 
     // 3.5) ITEM_ADD parsing: [PlayerName: ITEM_ADD: Item1 x2, Item2] or [ITEM_ADD: Item1]
-    const itemAddRegex = /\[\s*(?:([A-Za-z0-9\s\-_.]+?)\s*:\s*)?(?:ITEM_ADD|ITEMS?|OBJET_AJOUT)\s*:\s*(.+?)\s*\]/gi;
+    const itemAddRegex = /\[\s*(?:([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*)?(?:ITEM_ADD|ITEMS?|OBJET_AJOUT)\s*:\s*(.+?)\s*\]/gi;
     while ((match = itemAddRegex.exec(text)) !== null) {
         const targetName = match[1] ? match[1].trim() : null;
         const itemStr = match[2].trim();
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         const itemsList = itemStr.split(',').map(s => s.trim()).filter(Boolean);
         const inv = Array.isArray(targetPlayer.inventory) ? [...targetPlayer.inventory] : [];
@@ -547,7 +548,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const questTitle = match[2].trim();
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         const logMsg = await questUtils.startQuest(targetPlayer, questTitle);
         if (logMsg) {
@@ -576,7 +577,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const progressVal = parseInt(match[3]);
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         const logMsg = await questUtils.advanceQuest(targetPlayer, questTitle, progressVal);
         if (logMsg) {
@@ -592,7 +593,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const questTitle = match[2].trim();
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         const logMsg = await questUtils.completeQuest(targetPlayer, questTitle, sock);
         if (logMsg) {
@@ -615,7 +616,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const skillName = match[2].trim();
 
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         // Query skill from database
         const { Skill: ModelSkill } = require('./database');
@@ -673,7 +674,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const targetName = match[1] ? match[1].trim() : null;
         const newSub = match[2].trim();
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         await targetPlayer.update({ subLocation: newSub });
         feedbackList.push(`📍 *${targetPlayer.name}* s'est déplacé à : *${newSub}*`);
@@ -685,7 +686,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const targetName = match[1] ? match[1].trim() : null;
         const newLoc = match[2].trim();
         let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) targetPlayer = player;
+        if (!targetPlayer) continue;
 
         await targetPlayer.update({ location: newLoc });
         feedbackList.push(`🌍 *${targetPlayer.name}* a voyagé à : *${newLoc}*`);
