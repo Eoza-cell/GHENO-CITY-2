@@ -91,7 +91,7 @@ async function callGemini(system, prompt, options = {}) {
         return null;
     }
 
-    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-2.5-flash-lite,gemini-2.5-flash')
+    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.8-flash')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : configuredModels;
     const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '60000', 10));
