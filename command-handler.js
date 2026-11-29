@@ -63,7 +63,7 @@ const ATR_V2_BOSSES = [
 commands.set('pnj', async (sock, message, args = []) => {
   const jid = message.key.remoteJid;
   const query = args.join(' ').trim().toLowerCase();
-  if (!query) return sock.sendMessage(jid, { text: '👥 *GALERIE DES PNJ ATR*\\n\\n' + ATR_V2_NPCS.map((name, i) => (i + 1) + '. ' + name.replace(/-/g, ' ')).join('\\n') + '\\n\\nUtilisation : /pnj Kael' });
+  if (!query) return sock.sendMessage(jid, { text: '👥 *GALERIE DES PNJ ATR*\n\n' + ATR_V2_NPCS.map((name, i) => (i + 1) + '. ' + name.replace(/-/g, ' ')).join('\n') + '\n\nUtilisation : /pnj Kael' });
   const match = ATR_V2_NPCS.find(name => name.replace(/-/g, ' ').includes(query.replace(/-/g, ' ')));
   const file = match ? getAtrV2Asset('npcs', match) : null;
   if (!file || !fs.existsSync(file)) return sock.sendMessage(jid, { text: 'Portrait introuvable. Vérifie le nom ou ajoute le pack ATR V2 dans le dépôt.' });
