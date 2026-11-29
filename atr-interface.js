@@ -84,8 +84,7 @@ async function generateTacticalStatus(player, equipped={}) {
 }
 
 async function generateMenuPanel(player) {
-  // WhatsApp affiche les images JPEG de manière plus fiable que les MP4/GIF
-  // envoyés comme animation. Le menu est donc rendu en image statique HD.
+  // Static HD menu fallback used only when the committed MP4 animation is unavailable.
   const backgroundCandidates = [
     path.join(__dirname, 'assets', 'locations', 'eldoria.jpg'),
     path.join(__dirname, 'assets', 'real_fantasy_world_map_bg.jpg'),
