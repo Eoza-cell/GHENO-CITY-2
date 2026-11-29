@@ -1147,8 +1147,10 @@ RÈGLES D'HISTOIRE STRUCTURÉE ET CANALISATION NARRATIVE OBLIGATOIRE :
   const conflicts = await Conflict.findAll({ where: { status: 'active' } });
   const worldConflicts = conflicts.map(c => `[${c.title}] Kingdoms:${c.involvedKingdoms.join(', ')} - ${c.description}`).join(' | ');
 
-  const schools = await School.findAll();
-  const schoolLore = schools.map(s => `[${s.name}] Spec:${s.specialty} Kingdom:${s.kingdomName}`).join(' | ');
+  const schools = await School.findAll({ order: [['kingdomName', 'ASC'], ['name', 'ASC']] });
+  const schoolLore = schools.map(s =>
+    `[${s.name}] Royaume:${s.kingdomName || 'indéterminé'} | Spécialité:${s.specialty || 'générale'} | Campus:${s.subLocation || 'non précisé'} | Règlement:${s.description || 'à respecter selon les autorités de l’établissement'}`
+  ).join(' | ');
 
   const houses = await player.getHouses();
   const playerHouses = houses.map(h => `${h.name}(${h.location})`).join(', ');
@@ -1267,6 +1269,16 @@ Laisse la scène respirer naturellement.
 
 Une action simple produit une conséquence proportionnelle.
 Une action hostile dans un lieu crédible entraîne des réactions crédibles du monde.
+
+ACADÉMIES, ROYAUMES ET VIE SOCIALE
+- Chaque royaume conserve ses lois, ses autorités, ses coutumes, ses intérêts et ses tensions. Ne rends jamais les royaumes interchangeables.
+- Une académie fonctionne comme une institution exigeante : direction, professeurs, surveillants, élèves, clubs, examens, rivalités, réputation, sanctions et règles de campus.
+- Les professeurs enseignent et évaluent selon leur spécialité ; les surveillants font respecter le règlement ; les élèves ont des niveaux, objectifs, tempéraments et rivalités différents.
+- Respecte le règlement, la spécialité, le royaume et le campus de chaque école enregistrée. N'invente pas de responsable nommé absent des données officielles.
+- Chaque PNJ conserve ses valeurs, peurs, ambitions, métier, habitudes, humeur, relations et souvenirs. Il ne change pas soudainement de caractère pour arranger le joueur.
+- Gardes, professeurs, nobles, commerçants, élèves et criminels n'ont ni la même autorité ni les mêmes réactions. Les témoins et institutions réagissent aux actes qui les concernent.
+- La progression est exigeante : pas de rang S offert par narration, répétition d'actions ou XP faciles. Développe tes statistiques, maîtrise des techniques, réussis des épreuves adaptées, obtiens une reconnaissance officielle et assume les échecs, coûts et délais.
+- Un rang supérieur conserve un avantage réel. Battre un adversaire nettement supérieur exige préparation, stratégie concrète, exploitation d'une faiblesse, ressources et risques crédibles. Aucune victoire miraculeuse sur une idée vague.
 
 PRIORITÉ ABSOLUE :
 CONTINUITÉ > COHÉRENCE > IMMERSION > DESCRIPTION.`;
@@ -1726,8 +1738,28 @@ ${infiniteRPState}
         feedbackList.unshift(...survivalWarnings);
     }
 
-    // Dynamic Action Visual Logic based on text content analysis
+    // Every RP action receives official artwork for the player's persisted current scene.
     let visualBuffer = techniqueImageBuffer || null;
+    let sceneVisualCaption = '';
+    try {
+        await player.reload();
+        const sceneNpcs = await NPC.findAll({
+            where: { location: player.location, subLocation: player.subLocation },
+            order: [['name', 'ASC']],
+            limit: 12
+        });
+        const { buildSceneVisual } = require('./world-visuals');
+        const sceneVisual = await buildSceneVisual({ player, npcs: sceneNpcs });
+        if (sceneVisual && sceneVisual.buffer) {
+            visualBuffer = sceneVisual.buffer;
+            sceneVisualCaption = sceneVisual.caption || '';
+            console.log(`[WORLD VISUAL] Scene image selected key=${sceneVisual.key} location=${player.location} subLocation=${player.subLocation}`);
+        } else {
+            console.warn(`[WORLD VISUAL] No official scene artwork for ${player.location} > ${player.subLocation}`);
+        }
+    } catch (sceneVisualError) {
+        console.error('[WORLD VISUAL] Scene image generation failed without blocking RP:', sceneVisualError.message);
+    }
     const lowerContent = content.toLowerCase();
 
     // If a custom technique image is NOT detected, fallback to automatic combat/magic action visuals
@@ -1753,7 +1785,7 @@ ${infiniteRPState}
                     'Nécropolis': 'assets/locations/necropolis.jpg',
                     'L\'Interstice': 'assets/locations/interstice.jpg'
                 };
-                const assetPath = assetMap[player.location] || 'assets/locations/eldoria.jpg';
+                const assetPath = assetMap[player.location] || null;
                 visualBuffer = await generateActionVisual({
                     actionType,
                     title: visualTitle,
@@ -1880,7 +1912,9 @@ ${infiniteRPState}
     const messagePayload = { text: finalMsg };
     if (visualBuffer) {
         messagePayload.image = visualBuffer;
-        messagePayload.caption = finalMsg;
+        messagePayload.caption = sceneVisualCaption
+            ? sceneVisualCaption + '\n\n' + finalMsg
+            : finalMsg;
     }
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${jid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
     await sock.sendMessage(jid, messagePayload);
