@@ -478,7 +478,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                     title: title,
                     description: String(data.description || data.objective || 'Mission confiée en jeu.'),
                     objective: String(data.objective || data.description || 'Accomplir la mission confiée.'),
-                    type: String(data.type || 'side'),
+                    type: String(data.type || 'SIDE').toUpperCase(),
                     rank_required: String(data.rank_required || player.rank || '∆'),
                     reward_col: Math.max(0, Number(data.reward_col) || 0),
                     reward_xp: Math.max(0, Number(data.reward_xp) || 0),
