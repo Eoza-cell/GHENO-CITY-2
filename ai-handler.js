@@ -1202,14 +1202,14 @@ AUTORISÉ À CONTRÔLER ET FAIRE PARLER CE PNJ.`).join('\n\n')
     // Deterministic NPC combat: the model narrates the result but never decides damage.
     let combatResolution = "";
     const normalizedAction = actionText.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet)\\b/i.test(normalizedAction);
+    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet)\b/i.test(normalizedAction);
     if (attackIntent && npcs.length > 0) {
       const normalizeName = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
       const normalizedActionName = normalizedAction.replace(/[^a-z0-9]/g, '');
       const targetNpc = npcs.find(n => {
         const name = normalizeName(n.name);
         return name.length >= 3 && normalizedActionName.includes(name);
-      }) || (npcs.length === 1 && /\\b(lui|elle|son|sa|ses)\\b/i.test(normalizedAction) ? npcs[0] : null);
+      }) || (npcs.length === 1 && /\b(lui|elle|son|sa|ses)\b/i.test(normalizedAction) ? npcs[0] : null);
       if (targetNpc) {
         const playerAgility = Math.max(1, Number(player.agility) || 1);
         const npcAgility = Math.max(1, Number(targetNpc.agility) || Number(targetNpc.powerLevel) / 5 || 1);
