@@ -1,0 +1,37 @@
+name: Extract ATR visual assets
+on:
+  push:
+    branches:
+      - jules-living-world-overhaul
+    paths:
+      - 'ATR_x5f_Tout_x5f_Aujourd_x5f_hui.pdf'
+      - 'scripts/extract_atr_pdf_assets.py'
+      - '.github/workflows/extract-atr-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: jules-living-world-overhaul
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF and image tools
+        run: python -m pip install --disable-pip-version-check pymupdf pillow
+      - name: Extract official images
+        run: python scripts/extract_atr_pdf_assets.py
+      - name: Commit extracted images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/atr_v2
+          if git diff --cached --quiet; then
+            echo "No asset changes."
+          else
+            git commit -m "Extract official ATR V2 visual assets"
+            git push
+          fi
