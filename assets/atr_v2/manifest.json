@@ -1,0 +1,427 @@
+{
+  "title": "ATR — After The Rebirth / Aetheris Visual Pack V2",
+  "source": "ATR_x5f_Tout_x5f_Aujourd_x5f_hui.pdf",
+  "version": 2,
+  "preserve_existing_assets": true,
+  "counts": {
+    "world": 16,
+    "npcs": 20,
+    "bosses": 10
+  },
+  "assets": [
+    {
+      "category": "world",
+      "name": "aetheris-cover",
+      "file": "assets/atr_v2/atr_v2_world_aetheris-cover.webp",
+      "source_page": 2,
+      "width": 1200,
+      "height": 800,
+      "bytes": 162124
+    },
+    {
+      "category": "world",
+      "name": "empire-elion",
+      "file": "assets/atr_v2/atr_v2_world_empire-elion.webp",
+      "source_page": 2,
+      "width": 1200,
+      "height": 800,
+      "bytes": 281052
+    },
+    {
+      "category": "world",
+      "name": "valkyrr",
+      "file": "assets/atr_v2/atr_v2_world_valkyrr.webp",
+      "source_page": 3,
+      "width": 1200,
+      "height": 800,
+      "bytes": 336872
+    },
+    {
+      "category": "world",
+      "name": "dominion-noir",
+      "file": "assets/atr_v2/atr_v2_world_dominion-noir.webp",
+      "source_page": 3,
+      "width": 800,
+      "height": 1200,
+      "bytes": 289268
+    },
+    {
+      "category": "world",
+      "name": "lycee-ether",
+      "file": "assets/atr_v2/atr_v2_world_lycee-ether.webp",
+      "source_page": 4,
+      "width": 1200,
+      "height": 800,
+      "bytes": 228812
+    },
+    {
+      "category": "world",
+      "name": "ecole-ombres",
+      "file": "assets/atr_v2/atr_v2_world_ecole-ombres.webp",
+      "source_page": 4,
+      "width": 1200,
+      "height": 800,
+      "bytes": 370512
+    },
+    {
+      "category": "world",
+      "name": "creatures-aetheris",
+      "file": "assets/atr_v2/atr_v2_world_creatures-aetheris.webp",
+      "source_page": 5,
+      "width": 1200,
+      "height": 800,
+      "bytes": 374014
+    },
+    {
+      "category": "world",
+      "name": "old-npc-portraits",
+      "file": "assets/atr_v2/atr_v2_world_old-npc-portraits.webp",
+      "source_page": 5,
+      "width": 1200,
+      "height": 800,
+      "bytes": 349254
+    },
+    {
+      "category": "world",
+      "name": "ports-mers",
+      "file": "assets/atr_v2/atr_v2_world_ports-mers.webp",
+      "source_page": 6,
+      "width": 1200,
+      "height": 800,
+      "bytes": 347222
+    },
+    {
+      "category": "world",
+      "name": "marche-noir",
+      "file": "assets/atr_v2/atr_v2_world_marche-noir.webp",
+      "source_page": 6,
+      "width": 1200,
+      "height": 800,
+      "bytes": 276874
+    },
+    {
+      "category": "world",
+      "name": "iles-flottantes",
+      "file": "assets/atr_v2/atr_v2_world_iles-flottantes.webp",
+      "source_page": 7,
+      "width": 800,
+      "height": 1200,
+      "bytes": 235440
+    },
+    {
+      "category": "world",
+      "name": "champs-ruines",
+      "file": "assets/atr_v2/atr_v2_world_champs-ruines.webp",
+      "source_page": 7,
+      "width": 1200,
+      "height": 800,
+      "bytes": 335050
+    },
+    {
+      "category": "world",
+      "name": "donjons-cristal",
+      "file": "assets/atr_v2/atr_v2_world_donjons-cristal.webp",
+      "source_page": 8,
+      "width": 1200,
+      "height": 800,
+      "bytes": 371040
+    },
+    {
+      "category": "world",
+      "name": "villes-neon",
+      "file": "assets/atr_v2/atr_v2_world_villes-neon.webp",
+      "source_page": 8,
+      "width": 1200,
+      "height": 800,
+      "bytes": 358260
+    },
+    {
+      "category": "world",
+      "name": "temples-divins",
+      "file": "assets/atr_v2/atr_v2_world_temples-divins.webp",
+      "source_page": 9,
+      "width": 1200,
+      "height": 800,
+      "bytes": 356524
+    },
+    {
+      "category": "world",
+      "name": "forets-mystiques",
+      "file": "assets/atr_v2/atr_v2_world_forets-mystiques.webp",
+      "source_page": 9,
+      "width": 1200,
+      "height": 800,
+      "bytes": 382236
+    },
+    {
+      "category": "npcs",
+      "name": "kael",
+      "file": "assets/atr_v2/atr_v2_npcs_kael.webp",
+      "source_page": 17,
+      "width": 600,
+      "height": 1200,
+      "bytes": 102844
+    },
+    {
+      "category": "npcs",
+      "name": "lyra",
+      "file": "assets/atr_v2/atr_v2_npcs_lyra.webp",
+      "source_page": 17,
+      "width": 600,
+      "height": 1200,
+      "bytes": 120062
+    },
+    {
+      "category": "npcs",
+      "name": "nyx",
+      "file": "assets/atr_v2/atr_v2_npcs_nyx.webp",
+      "source_page": 18,
+      "width": 600,
+      "height": 1200,
+      "bytes": 77214
+    },
+    {
+      "category": "npcs",
+      "name": "zane",
+      "file": "assets/atr_v2/atr_v2_npcs_zane.webp",
+      "source_page": 18,
+      "width": 600,
+      "height": 1200,
+      "bytes": 86874
+    },
+    {
+      "category": "npcs",
+      "name": "brynhild",
+      "file": "assets/atr_v2/atr_v2_npcs_brynhild.webp",
+      "source_page": 19,
+      "width": 600,
+      "height": 1200,
+      "bytes": 69174
+    },
+    {
+      "category": "npcs",
+      "name": "noctis",
+      "file": "assets/atr_v2/atr_v2_npcs_noctis.webp",
+      "source_page": 19,
+      "width": 600,
+      "height": 1200,
+      "bytes": 125424
+    },
+    {
+      "category": "npcs",
+      "name": "ryo",
+      "file": "assets/atr_v2/atr_v2_npcs_ryo.webp",
+      "source_page": 20,
+      "width": 600,
+      "height": 1200,
+      "bytes": 68060
+    },
+    {
+      "category": "npcs",
+      "name": "mama-elda",
+      "file": "assets/atr_v2/atr_v2_npcs_mama-elda.webp",
+      "source_page": 20,
+      "width": 600,
+      "height": 1200,
+      "bytes": 106274
+    },
+    {
+      "category": "npcs",
+      "name": "dorin",
+      "file": "assets/atr_v2/atr_v2_npcs_dorin.webp",
+      "source_page": 21,
+      "width": 600,
+      "height": 1200,
+      "bytes": 140938
+    },
+    {
+      "category": "npcs",
+      "name": "vera",
+      "file": "assets/atr_v2/atr_v2_npcs_vera.webp",
+      "source_page": 21,
+      "width": 600,
+      "height": 1200,
+      "bytes": 133768
+    },
+    {
+      "category": "npcs",
+      "name": "elia",
+      "file": "assets/atr_v2/atr_v2_npcs_elia.webp",
+      "source_page": 22,
+      "width": 600,
+      "height": 1200,
+      "bytes": 89176
+    },
+    {
+      "category": "npcs",
+      "name": "captain-drake",
+      "file": "assets/atr_v2/atr_v2_npcs_captain-drake.webp",
+      "source_page": 22,
+      "width": 600,
+      "height": 1200,
+      "bytes": 82954
+    },
+    {
+      "category": "npcs",
+      "name": "mira",
+      "file": "assets/atr_v2/atr_v2_npcs_mira.webp",
+      "source_page": 23,
+      "width": 600,
+      "height": 1200,
+      "bytes": 102024
+    },
+    {
+      "category": "npcs",
+      "name": "kai",
+      "file": "assets/atr_v2/atr_v2_npcs_kai.webp",
+      "source_page": 23,
+      "width": 600,
+      "height": 1200,
+      "bytes": 71632
+    },
+    {
+      "category": "npcs",
+      "name": "yuki",
+      "file": "assets/atr_v2/atr_v2_npcs_yuki.webp",
+      "source_page": 24,
+      "width": 600,
+      "height": 1200,
+      "bytes": 118008
+    },
+    {
+      "category": "npcs",
+      "name": "kenji",
+      "file": "assets/atr_v2/atr_v2_npcs_kenji.webp",
+      "source_page": 24,
+      "width": 600,
+      "height": 1200,
+      "bytes": 110754
+    },
+    {
+      "category": "npcs",
+      "name": "nova",
+      "file": "assets/atr_v2/atr_v2_npcs_nova.webp",
+      "source_page": 25,
+      "width": 600,
+      "height": 1200,
+      "bytes": 66380
+    },
+    {
+      "category": "npcs",
+      "name": "alex",
+      "file": "assets/atr_v2/atr_v2_npcs_alex.webp",
+      "source_page": 25,
+      "width": 600,
+      "height": 1200,
+      "bytes": 121308
+    },
+    {
+      "category": "npcs",
+      "name": "mia",
+      "file": "assets/atr_v2/atr_v2_npcs_mia.webp",
+      "source_page": 26,
+      "width": 600,
+      "height": 1200,
+      "bytes": 93634
+    },
+    {
+      "category": "npcs",
+      "name": "orin",
+      "file": "assets/atr_v2/atr_v2_npcs_orin.webp",
+      "source_page": 26,
+      "width": 600,
+      "height": 1200,
+      "bytes": 113592
+    },
+    {
+      "category": "bosses",
+      "name": "azrael-roi-demon",
+      "file": "assets/atr_v2/atr_v2_bosses_azrael-roi-demon.webp",
+      "source_page": 27,
+      "width": 600,
+      "height": 1200,
+      "bytes": 126870
+    },
+    {
+      "category": "bosses",
+      "name": "morga-sorciere-noire",
+      "file": "assets/atr_v2/atr_v2_bosses_morga-sorciere-noire.webp",
+      "source_page": 27,
+      "width": 600,
+      "height": 1200,
+      "bytes": 155332
+    },
+    {
+      "category": "bosses",
+      "name": "korvus-roi-squelette",
+      "file": "assets/atr_v2/atr_v2_bosses_korvus-roi-squelette.webp",
+      "source_page": 28,
+      "width": 600,
+      "height": 1200,
+      "bytes": 131324
+    },
+    {
+      "category": "bosses",
+      "name": "drakor-dragon-ombre",
+      "file": "assets/atr_v2/atr_v2_bosses_drakor-dragon-ombre.webp",
+      "source_page": 28,
+      "width": 600,
+      "height": 1200,
+      "bytes": 106752
+    },
+    {
+      "category": "bosses",
+      "name": "seraphiel-ange-corrompu",
+      "file": "assets/atr_v2/atr_v2_bosses_seraphiel-ange-corrompu.webp",
+      "source_page": 29,
+      "width": 600,
+      "height": 1200,
+      "bytes": 138498
+    },
+    {
+      "category": "bosses",
+      "name": "dr-vex-savant-fou",
+      "file": "assets/atr_v2/atr_v2_bosses_dr-vex-savant-fou.webp",
+      "source_page": 29,
+      "width": 600,
+      "height": 1200,
+      "bytes": 85594
+    },
+    {
+      "category": "bosses",
+      "name": "vlad-seigneur-vampire",
+      "file": "assets/atr_v2/atr_v2_bosses_vlad-seigneur-vampire.webp",
+      "source_page": 30,
+      "width": 600,
+      "height": 1200,
+      "bytes": 110066
+    },
+    {
+      "category": "bosses",
+      "name": "glacia-reine-demon-glace",
+      "file": "assets/atr_v2/atr_v2_bosses_glacia-reine-demon-glace.webp",
+      "source_page": 30,
+      "width": 600,
+      "height": 1200,
+      "bytes": 168204
+    },
+    {
+      "category": "bosses",
+      "name": "terrax-golem-boss",
+      "file": "assets/atr_v2/atr_v2_bosses_terrax-golem-boss.webp",
+      "source_page": 31,
+      "width": 600,
+      "height": 1200,
+      "bytes": 183000
+    },
+    {
+      "category": "bosses",
+      "name": "kage-assassin-masque",
+      "file": "assets/atr_v2/atr_v2_bosses_kage-assassin-masque.webp",
+      "source_page": 31,
+      "width": 600,
+      "height": 1200,
+      "bytes": 95374
+    }
+  ]
+}
