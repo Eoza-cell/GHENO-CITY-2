@@ -40,7 +40,8 @@ function createPortraitMotionClip(imageBuffer, label = 'npc') {
     const result = spawnSync('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-y',
       '-loop', '1', '-i', input,
-      '-vf', "scale=960:720:force_original_aspect_ratio=increase,crop=960:720,zoompan=z='min(zoom+0.0007,1.04)':d=72:s=960x720:fps=24",
+      // Keep the complete 2:1 official NPC artwork visible in a vertical WhatsApp frame.
+      '-vf', "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=0x0b1020,zoompan=z='min(zoom+0.00045,1.032)':d=72:s=720x1280:fps=24",
       '-t', '3', '-an', '-c:v', 'libx264', '-preset', 'ultrafast',
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output
     ], { encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024 });
