@@ -242,12 +242,17 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (['HP', 'PV', 'VIE'].includes(u)) return 'HP';
         if (['MP', 'PM', 'MANA'].includes(u)) return 'MP';
         if (['SP'].includes(u)) return 'SP';
+        if (['FOR', 'STRENGTH'].includes(u)) return 'FOR';
+        if (['AGI', 'AGILITY'].includes(u)) return 'AGI';
+        if (['INT', 'INTELLIGENCE'].includes(u)) return 'INT';
+        if (['DEF', 'DEFENSE'].includes(u)) return 'DEF';
+        if (['LUK', 'LUCK'].includes(u)) return 'LUK';
         return u;
     };
 
     // 1) Named stats inside brackets or pipes: [PlayerName: STAT +/- VALUE] or [foo | PlayerName: STAT +/- VALUE]
     // e.g. [SINGAM II: HP -18] or [E.L.King: EXP +750] or [E.L.King: GOLD +950]
-    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP)\s*([+-]\s*\d+)/gi;
+    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
     let match;
     while ((match = namedRegex.exec(text)) !== null) {
         const targetName = match[1].trim();
@@ -262,7 +267,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
 
     // 2) Unnamed stats inside brackets: [STAT +/- VALUE]
     // e.g. [HP -18] or [EXP +750]
-    const unnamedRegex = /\[\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP)\s*([+-]\s*\d+)/gi;
+    const unnamedRegex = /\[\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
     while ((match = unnamedRegex.exec(text)) !== null) {
         const statName = normalizeStat(match[1].trim());
         const value = parseInt(match[2].replace(/\s+/g, ''));
@@ -275,7 +280,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     }
 
     // 3) Support loose text-based "/save STAT +/- VALUE" commands
-    const saveRegex = /\/save\s+(?:([A-Za-z0-9\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP)\s*([+-]\s*\d+)/gi;
+    const saveRegex = /\/save\s+(?:([A-Za-z0-9\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
     while ((match = saveRegex.exec(text)) !== null) {
         const targetName = match[1] ? match[1].trim() : null;
         const statName = normalizeStat(match[2].trim());
@@ -413,6 +418,98 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
             feedbackList.push(`📖 *${p.name}* : SP ${val >= 0 ? '+' : ''}${val}`);
         }
         playersToUpdate.add(p.whatsappId);
+    }
+
+    // The AI arbitrates NPC and monster outcomes from the real scene stats; these tags persist the result.
+    const npcHpRegex = /\[\s*NPC_HP\s*:\s*(.+?)\s*\|\s*([+-]\s*\d+)\s*\]/gi;
+    while ((match = npcHpRegex.exec(text)) !== null) {
+        const npcName = match[1].trim();
+        const delta = parseInt(match[2].replace(/\s+/g, ''), 10);
+        const npc = await NPC.findOne({
+            where: { name: { [Op.like]: '%' + npcName + '%' }, location: player.location, subLocation: player.subLocation }
+        });
+        if (npc && Number.isFinite(delta)) {
+            const maxHp = Math.max(1, Number(npc.maxHealth) || 100);
+            const nextHp = Math.max(0, Math.min(maxHp, (Number(npc.health) || maxHp) + delta));
+            await npc.update({ health: nextHp });
+            feedbackList.push('⚔️ *' + npc.name + '* : PV ' + (delta >= 0 ? '+' : '') + delta + ' (➔ ' + nextHp + '/' + maxHp + ')');
+        }
+    }
+
+    const monsterHpRegex = /\[\s*MONSTER_HP\s*:\s*(.+?)\s*\|\s*(-?\d+)\s*\]/gi;
+    while ((match = monsterHpRegex.exec(text)) !== null) {
+        const monsterName = match[1].trim();
+        const delta = parseInt(match[2], 10);
+        const monster = await Monster.findOne({
+            where: { name: { [Op.like]: '%' + monsterName + '%' }, location: player.location, subLocation: player.subLocation }
+        });
+        if (monster && Number.isFinite(delta)) {
+            const nextHp = Math.max(0, (Number(monster.health) || 0) + delta);
+            await monster.update({ health: nextHp });
+            feedbackList.push('👾 *' + monster.name + '* : PV ' + (delta >= 0 ? '+' : '') + delta + ' (➔ ' + nextHp + ')');
+        }
+    }
+
+    // Persist AI-created quests, then assign them to the player or cooperative group.
+    const createQuestRegex = /\[\s*CREATE_QUEST_JSON\s*:\s*(\{[\s\S]*?\})\s*\]/gi;
+    while ((match = createQuestRegex.exec(text)) !== null) {
+        try {
+            const data = JSON.parse(match[1]);
+            const title = String(data.title || '').trim();
+            if (!title) continue;
+            const [quest, created] = await Quest.findOrCreate({
+                where: { title: title },
+                defaults: {
+                    title: title,
+                    description: String(data.description || data.objective || 'Mission confiée en jeu.'),
+                    objective: String(data.objective || data.description || 'Accomplir la mission confiée.'),
+                    type: String(data.type || 'side'),
+                    rank_required: String(data.rank_required || player.rank || '∆'),
+                    reward_col: Math.max(0, Number(data.reward_col) || 0),
+                    reward_xp: Math.max(0, Number(data.reward_xp) || 0),
+                    chain: data.chain || null,
+                    step: Math.max(1, Number(data.step) || 1),
+                    nextQuestTitle: data.nextQuestTitle || null,
+                    isMultiplayer: Boolean(data.isMultiplayer),
+                    location: player.location,
+                    zone: player.zone || 'Centre-ville',
+                    subLocation: player.subLocation
+                }
+            });
+            if (created) feedbackList.push('📜 *Mission créée* : ' + quest.title);
+            if (quest.isMultiplayer) {
+                const result = await questUtils.startMultiplayerQuest(player, quest.title);
+                if (result) {
+                    feedbackList.push(result.narrative);
+                    for (const notice of result.notified) {
+                        await sock.sendMessage(notice.player.whatsappId, {
+                            text: '🤝 *Quête coopérative !*\n' + player.name + ' t’invite à participer à : *' + quest.title + '*\n\n' + notice.line
+                        });
+                    }
+                }
+            } else {
+                const line = await questUtils.startQuest(player, quest.title);
+                if (line) feedbackList.push(line);
+            }
+        } catch (questCreateError) {
+            console.warn('[QUEST] Création IA ignorée :', questCreateError.message);
+        }
+    }
+
+    const multiplayerQuestRegex = /\[\s*START_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\]/gi;
+    while ((match = multiplayerQuestRegex.exec(text)) !== null) {
+        const title = match[1].trim();
+        const result = await questUtils.startMultiplayerQuest(player, title);
+        if (result) {
+            feedbackList.push(result.narrative);
+            for (const notice of result.notified) {
+                await sock.sendMessage(notice.player.whatsappId, {
+                    text: '🤝 *Quête coopérative !*\n' + player.name + ' t’invite à participer à : *' + result.quest.title + '*\n\n' + notice.line
+                });
+            }
+        } else {
+            feedbackList.push('⚠️ La quête « ' + title + ' » est introuvable ou n’est pas configurée en coopératif.');
+        }
     }
 
     // 4) Quest Starts: [START_QUEST: Quest Title] or [DEBUT_QUETE: Quest Title]
