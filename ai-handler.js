@@ -1825,15 +1825,43 @@ ${infiniteRPState}
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
 
     // Show an official NPC portrait only when that NPC actually speaks in this reply.
-    // A short MP4 camera move is generated when ffmpeg exists; otherwise send the clean portrait card.
+    // Render a short cinematic camera move when ffmpeg is available; never block RP delivery.
     try {
-        const quoteMatch = String(content || '').match(/[«“"]([^»”"]{12,240})[»”"]/);
+        const rawContent = String(content || '');
+        const quoteMatch = rawContent.match(/[«“\"]([^»”\"]{12,240})[»”\"]/);
+        const contentLines = rawContent.split(/\r?\n/).map(line => line.trim());
         const speakingNpc = (npcs || []).find(npc => {
             const npcName = String(npc.name || '').trim();
-            if (!npcName || !String(content || '').toLowerCase().includes(npcName.toLowerCase())) return false;
-            const speakerLine = new RegExp('(?:^|\\n)\\s*' + npcName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    await sock.sendMessage(targetChatJid, messagePayload);
-    console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
-
+            if (!npcName) return false;
+            const nameLower = npcName.toLowerCase();
+            const hasName = rawContent.toLowerCase().includes(nameLower);
+            const hasSpeakerLine = contentLines.some(line => {
+                const lower = line.toLowerCase();
+                return lower.startsWith(nameLower + ':') || lower.startsWith(nameLower + ' —') || lower.startsWith(nameLower + ' -');
+            });
+            return hasName && (hasSpeakerLine || Boolean(quoteMatch));
+        });
+        if (speakingNpc) {
+            const { getNpcPortrait } = require('./aetherys-visual-pack');
+            const { generateNpcDialogueCard } = require('./npc-dialogue-generator');
+            const { createPortraitMotionClip, sendAtrVideo } = require('./atr-animation');
+            const portraitPath = getNpcPortrait(speakingNpc);
+            if (portraitPath) {
+                const dialogue = quoteMatch ? quoteMatch[1] : rawContent.slice(0, 220);
+                const portraitCard = await generateNpcDialogueCard(speakingNpc.name, dialogue, portraitPath);
+                const motionClip = createPortraitMotionClip(portraitCard, speakingNpc.name);
+                if (motionClip) {
+                    await sendAtrVideo(sock, targetChatJid, motionClip, '🎭 ' + speakingNpc.name + ' • réaction dans la scène');
+                    console.log('[ATR ANIMATION] Portrait cinématique envoyé pour ' + speakingNpc.name + '.');
+                } else {
+                    await sock.sendMessage(targetChatJid, { image: portraitCard, caption: '🎭 ' + speakingNpc.name + ' • réaction dans la scène' });
+                    console.log('[ATR ANIMATION] ffmpeg indisponible : portrait fixe envoyé pour ' + speakingNpc.name + '.');
+                }
+            }
+        }
+    } catch (npcVisualError) {
+        console.warn('[ATR ANIMATION] Réaction visuelle PNJ ignorée sans bloquer le RP:', npcVisualError.message);
+    }
     // Silent reload of any changed players to keep cache synchronized') + '\\s*[:—-]', 'i');
             return speakerLine.test(String(content || '')) || Boolean(quoteMatch);
         });
