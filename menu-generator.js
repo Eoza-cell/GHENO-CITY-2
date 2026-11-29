@@ -1,7 +1,8 @@
 const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
-const { escapeXml } = require('./utils');\nconst { getAtrV2Asset } = require('./aetherys-visual-pack');
+const { escapeXml } = require('./utils');
+const { getAtrV2Asset } = require('./aetherys-visual-pack');
 
 /**
  * Generates an ultra-premium, modern anime-RPG main menu image in Oblique Diamond / Rhombus HUD style.
