@@ -5,6 +5,7 @@ const { generatePaperImage } = require('./paper-generator');
 const { generateBlackboardImage, generateMagicDetailBoard } = require('./blackboard-generator');
 const questUtils = require('./quest-utils');
 const { shouldNotifyPlayer } = require('./message-handler');
+const { STAT_CAPS, normalizeRank } = require('./rank-power');
 
 async function processActions(sock, jid, player, actions, aiResponse, nearbyPlayers) {
     const questFeedback = [];
@@ -421,9 +422,7 @@ async function handleUpdateStats(target, params, questFeedback, playersToUpdate,
     let hasChanged = false;
 
     // Stat Capping & Progression Safeguards
-    const rankMap = { 'G': 0, 'F': 1, 'E': 2, 'D': 3, 'C': 4, 'B': 5, 'A': 6, 'S': 7 };
-    const playerRankVal = rankMap[target.rank] || 0;
-    const statCap = playerRankVal === 1 ? 30 : 9999; // Strict cap for Rank F (Low stats)
+    const statCap = STAT_CAPS[normalizeRank(target.rank)] || 50;
 
     if (params.col_change) { await target.increment('col', { by: params.col_change }); hasChanged = true; }
     if (params.xp_gain) {
@@ -519,7 +518,11 @@ async function handleBankTransaction(target, params, questFeedback, playersToUpd
 }
 
 async function handleUpdatePlayer(target, params, questFeedback, playersToUpdate) {
-    const fields = ['name', 'class', 'derivative', 'rank', 'family', 'occupation', 'organization', 'characterDescription', 'profilePicUrl', 'fusionSyncLevel'];
+    // Rank changes must pass through the dedicated promotion workflow, never narration alone.
+    const fields = ['name', 'class', 'derivative', 'family', 'occupation', 'organization', 'characterDescription', 'profilePicUrl', 'fusionSyncLevel'];
+    if (params.new_rank && normalizeRank(params.new_rank) !== normalizeRank(target.rank)) {
+        questFeedback.push('🏛️ Le rang ne peut pas être modifié directement : une épreuve officielle et une validation sont nécessaires.');
+    }
     let hasChanged = false;
     for (const f of fields) {
         const pName = f === 'class' ? 'new_class' : (f === 'rank' ? 'new_rank' : f);
