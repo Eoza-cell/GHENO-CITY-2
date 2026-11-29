@@ -67,7 +67,7 @@ commands.set('pnj', async (sock, message, args = []) => {
   const match = ATR_V2_NPCS.find(name => name.replace(/-/g, ' ').includes(query.replace(/-/g, ' ')));
   const file = match ? getAtrV2Asset('npcs', match) : null;
   if (!file || !fs.existsSync(file)) return sock.sendMessage(jid, { text: 'Portrait introuvable. Vérifie le nom ou ajoute le pack ATR V2 dans le dépôt.' });
-  return sock.sendMessage(jid, { image: fs.readFileSync(file), caption: '👤 *' + match.replace(/-/g, ' ').toUpperCase() + '*\\nPNJ officiel — Aetheris / ATR' });
+  return sock.sendMessage(jid, { image: fs.readFileSync(file), caption: '👤 *' + match.replace(/-/g, ' ').toUpperCase() + '*\nPNJ officiel — Aetheris / ATR' });
 });
 
 commands.set('boss', async (sock, message, args = []) => {
