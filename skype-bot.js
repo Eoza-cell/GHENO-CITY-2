@@ -38,7 +38,7 @@ let undecryptableCount = 0;
 // Baileys peut fournir un JID LID (@lid) avec son numéro associé dans
 // remoteJidAlt/participantAlt. On conserve le LID d'origine pour le diagnostic,
 // mais on utilise le numéro WhatsApp lorsque Baileys le fournit.
-function normalizeIncomingJid(message) {
+async function normalizeIncomingJid(message, sock) {
     const key = message?.key;
     if (!key) return;
 
@@ -60,6 +60,40 @@ function normalizeIncomingJid(message) {
     if (key.remoteJid?.endsWith('@lid') && key.senderPn?.endsWith('@s.whatsapp.net')) {
         key.remoteJidLid = key.remoteJid;
         key.remoteJid = key.senderPn;
+    }
+
+    // Certains messages de groupe arrivent avec un participant LID sans
+    // participantPn/participantAlt. Interroger le mapping LID de Baileys avant
+    // que getJid() ne rejette le message et que le mode action ne le voie jamais.
+    const lidMapping = sock?.signalRepository?.lidMapping;
+    if (key.participant?.endsWith('@lid') &&
+        !key.participantPn?.endsWith('@s.whatsapp.net') &&
+        typeof lidMapping?.getPNForLID === 'function') {
+        try {
+            const pn = await lidMapping.getPNForLID(key.participant);
+            if (pn?.endsWith('@s.whatsapp.net')) {
+                key.participantPn = pn;
+                console.log(`[WA-LID] participant résolu via mapping Baileys: ${key.participant} -> ${pn}`);
+            } else {
+                console.warn(`[WA-LID] participant LID non résolu: ${key.participant}`);
+            }
+        } catch (error) {
+            console.warn('[WA-LID] résolution participant échouée:', error?.message || error);
+        }
+    }
+
+    if (key.remoteJid?.endsWith('@lid') &&
+        !key.senderPn?.endsWith('@s.whatsapp.net') &&
+        typeof lidMapping?.getPNForLID === 'function') {
+        try {
+            const pn = await lidMapping.getPNForLID(key.remoteJid);
+            if (pn?.endsWith('@s.whatsapp.net')) {
+                key.senderPn = pn;
+                console.log(`[WA-LID] expéditeur résolu via mapping Baileys: ${key.remoteJid} -> ${pn}`);
+            }
+        } catch (error) {
+            console.warn('[WA-LID] résolution expéditeur échouée:', error?.message || error);
+        }
     }
 }
 let authResetAttempts = 0;
@@ -467,7 +501,7 @@ async function connectToWhatsApp() {
                     return;
                 }
 
-                normalizeIncomingJid(message);
+                await normalizeIncomingJid(message, sock);
                 const jid = getJid(message);
                 if (!jid) {
                     console.warn(`[WA-IN] Message ignoré : expéditeur/JID introuvable (id=${key.id || 'n/a'}).`);
