@@ -164,7 +164,24 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
 
     console.warn('[AI] Passage au moteur de secours GPT-OSS.');
     const fallbackResult = await callGPTOSS(system, prompt, options);
-    return isValidAIResponse(fallbackResult) ? fallbackResult : null;
+    if (isValidAIResponse(fallbackResult)) return fallbackResult;
+
+    // Final provider: the repository's actual Transformers.js runtime.
+    // It is intentionally called here (the real narration path), not only loaded at boot.
+    try {
+        console.warn('[AI] GPT-OSS indisponible ; tentative du modèle Transformers.js local.');
+        const { callTransformersJS } = require('./transformers-js-handler');
+        const localResult = await callTransformersJS(system, prompt, options);
+        if (isValidAIResponse(localResult)) {
+            console.log('[AI] Réponse obtenue via Transformers.js.');
+            return localResult;
+        }
+    } catch (error) {
+        console.error('[AI] Transformers.js fallback failed:', error.message);
+    }
+
+    console.error('[AI] Aucun fournisseur n’a produit de narration valide.');
+    return null;
 }
 
 const callEmpero = callGPTOSS;
