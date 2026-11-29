@@ -1707,7 +1707,7 @@ ${infiniteRPState}
     // Keep the last clearly engaged NPC as the referent for later pronouns.
     try {
       const normalizedNarrative = normalizeCombatText(content);
-      const dialogueVerbs = /\\b(dit|repond|murmure|declare|demande|replique|crie|hurle|souffle|lance|s exclame|s ecrie)\\b/i;
+      const dialogueVerbs = /\b(dit|repond|murmure|declare|demande|replique|crie|hurle|souffle|lance|s exclame|s ecrie)\b/i;
       const dialogueNpcs = npcs.filter(npc => {
         const name = normalizeCombatText(npc.name);
         if (name.length < 3) return false;
