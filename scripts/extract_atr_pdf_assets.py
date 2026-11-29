@@ -11,12 +11,18 @@ ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "ATR_x5f_Tout_x5f_Aujourd_x5f_hui.pdf"
 OUT = ROOT / "assets" / "atr_v2"
 
-WORLD = [
-    "aetheris-cover", "empire-elion", "valkyrr", "dominion-noir",
-    "lycee-ether", "ecole-ombres", "creatures-aetheris", "old-npc-portraits",
-    "ports-mers", "marche-noir", "iles-flottantes", "champs-ruines",
-    "donjons-cristal", "villes-neon", "temples-divins", "forets-mystiques"
-]
+# The PDF captions are misaligned with several illustrations. These slugs
+# were checked against the rendered artwork itself, not the printed captions.
+WORLD_BY_PAGE = {
+    2: ["old-npc-portraits", "ecole-ombres"],
+    3: ["creatures-aetheris", "aetheris-cover"],
+    4: ["dominion-noir", "valkyrr"],
+    5: ["empire-elion", "lycee-ether"],
+    6: ["iles-flottantes", "forets-mystiques"],
+    7: ["temples-divins", "champs-ruines"],
+    8: ["donjons-cristal", "marche-noir"],
+    9: ["villes-neon", "ports-mers"],
+}
 NPCS = [
     "kael", "lyra", "nyx", "zane", "brynhild", "noctis", "ryo", "mama-elda",
     "dorin", "vera", "elia", "captain-drake", "mira", "kai", "yuki", "kenji",
@@ -57,12 +63,20 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(PDF)
     manifest = []
-    groups = [
-        ("world", range(2, 10), WORLD),
+    # World art is mapped page-by-page and top-to-bottom after visually
+    # checking the rendered PDF. Do not trust the PDF captions: several are wrong.
+    for page_number, slugs in WORLD_BY_PAGE.items():
+        page = doc[page_number - 1]
+        xrefs = images_on_page(page)
+        if len(xrefs) != len(slugs):
+            raise RuntimeError(f"Page {page_number}: expected {len(slugs)} world images, found {len(xrefs)}")
+        for xref, slug in zip(xrefs, slugs):
+            manifest.append(save_image(doc, page_number, xref, "world", slug))
+
+    for category, pages, names in [
         ("npcs", range(17, 27), NPCS),
         ("bosses", range(27, 32), BOSSES)
-    ]
-    for category, pages, names in groups:
+    ]:
         slugs = iter(names)
         for page_number in pages:
             page = doc[page_number - 1]
