@@ -324,8 +324,9 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         playersToUpdate.add(targetPlayer.whatsappId);
     }
 
-    // Check training limit for stat increases
+    // Count one training session per player per RP turn, even if several attributes improve.
     const todayStr = new Date().toISOString().substring(0, 10);
+    const trainingStateByPlayer = new Map();
 
     // Group updates by player and apply them to the DB
     for (const update of updates) {
@@ -333,14 +334,21 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         const val = update.value;
         const s = update.stat;
 
-        // Reset training counter if new day
-        if (p.lastTrainingDate !== todayStr) {
-            await p.update({ dailyTrainingsCount: 0, lastTrainingDate: todayStr });
+        if (!trainingStateByPlayer.has(p.whatsappId)) {
+            if (p.lastTrainingDate !== todayStr) {
+                await p.update({ dailyTrainingsCount: 0, lastTrainingDate: todayStr });
+            }
+            await p.reload();
+            trainingStateByPlayer.set(p.whatsappId, {
+                dailyCount: Math.max(0, Number(p.dailyTrainingsCount) || 0),
+                recorded: false
+            });
         }
+        const trainingState = trainingStateByPlayer.get(p.whatsappId);
 
         if (['FOR', 'STRENGTH', 'AGI', 'AGILITY', 'INT', 'INTELLIGENCE', 'DEF', 'DEFENSE', 'LUK', 'LUCK'].includes(s)) {
             if (val > 0) {
-                if (p.dailyTrainingsCount >= 2) {
+                if (trainingState.dailyCount >= 2) {
                     feedbackList.push(`⚠️ *${p.name}* : Limite d'entraînement quotidien atteinte (max 2/jour). Statistique inchangée.`);
                     continue;
                 }
@@ -361,7 +369,10 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                         continue;
                     }
                     await p.increment(dbField, { by: allowedGain });
-                    await p.increment('dailyTrainingsCount', { by: 1 });
+                    if (!trainingState.recorded) {
+                        await p.increment('dailyTrainingsCount', { by: 1 });
+                        trainingState.recorded = true;
+                    }
                     await p.reload();
                     feedbackList.push(`💪 *${p.name}* : ${dbField.toUpperCase()} +${allowedGain} (Entraînement ${p.dailyTrainingsCount}/2 aujourd'hui)`);
                 }
