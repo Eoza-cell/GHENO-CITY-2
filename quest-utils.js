@@ -164,6 +164,40 @@ async function startMultiplayerQuest(player, title) {
     };
 }
 
+async function advanceMultiplayerQuest(player, title, progress, note) {
+    const quest = await findQuest(title);
+    if (!quest || !quest.isMultiplayer) return null;
+
+    const participants = await Player.findAll({
+        where: { location: player.location, subLocation: player.subLocation }
+    });
+    const lines = [];
+    for (const participant of participants) {
+        const pq = await getPlayerQuest(participant, quest);
+        if (!pq || pq.status !== 'in_progress') continue;
+        const line = await advanceQuest(participant, title, progress, note);
+        if (line) lines.push(participant.name + ' : ' + line);
+    }
+    return lines.length ? lines.join('\n') : null;
+}
+
+async function completeMultiplayerQuest(player, title, sock) {
+    const quest = await findQuest(title);
+    if (!quest || !quest.isMultiplayer) return null;
+
+    const participants = await Player.findAll({
+        where: { location: player.location, subLocation: player.subLocation }
+    });
+    const lines = [];
+    for (const participant of participants) {
+        const pq = await getPlayerQuest(participant, quest);
+        if (!pq || pq.status !== 'in_progress') continue;
+        const line = await completeQuest(participant, title, sock);
+        if (line) lines.push(participant.name + ' : ' + line);
+    }
+    return lines.length ? lines.join('\n\n') : null;
+}
+
 module.exports = {
     findQuest,
     startQuest,
@@ -171,4 +205,6 @@ module.exports = {
     modifyQuest,
     completeQuest,
     startMultiplayerQuest,
+    advanceMultiplayerQuest,
+    completeMultiplayerQuest,
 };
