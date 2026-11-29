@@ -116,13 +116,9 @@ function normalizeSceneText(value = '') {
 async function resolveExplicitDestination(player, actionText) {
     const raw = String(actionText || '').trim();
     const text = normalizeSceneText(raw);
-
-    const movementIntent = /\b(je me dirige vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours vers|je vais a|je vais au|je vais a la|je vais dans)\b/.test(text);
-
-    // Contextual continuation: after arriving somewhere, "j'entre / je rentre à l'intérieur"
-    // must refer to the CURRENT official place, never let the LLM pick a random building.
-    const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre|je pénètre)\b/.test(text) &&
-        /\b(a l interieur|à l intérieur|dans|dedans|a l interieur)\b/.test(text);
+    const movementMatch = text.match(/\b(?:je me dirige vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours vers|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je quitte .* pour|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|direction)\b/);
+    const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre)\b/.test(text) &&
+        /\b(a l interieur|dans|dedans)\b/.test(text);
 
     if (entersCurrentPlace && player.subLocation && player.subLocation !== 'Centre-ville') {
         return {
@@ -133,9 +129,122 @@ async function resolveExplicitDestination(player, actionText) {
             source: 'contextual-enter'
         };
     }
+    if (!movementMatch) return null;
 
-    if (!movementIntent) return null;
+    let target = text.slice(movementMatch.index + movementMatch[0].length)
+        .replace(/^(?:a|au|aux|dans|chez|pour|vers|la|le|les|l)\s+/, '')
+        .replace(/\b(maintenant|directement|rapidement|vite|tout de suite)\b/g, '')
+        .trim();
+    if (!target) return null;
 
+    const scoreName = (name) => {
+        const candidate = normalizeSceneText(name);
+        if (!candidate) return 0;
+        if (target === candidate) return 100;
+        if (target.includes(candidate)) return 80 + Math.min(candidate.length, 15);
+        if (candidate.includes(target) && target.length >= 4) return 65 + Math.min(target.length, 15);
+        const words = candidate.split(' ').filter(w => w.length >= 4);
+        const matches = words.filter(w => target.includes(w));
+        return matches.length >= 2 ? 40 + matches.reduce((n, w) => n + Math.min(w.length, 8), 0) : 0;
+    };
+
+    // 1) A named NPC is a valid destination anywhere in the world.
+    const npcs = await NPC.findAll().catch(() => []);
+    let bestNpc = null;
+    let bestNpcScore = 0;
+    for (const npc of npcs) {
+        const score = Math.max(
+            scoreName(npc.name),
+            scoreName(npc.role),
+            scoreName(npc.name + ' ' + (npc.role || ''))
+        );
+        if (score > bestNpcScore) {
+            bestNpc = npc;
+            bestNpcScore = score;
+        }
+    }
+    if (bestNpc && bestNpcScore >= 65 && bestNpc.subLocation) {
+        return {
+            location: bestNpc.location || player.location,
+            zone: bestNpc.zone || 'Centre-ville',
+            subLocation: bestNpc.subLocation,
+            anchor: bestNpc.name,
+            source: 'npc'
+        };
+    }
+
+    // 2) Schools and registered institutions.
+    const schools = await School.findAll().catch(() => []);
+    let bestSchool = null;
+    let bestSchoolScore = 0;
+    for (const school of schools) {
+        const score = scoreName(school.name);
+        if (score > bestSchoolScore) {
+            bestSchool = school;
+            bestSchoolScore = score;
+        }
+    }
+    if (bestSchool && bestSchoolScore >= 65) {
+        return {
+            location: bestSchool.kingdomName || player.location,
+            zone: bestSchool.name,
+            subLocation: bestSchool.subLocation || bestSchool.name,
+            anchor: bestSchool.name,
+            source: 'school'
+        };
+    }
+
+    // 3) Registered cities, landmarks and destinations from the persistent world atlas.
+    try {
+        const { Location } = require('./world-engine');
+        const places = await Location.findAll();
+        let bestPlace = null;
+        let bestPlaceScore = 0;
+        for (const place of places) {
+            const score = scoreName(place.name);
+            if (score > bestPlaceScore) {
+                bestPlace = place;
+                bestPlaceScore = score;
+            }
+        }
+        if (bestPlace && bestPlaceScore >= 65) {
+            const isCity = String(bestPlace.kind || '').toLowerCase() === 'city';
+            return {
+                location: bestPlace.ownerFaction || player.location,
+                zone: isCity ? bestPlace.name : (player.zone || 'Centre-ville'),
+                subLocation: isCity ? 'Centre-ville' : bestPlace.name,
+                anchor: bestPlace.name,
+                source: 'world-atlas'
+            };
+        }
+    } catch (atlasError) {
+        console.warn('[SCENE STATE] Atlas destination lookup unavailable:', atlasError.message);
+    }
+
+    // 4) Kingdom-level travel. Pick a city documented in that kingdom's own description.
+    const kingdoms = await Kingdom.findAll().catch(() => []);
+    let bestKingdom = null;
+    let bestKingdomScore = 0;
+    for (const kingdom of kingdoms) {
+        const score = scoreName(kingdom.name);
+        if (score > bestKingdomScore) {
+            bestKingdom = kingdom;
+            bestKingdomScore = score;
+        }
+    }
+    if (bestKingdom && bestKingdomScore >= 65) {
+        const cityMatch = String(bestKingdom.description || '').match(/Villes\s*:\s*([^.]*)/i);
+        const firstCity = cityMatch ? cityMatch[1].split(',').map(v => v.trim()).filter(Boolean)[0] : null;
+        return {
+            location: bestKingdom.name,
+            zone: firstCity || 'Centre-ville',
+            subLocation: 'Centre-ville',
+            anchor: bestKingdom.name,
+            source: 'kingdom'
+        };
+    }
+
+    // 5) Legacy common destinations remain supported for worlds without an atlas entry.
     const aliases = [
         { keys: ['capitaine', 'milice'], subLocation: 'Poste de la Milice' },
         { keys: ['poste', 'milice'], subLocation: 'Poste de la Milice' },
@@ -145,66 +254,21 @@ async function resolveExplicitDestination(player, actionText) {
         { keys: ['marche'], subLocation: 'Marché Central' },
         { keys: ['hopital'], subLocation: 'Hôpital' }
     ];
-
-    const npcsInLocation = await NPC.findAll({ where: { location: player.location } }).catch(() => []);
-    const targetTokens = text.split(' ').filter(w => w.length >= 4);
-    let bestNpc = null;
-    let bestScore = 0;
-
-    for (const npc of npcsInLocation) {
-        const haystack = normalizeSceneText((npc.name || '') + ' ' + (npc.role || '') + ' ' + (npc.specialty || '') + ' ' + (npc.description || ''));
-        let score = 0;
-        for (const token of targetTokens) {
-            if (haystack.includes(token)) score += token.length >= 7 ? 2 : 1;
-        }
-        if (score > bestScore) {
-            bestScore = score;
-            bestNpc = npc;
-        }
-    }
-
-    if (bestNpc && bestScore >= 2 && bestNpc.subLocation) {
-        return {
-            location: bestNpc.location || player.location,
-            zone: bestNpc.zone || player.zone,
-            subLocation: bestNpc.subLocation,
-            anchor: (bestNpc.name || 'PNJ') + ' (' + (bestNpc.role || 'PNJ') + ')',
-            source: 'npc'
-        };
-    }
-
     for (const alias of aliases) {
-        if (alias.keys.every(k => text.includes(k))) {
-            // Important destinations can instantiate a persistent institutional NPC
-            // instead of forcing the narrator to ask the player how the world reacts.
-            if (alias.subLocation === 'Poste de la Milice') {
-                await safeFindOrCreate(NPC,{
-                    where: { name: 'Capitaine de la Milice' },
-                    defaults: {
-                        name: 'Capitaine de la Milice',
-                        role: 'Capitaine de la Milice',
-                        description: 'Officier responsable des patrouilles et de l’ordre public à Eldoria. Autoritaire, attentif et habitué aux situations imprévues.',
-                        specialty: 'Commandement et sécurité',
-                        location: player.location,
-                        subLocation: alias.subLocation,
-                        powerLevel: 35
-                    }
-                }).catch(err => console.error('[SCENE NPC] Captain creation failed:', err.message));
-            }
-
+        if (alias.keys.every(k => target.includes(k))) {
             return {
                 location: player.location,
                 zone: player.zone || 'Centre-ville',
                 subLocation: alias.subLocation,
                 anchor: alias.subLocation,
-                source: 'alias'
+                source: 'legacy-alias'
             };
         }
     }
 
+    // Unknown names are not guessed: the narrator can ask one concise clarification.
     return null;
 }
-
 function findMatchingPlayer(targetName, player, nearbyPlayers) {
     if (!targetName) return null;
     const clean = (str) => String(str || '')
@@ -1430,6 +1494,30 @@ Laisse la scène respirer naturellement.
 
 Une action simple produit une conséquence proportionnelle.
 Une action hostile dans un lieu crédible entraîne des réactions crédibles du monde.
+  
+══════════════════════════════════════
+DÉPLACEMENTS ET VOYAGES — LIBERTÉ DU JOUEUR
+══════════════════════════════════════
+- Un déplacement explicitement demandé par le joueur est autorisé et doit être exécuté sans négociation inutile.
+- « Je vais à… », « je pars pour… », « je voyage vers… », « je rejoins… », « direction… » expriment une intention de déplacement lorsqu'une destination est identifiable.
+- Si la destination est une ville, un royaume, une académie, un lieu enregistré ou un PNJ connu, considère que le joueur s'y rend. La position officielle du contexte est déjà mise à jour.
+- Pour un trajet local, décris brièvement le chemin et l'arrivée. Pour un voyage entre villes ou royaumes, fais sentir la distance, le temps, les moyens de transport, les contrôles, les rencontres et les dangers plausibles.
+- Ne bloque jamais un voyage connu en demandant au joueur de choisir chaque rue ou chaque étape. Tu peux résoudre le trajet en une seule réponse, sauf si un obstacle important survient réellement.
+- Un voyage lointain ne signifie pas une téléportation instantanée : fais avancer le temps et décris les étapes utiles. Ne change jamais la destination décidée par le joueur.
+- Si le nom demandé est réellement introuvable ou ambigu, demande uniquement la précision indispensable. N'invente pas une destination officielle.
+
+══════════════════════════════════════
+NARRATION VIVANTE — QUALITÉ MINIMALE
+══════════════════════════════════════
+- Écris une vraie scène de jeu de rôle, pas un résumé sec ni une phrase de validation.
+- Pour une action ordinaire, vise environ 70 à 120 mots. Pour une scène importante, vise environ 120 à 200 mots. Ne gonfle pas artificiellement une action minuscule.
+- Fais exister le lieu par 2 ou 3 détails concrets : sons, mouvements, lumière, météo, architecture, odeurs ou activité locale, selon ce qui est pertinent.
+- Les PNJ présents doivent avoir des réactions visibles et individualisées. Lorsqu'un dialogue est naturel, écris directement leurs répliques avec leur nom ; ne résume pas systématiquement leurs paroles.
+- Les PNJ ne sont pas des décorations : ils peuvent poursuivre leurs propres tâches, discuter entre eux, être pressés, se tromper, refuser, négocier, se déplacer ou prendre une initiative cohérente.
+- Une scène ne doit pas toujours tourner autour du joueur. Fais vivre les interactions entre PNJ, les activités du quartier et les conséquences des événements déjà connus.
+- Varie les rythmes et les formulations. Évite les répétitions, les phrases génériques et les conclusions automatiques.
+- Ne crée pas systématiquement un combat, une quête ou un événement spectaculaire. La vie quotidienne, les tensions discrètes et les petites découvertes comptent aussi.
+- Termine sur une situation concrète, une réaction ou une ouverture naturelle ; ne demande pas mécaniquement « Que fais-tu maintenant ? ».
 
 ACADÉMIES, ROYAUMES ET VIE SOCIALE
 - Chaque royaume conserve ses lois, ses autorités, ses coutumes, ses intérêts et ses tensions. Ne rends jamais les royaumes interchangeables.
