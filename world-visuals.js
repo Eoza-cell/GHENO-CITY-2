@@ -61,9 +61,10 @@ function normalize(value = '') {
 // Each illustration is associated with its real subject. Avoid generic
 // keywords (e.g. "ville", "port", "forêt") that can match unrelated locations.
 const V2_SCENE_ASSETS = [
-  { asset: 'empire-elion', terms: ['empire d elion', 'elion'] },
-  { asset: 'valkyrr', terms: ['royaume de valkyrr', 'valkyrr'] },
-  { asset: 'dominion-noir', terms: ['dominion noir', 'vharos', 'necropolis'] },
+  { asset: 'empire-elion', terms: ['empire imperial d elion', 'empire d elion', 'eldoria', 'elion'] },
+  { asset: 'empire-elion', terms: ['academie imperiale', 'academie de la lame d argent', 'lame d argent', 'palais imperial'] },
+  { asset: 'valkyrr', terms: ['royaume de valkyrr', 'valkyrr', 'gearhead', 'sparkwell', 'grand laboratoire', 'marche de l ether', 'quartier des sciences'] },
+  { asset: 'dominion-noir', terms: ['dominion noir de vharos', 'dominion noir', 'vharos', 'necropolis', 'marais putrides', 'donjon de la liche', 'fort desolation', 'sepulture de sang'] },
   { asset: 'lycee-ether', terms: ['lycee de l ether', 'lycee superieur de l ether'] },
   { asset: 'ecole-ombres', terms: ['ecole des ombres', 'ecole de l ombre silencieuse'] },
   { asset: 'ports-mers', terms: ['ports et mers', 'port des brumes', 'ports mers'] },
@@ -73,7 +74,7 @@ const V2_SCENE_ASSETS = [
   { asset: 'donjons-cristal', terms: ['donjons de cristal', 'donjon de cristal', 'labyrinthe'] },
   { asset: 'villes-neon', terms: ['villes neon', 'gheno city 2', 'gheno city'] },
   { asset: 'temples-divins', terms: ['temples divins', 'temple du one above all', 'sanctuaire'] },
-  { asset: 'forets-mystiques', terms: ['forets mystiques', 'foret de l eveil', 'sylva lumia'] },
+  { asset: 'forets-mystiques', terms: ['forets mystiques', 'foret de l eveil', 'sylva lumia', 'college elfique'] },
   { asset: 'creatures-aetheris', terms: ['creatures d aetheris', 'bestiaire', 'bestiary'] }
 ];
 
@@ -83,9 +84,9 @@ function findBackground(player = {}) {
   const subLocation = normalize(player.subLocation);
   // Resolve the main location first. A zone/sub-location must never
   // accidentally replace the kingdom backdrop because of a loose keyword.
-  const v2Scene = [location, subLocation, zone]
+  const v2Scene = [subLocation, zone, location]
     .map(field => V2_SCENE_ASSETS.find(entry =>
-      entry.terms.some(term => field && field.includes(normalize(term)))
+      entry.terms.some(term => field && (field === normalize(term) || field.includes(normalize(term))))
     ))
     .find(Boolean);
   if (v2Scene) {
@@ -93,7 +94,7 @@ function findBackground(player = {}) {
     if (file) return { key: 'atr-v2:' + v2Scene.asset, file };
   }
 
-  const context = [location, zone, subLocation].filter(Boolean).join(' ');
+  const context = [subLocation, zone, location].filter(Boolean).join(' ');
   const official = SCENE_PAGES.find(entry =>
     entry.terms.some(term => context.includes(normalize(term)))
   );
