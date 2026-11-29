@@ -1520,46 +1520,55 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       console.error('[WORLD] Context unavailable:', worldErr.message);
     }
 
-    // Deterministic NPC combat: the model narrates the result but never decides damage.
-    let combatResolution = "";
-    const normalizedAction = actionText.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const attackIntent = /\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet)\b/i.test(normalizedAction);
-    if (attackIntent && npcs.length > 0) {
-      const normalizeName = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-      const normalizedActionName = normalizedAction.replace(/[^a-z0-9]/g, '');
-      const targetNpc = npcs.find(n => {
-        const name = normalizeName(n.name);
-        return name.length >= 3 && normalizedActionName.includes(name);
-      }) || (npcs.length === 1 && /\b(lui|elle|son|sa|ses)\b/i.test(normalizedAction) ? npcs[0] : null);
-      if (targetNpc) {
-        const playerAgility = Math.max(1, Number(player.agility) || 1);
-        const npcAgility = Math.max(1, Number(targetNpc.agility) || Number(targetNpc.powerLevel) / 5 || 1);
-        const hitChance = Math.max(0.2, Math.min(0.9, 0.68 + (playerAgility - npcAgility) * 0.012));
-        const hit = Math.random() < hitChance;
-        const lines = [];
-        if (hit) {
-          const rawDamage = (Math.max(1, Number(player.strength) || 1) * 0.85) - (Math.max(0, Number(targetNpc.defense) || 0) * 0.3);
-          const damage = Math.max(1, Math.round(rawDamage * (0.85 + Math.random() * 0.3)));
-          const nextHp = Math.max(0, (Number(targetNpc.health) || Number(targetNpc.maxHealth) || 100) - damage);
-          await targetNpc.update({ health: nextHp });
-          lines.push(`Ton attaque touche ${targetNpc.name} : -${damage} PV (${nextHp}/${targetNpc.maxHealth || 100}).`);
-        } else {
-          lines.push(`Ton attaque contre ${targetNpc.name} est esquivée.`);
+    // Deterministic combat: PostgreSQL owns HP/MP; the narrator cannot invent outcomes.
+    let combatResolution = '';
+    const normalizeCombatText = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+    const normalizedAction = normalizeCombatText(actionText);
+    const attackIntent = /\\b(frappe|frapper|cogne|cogner|attaque|attaquer|assene|assener|donne un coup|porte un coup|tente de toucher|lance un coup|punch|uppercut|crochet|coup de pied|pied circulaire|kick|epee|lame|estoc|transperce|transpercer|perce|percer|fente|taille|tranche|coup circulaire)\\b/i.test(normalizedAction);
+    const normalizedNpcName = value => normalizeCombatText(value).replace(/ /g, '');
+    const explicitTarget = npcs.find(npc => { const name = normalizedNpcName(npc.name); return name.length >= 3 && normalizedAction.replace(/ /g, '').includes(name); });
+    let rememberedTarget = null;
+    if (!explicitTarget && /\\b(lui|elle|son|sa|ses|le|la)\\b/i.test(normalizedAction)) {
+      try { const memory = JSON.parse(String(player.lastAction || '{}')); if (memory.atrLastNpcId && memory.location === player.location && memory.subLocation === player.subLocation) rememberedTarget = npcs.find(npc => Number(npc.id) === Number(memory.atrLastNpcId)) || null; } catch (_) {}
+    }
+    const targetNpc = explicitTarget || rememberedTarget || (npcs.length === 1 ? npcs[0] : null);
+    const normalizedSkills = (playerSkills || []).map(skill => ({ skill, key: normalizedNpcName(skill.name) })).filter(entry => entry.key && entry.key.length >= 3);
+    const matchedSkillEntry = normalizedSkills.filter(entry => normalizedAction.replace(/ /g, '').includes(entry.key)).sort((a, b) => b.key.length - a.key.length)[0];
+    const matchedSkill = matchedSkillEntry ? matchedSkillEntry.skill : null;
+    if (attackIntent) {
+      if (!targetNpc) { combatResolution = 'Cible non identifiée : aucune blessure ni dépense de ressource n’est validée.'; }
+      else {
+        await targetNpc.reload();
+        const skillCost = matchedSkill ? Math.max(0, Number(matchedSkill.manaCost) || 0) : 0;
+        if (skillCost > Number(player.mana || 0)) { combatResolution = targetNpc.name + ' reste hors d’atteinte : mana insuffisant pour ' + matchedSkill.name + '.'; }
+        else {
+          if (skillCost > 0) await player.decrement('mana', { by: skillCost });
+          const playerAgility = Math.max(1, Number(player.agility) || 1);
+          const npcAgility = Math.max(1, Number(targetNpc.agility) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
+          const hitChance = Math.max(0.12, Math.min(0.92, 0.52 + (playerAgility - npcAgility) * 0.012 + (matchedSkill ? 0.12 : 0)));
+          const hit = Math.random() < hitChance;
+          const lines = [];
+          if (hit) {
+            const rawDamage = (Math.max(1, Number(player.strength) || 1) * 0.72) - (Math.max(0, Number(targetNpc.defense) || 0) * 0.28);
+            const damage = Math.max(1, Math.round(rawDamage * (matchedSkill ? 1.35 : 1) * (0.9 + Math.random() * 0.2)));
+            const nextNpcHp = Math.max(0, Number(targetNpc.health || targetNpc.maxHealth || 100) - damage);
+            await targetNpc.update({ health: nextNpcHp });
+            lines.push(targetNpc.name + ' reçoit ' + damage + ' dégâts (' + nextNpcHp + '/' + (targetNpc.maxHealth || 100) + ' PV).');
+          } else { lines.push(targetNpc.name + ' évite ton attaque.'); }
+          if (Number(targetNpc.health) > 0) {
+            const counterChance = Math.max(0.18, Math.min(0.78, 0.42 + (npcAgility - playerAgility) * 0.01));
+            if (Math.random() < counterChance) {
+              const npcForce = Math.max(1, Number(targetNpc.strength) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
+              const counterDamage = Math.max(1, Math.round((npcForce * 0.62 - (Number(player.defense) || 0) * 0.24) * (0.9 + Math.random() * 0.2)));
+              const nextPlayerHp = Math.max(0, Number(player.health || 0) - counterDamage);
+              await player.update({ health: nextPlayerHp, state: nextPlayerHp <= 0 ? 'unconscious' : 'in_combat' });
+              lines.push(targetNpc.name + ' riposte : ' + counterDamage + ' dégâts reçus (' + nextPlayerHp + '/' + player.maxHealth + ' PV).');
+            } else { lines.push(targetNpc.name + ' se replace et garde ses distances.'); }
+          } else { lines.push(targetNpc.name + ' est hors de combat.'); }
+          await player.update({ lastAction: JSON.stringify({ atrLastNpcId: targetNpc.id, npcName: targetNpc.name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
+          await Promise.all([player.reload(), targetNpc.reload()]);
+          combatResolution = (matchedSkill ? 'Technique ' + matchedSkill.name + ' — coût ' + skillCost + ' PM. ' : '') + lines.join(' ');
         }
-        if ((Number(targetNpc.health) || 0) > 0 && Math.random() < 0.82) {
-          const counterChance = Math.max(0.25, Math.min(0.9, 0.62 + (npcAgility - playerAgility) * 0.012));
-          if (Math.random() < counterChance) {
-            const npcPower = Math.max(1, Number(targetNpc.strength) || Math.round((Number(targetNpc.powerLevel) || 20) / 5));
-            const counterDamage = Math.max(1, Math.round((npcPower * 0.75 - (Number(player.defense) || 0) * 0.25) * (0.85 + Math.random() * 0.3)));
-            const playerHp = Math.max(0, (Number(player.health) || 0) - counterDamage);
-            await player.update({ health: playerHp, state: playerHp <= 0 ? 'unconscious' : 'in_combat' });
-            lines.push(`${targetNpc.name} riposte : -${counterDamage} PV pour toi (${playerHp}/${player.maxHealth}).`);
-          } else {
-            lines.push(`${targetNpc.name} tente une riposte, mais tu l'évites.`);
-          }
-        }
-        await player.reload();
-        combatResolution = lines.join(' ');
       }
     }
     const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
@@ -1694,6 +1703,15 @@ ${infiniteRPState}
     };
 
     content = extractNarrative(content);
+
+    // Keep the last clearly engaged NPC as the referent for later pronouns.
+    try {
+      const normalizedNarrative = normalizeCombatText(content);
+      const mentionedNpcs = npcs.filter(npc => { const name = normalizeCombatText(npc.name); return name.length >= 3 && normalizedNarrative.includes(name); });
+      if (mentionedNpcs.length === 1) {
+        await player.update({ lastAction: JSON.stringify({ atrLastNpcId: mentionedNpcs[0].id, npcName: mentionedNpcs[0].name, location: player.location, subLocation: player.subLocation, at: new Date().toISOString() }) });
+      }
+    } catch (npcTargetMemoryError) { console.warn('[COMBAT] Cible de scène non mémorisée:', npcTargetMemoryError.message); }
     if (!content) {
         // Last-resort local narration for simple physical actions.
         // This keeps basic RP usable during provider outages without inventing travel,
