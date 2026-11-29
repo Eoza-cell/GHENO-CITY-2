@@ -58,7 +58,8 @@ function normalize(value = '') {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-const V2_SCENE_ASSETS = [\n  { asset: 'creatures-aetheris', terms: ['creature', 'creatures', 'monstre', 'bestiaire', 'bestiary'] },
+const V2_SCENE_ASSETS = [
+  { asset: 'creatures-aetheris', terms: ['creature', 'creatures', 'monstre', 'bestiaire', 'bestiary'] },
   { asset: 'aetheris-cover', terms: ['aetheris', 'monde brise', 'monde d aetheris'] },
   { asset: 'empire-elion', terms: ['elion', 'empire d elion', 'elion prime'] },
   { asset: 'valkyrr', terms: ['valkyrr', 'royaume de valkyrr'] },
