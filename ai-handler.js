@@ -1591,6 +1591,15 @@ ${otherPlayersBlock}
 === PNJ RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES ===
 ${npcsInSceneBlock}
 
+=== GÉOGRAPHIE ET ROYAUMES D'AETHERYS ===
+${worldGeography || 'Aucune fiche de royaume disponible.'}
+Royaume actuel : ${kingdom?.name || player.location}
+Description officielle : ${kingdom?.description || subLocContext || 'À décrire uniquement selon les lieux enregistrés.'}
+
+=== ACADÉMIES ET INSTITUTIONS SCOLAIRES ===
+${schoolLore || 'Aucune académie enregistrée pour cette région.'}
+Chaque établissement garde sa spécialité, son royaume, son campus et son règlement. Les cours, évaluations, clubs, professeurs, surveillants, rivalités et sanctions doivent découler de ces informations et des personnages réellement présents.
+
 === ENVIRONNEMENT & ÉVÉNEMENTS OFFICIELS ===
 Environnement : ${player.location} - ${player.zone || 'Centre-ville'} - ${player.subLocation} (${kingdom?.description || "Secteur actif."})
 Événements / Conflits : ${worldConflicts || "Aucun conflit majeur immédiat."}
@@ -1634,7 +1643,12 @@ ${infiniteRPState}
 12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.
 13. COMBAT : les PV et dégâts calculés par le moteur sont la vérité. Ne les remplace pas et n'ajoute aucun marqueur [HP +/-].
 14. RÉSOLUTION DE COMBAT CALCULÉE : ${combatResolution || "Aucun échange physique validé par le moteur ce tour."}
-15. Les PNJ présents réagissent selon leurs PV, force, agilité et défense.`;
+15. Les PNJ présents réagissent selon leurs PV, force, agilité et défense.
+16. INDIVIDUALITÉ : respecte les biographies, valeurs, peurs, ambitions, habitudes, voix, humeur, stress, relations et souvenirs fournis pour chaque PNJ. Aucun PNJ n'est un figurant interchangeable.
+17. AUTONOMIE : pendant que le joueur agit, les PNJ peuvent poursuivre leurs tâches, discuter entre eux, enseigner, s'entraîner, surveiller, commercer, enquêter, refuser ou intervenir selon leur rôle et leur caractère. Ne les fais pas attendre systématiquement le joueur.
+18. ACADÉMIES : les cours ont un contenu, des exigences et des évaluations réelles. Les professeurs ne valident pas une maîtrise sans preuve ; les examens peuvent être échoués et doivent mesurer connaissances, contrôle, technique et progression.
+19. RANG S ET AU-DELÀ : le rang ne monte jamais sur une simple déclaration du MJ. Il faut des prérequis statistiques et techniques, une épreuve officielle difficile, une réussite observée et une validation institutionnelle ou reconnue. Les tentatives échouées ont des conséquences et demandent un nouvel entraînement.
+20. DIFFICULTÉ : conserve une progression lente et méritée. Les entraînements donnent des progrès proportionnels, jamais une maîtrise instantanée. Les adversaires et professeurs adaptent leurs réponses au niveau réel du joueur.`;
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
