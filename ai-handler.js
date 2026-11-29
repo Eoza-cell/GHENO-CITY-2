@@ -12,7 +12,7 @@ const { processActions } = require('./action-processor');
 const { checkLevelUp } = require('./level-utils');
 const { isDay, getWeather } = require('./game-state');
 const { getPersistentRPTime, getWorldHeader } = require('./world-clock');
-const { formatRankProfile, rankIndex } = require('./rank-power');
+const { formatRankProfile, rankIndex, STAT_CAPS, normalizeRank } = require('./rank-power');
 const { getNarrativeContext, formatMemoryContext, rememberValidatedAction } = require('./upstash-memory');
 
 /**
@@ -348,10 +348,17 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                 };
                 const dbField = statFieldMap[s];
                 if (dbField) {
-                    await p.increment(dbField, { by: val });
+                    const rankCap = STAT_CAPS[normalizeRank(p.rank)] || 50;
+                    const currentValue = Math.max(0, Number(p[dbField]) || 0);
+                    const allowedGain = Math.max(0, Math.min(5, val, rankCap - currentValue));
+                    if (allowedGain <= 0) {
+                        feedbackList.push(`⚠️ *${p.name}* : plafond de rang atteint pour ${dbField.toUpperCase()} (${rankCap}). Une promotion officielle est nécessaire.`);
+                        continue;
+                    }
+                    await p.increment(dbField, { by: allowedGain });
                     await p.increment('dailyTrainingsCount', { by: 1 });
                     await p.reload();
-                    feedbackList.push(`💪 *${p.name}* : ${dbField.toUpperCase()} +${val} (Entraînement ${p.dailyTrainingsCount}/2 aujourd'hui)`);
+                    feedbackList.push(`💪 *${p.name}* : ${dbField.toUpperCase()} +${allowedGain} (Entraînement ${p.dailyTrainingsCount}/2 aujourd'hui)`);
                 }
             }
         } else if (s === 'HP' || s === 'PV') {
