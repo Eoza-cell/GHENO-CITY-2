@@ -1575,7 +1575,8 @@ ${infiniteRPState}
 8. Pour une action hostile contre un civil anonyme réellement plausible dans un lieu public, résous la scène de façon crédible : réaction de la cible, témoins, gardes ou conséquences possibles, sans prétendre que la cible « n'existe pas ».
 9. Privilégie toujours une narration fluide et humaine à une répétition mécanique des données officielles.
 10. CONTINUITÉ STRICTE : si l'action est une suite contextuelle comme "je rentre à l'intérieur", "j'entre", "je continue", "je marche", elle se produit obligatoirement dans ou depuis le SOUS-LIEU OFFICIEL ACTUEL. Tu n'as PAS le droit de choisir un autre bâtiment.
-11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.`;
+11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.
+12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.`;
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
