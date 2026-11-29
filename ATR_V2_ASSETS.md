@@ -32,3 +32,8 @@ Kael, Lyra, Nyx, Zane, Brynhild, Noctis, Ryo, Mama Elda, Dorin, Vera, Elia, Capt
 
 ### Méchants & boss
 Azrael, Morga, Korvus, Drakor, Seraphiel, Dr. Vex, Vlad, Glacia, Terrax, Kage.
+
+
+## Correction de cohérence visuelle (29 novembre 2026)
+
+Le PDF source comporte plusieurs légendes placées sous la mauvaise illustration. Les 16 décors ont donc été réassociés après inspection visuelle des pages rendues. La table de correspondance corrigée est codée explicitement par page et ordre vertical dans `scripts/extract_atr_pdf_assets.py`. Les scènes sélectionnent maintenant d'abord le royaume du joueur, puis sa sous-localisation et sa zone, sans mots-clés trop génériques.
