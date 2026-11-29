@@ -35,7 +35,7 @@ function getAtrV2Asset(category, name) {
 async function prepareAtrV2VisualPack() {
   if (!fs.existsSync(V2_ARCHIVE)) {
     const committedAssets = fs.existsSync(V2_ROOT)
-      ? fs.readdirSync(V2_ROOT).filter(name => /^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\\.webp$/i.test(name)).length
+      ? fs.readdirSync(V2_ROOT).filter(name => /^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\.webp$/i.test(name)).length
       : 0;
     if (committedAssets > 0) {
       console.log('[ATR V2] ' + committedAssets + ' image(s) déjà présentes dans le dépôt ; extraction ZIP non nécessaire.');
