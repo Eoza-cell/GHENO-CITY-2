@@ -93,6 +93,7 @@ function findBackground(player = {}) {
     if (file) return { key: 'atr-v2:' + v2Scene.asset, file };
   }
 
+  const context = [location, zone, subLocation].filter(Boolean).join(' ');
   const official = SCENE_PAGES.find(entry =>
     entry.terms.some(term => context.includes(normalize(term)))
   );
