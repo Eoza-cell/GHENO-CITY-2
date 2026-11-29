@@ -528,6 +528,18 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         }
     }
 
+    const multiplayerProgressRegex = /\[\s*PROGRESS_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\|\s*(\d+)\s*\]/gi;
+    while ((match = multiplayerProgressRegex.exec(text)) !== null) {
+        const line = await questUtils.advanceMultiplayerQuest(player, match[1].trim(), parseInt(match[2], 10));
+        if (line) feedbackList.push('🤝 *Progression collective* :\n' + line);
+    }
+
+    const multiplayerCompleteRegex = /\[\s*COMPLETE_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\]/gi;
+    while ((match = multiplayerCompleteRegex.exec(text)) !== null) {
+        const line = await questUtils.completeMultiplayerQuest(player, match[1].trim(), sock);
+        if (line) feedbackList.push('🏆 *Quête coopérative terminée* :\n' + line);
+    }
+
     // 4) Quest Starts: [START_QUEST: Quest Title] or [DEBUT_QUETE: Quest Title]
     const questStartRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:START_QUEST|DEBUT_QUETE)\s*:\s*(.+?)\s*\]/gi;
     while ((match = questStartRegex.exec(text)) !== null) {
@@ -757,7 +769,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
-        .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
@@ -1429,7 +1441,7 @@ ACADÉMIES, ROYAUMES ET VIE SOCIALE
 - Un rang supérieur conserve un avantage réel. Battre un adversaire nettement supérieur exige préparation, stratégie concrète, exploitation d'une faiblesse, ressources et risques crédibles. Aucune victoire miraculeuse sur une idée vague.
 
 MÉCANIQUE DE JEU — MARQUEURS INTERNES :
-Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
+Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [PROGRESS_MULTIPLAYER_QUEST: titre | 40], [COMPLETE_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
 
 PRIORITÉ ABSOLUE :
 CONTINUITÉ > COHÉRENCE > IMMERSION > DESCRIPTION.`;
