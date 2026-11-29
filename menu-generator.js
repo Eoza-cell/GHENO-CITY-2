@@ -1,7 +1,7 @@
 const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
-const { escapeXml } = require('./utils');
+const { escapeXml } = require('./utils');\nconst { getAtrV2Asset } = require('./aetherys-visual-pack');
 
 /**
  * Generates an ultra-premium, modern anime-RPG main menu image in Oblique Diamond / Rhombus HUD style.
@@ -39,7 +39,7 @@ async function generateMainMenuImage(player) {
             sub: 'Combats & RP',
             desc: 'Défiez des monstres et gagnez de l\'XP',
             color: '#ff3c00', // Ruby Red
-            imagePath: path.join(__dirname, 'assets', 'tutorial_boss.jpg'),
+            imagePath: getAtrV2Asset('world', 'creatures-aetheris') || path.join(__dirname, 'assets', 'tutorial_boss.jpg'),
             x: 40,
             y: 210
         },
@@ -49,7 +49,7 @@ async function generateMainMenuImage(player) {
             sub: 'Récupération (3 min)',
             desc: 'Restaurez à 100% votre jauge d\'énergie',
             color: '#3399ff', // Soft Blue
-            imagePath: path.join(__dirname, 'assets', 'silhouette.jpg'),
+            imagePath: getAtrV2Asset('world', 'forets-mystiques') || path.join(__dirname, 'assets', 'silhouette.jpg'),
             x: 320,
             y: 210
         },
@@ -69,7 +69,7 @@ async function generateMainMenuImage(player) {
             sub: 'Missions & Fil Rouge',
             desc: 'Suivez vos objectifs actifs et primes',
             color: '#ffd700', // Gold/Amber
-            imagePath: path.join(__dirname, 'assets', 'locations', 'interstice.jpg'),
+            imagePath: getAtrV2Asset('world', 'donjons-cristal') || path.join(__dirname, 'assets', 'locations', 'interstice.jpg'),
             x: 880,
             y: 210
         },
@@ -79,7 +79,7 @@ async function generateMainMenuImage(player) {
             sub: 'Navigation & Voy.',
             desc: 'Explorez les 17 royaumes d\'ATR',
             color: '#00e676', // Emerald Green
-            imagePath: path.join(__dirname, 'assets', 'locations', 'eldoria.jpg'),
+            imagePath: getAtrV2Asset('world', 'aetheris-cover') || path.join(__dirname, 'assets', 'locations', 'eldoria.jpg'),
             x: 40,
             y: 460
         },
@@ -89,7 +89,7 @@ async function generateMainMenuImage(player) {
             sub: 'Armes & Nourriture',
             desc: 'Achetez des objets et consommables',
             color: '#ff9900', // Amber Orange
-            imagePath: path.join(__dirname, 'assets', 'apostle.jpg'),
+            imagePath: getAtrV2Asset('world', 'marche-noir') || path.join(__dirname, 'assets', 'apostle.jpg'),
             x: 320,
             y: 460
         },
@@ -99,7 +99,7 @@ async function generateMainMenuImage(player) {
             sub: 'Dépôts & Retraits',
             desc: 'Gérez votre fortune en pièces Col',
             color: '#d500f9', // Magenta Purple
-            imagePath: path.join(__dirname, 'assets', 'locations', 'academy.jpg'),
+            imagePath: getAtrV2Asset('world', 'lycee-ether') || path.join(__dirname, 'assets', 'locations', 'academy.jpg'),
             x: 600,
             y: 460
         },
@@ -109,7 +109,7 @@ async function generateMainMenuImage(player) {
             sub: 'Lore & Mythes',
             desc: 'Découvrez les secrets de la Renaissance',
             color: '#b0bec5', // Slate Grey
-            imagePath: path.join(__dirname, 'assets', 'locations', 'necropolis.jpg'),
+            imagePath: getAtrV2Asset('world', 'dominion-noir') || path.join(__dirname, 'assets', 'locations', 'necropolis.jpg'),
             x: 880,
             y: 460
         }
