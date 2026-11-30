@@ -247,16 +247,16 @@ async function worldContext(place=''){
  const regionKey=currentKingdom?key(currentKingdom.continent||'Aetheria'):(matchingPlace?.regionKey||key(place||''));
  const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,localNpcs,skillGroups,techniques]=await Promise.all([
   Region.findOne({where:{key:regionKey}}),
-  Location.findAll({where:{[Op.or]:[{ownerFaction:relevantRealm},{regionKey}]},order:[['name','ASC']],limit:10}),
+  Location.findAll({where:{[Op.or]:[{ownerFaction:relevantRealm},{regionKey}]},order:[['kind','ASC'],['name','ASC']],limit:18}),
   Faction.findAll({order:[['influence','DESC']],limit:6}),
-  Event.findAll({where:{status:'active'},limit:4,order:[['severity','DESC']]}),
+  Event.findAll({where:{status:'active'},limit:8,order:[['severity','DESC'],['createdAt','DESC']]}),
   Conflict.findAll({where:{status:'active'},limit:4}),
   Law.findAll({where:{active:true,[Op.or]:[{realm:relevantRealm},{realm:'general'}]},limit:8}),
   Discipline.findAll({order:[['name','ASC']],limit:12}),
   Kingdom.findAll({where:currentKingdom?{name:currentKingdom.name}:{continent:region?.name},order:[['name','ASC']],limit:8}),
   SocialOrder.findAll({where:{realm:'general'},order:[['rank','ASC']],limit:7}),
   Institution.findAll({where:{realm:relevantRealm},order:[['name','ASC']],limit:8}),
-  NPC.findAll({where:{[Op.or]:[{location:relevantRealm},{location:place},{subLocation:place},{zone:place}]},limit:4,order:[['name','ASC']]}),
+  NPC.findAll({where:{[Op.or]:[{location:relevantRealm},{location:place},{subLocation:place},{zone:place}]},limit:12,order:[['questGiver','DESC'],['powerLevel','DESC'],['name','ASC']]}),
   Skill.findAll({attributes:['type'],group:['type'],raw:true}),
   Skill.findAll({attributes:['name','description','type','manaCost'],order:[['type','ASC'],['name','ASC']],limit:12})
  ]);
@@ -279,7 +279,7 @@ async function worldContext(place=''){
  }
  lines.push('CATÉGORIES DE TECHNIQUES: '+skillGroups.map(x=>x.type).filter(Boolean).join(', '));
  for(const t of techniques)lines.push('TECHNIQUE ['+(t.type||'non classée')+'] '+t.name+' — '+(t.manaCost??0)+' mana. '+String(t.description||'').slice(0,120));
- return lines.join('\n').slice(0,6500);
+ return lines.join('\n').slice(0,10000);
 }
 async function tickWorld(){
  const npcRows=await NPC.findAll({limit:1000});
