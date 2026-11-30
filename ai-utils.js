@@ -212,22 +212,22 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
         ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
         : rawPrompt;
 
-    // Google Gemini API is the primary narration engine.
+    // GPT-OSS 120B is now the primary narration engine for ATR.
+    const gptossResult = await callGPTOSS(system, prompt, options);
+    if (isValidAIResponse(gptossResult)) return gptossResult;
+
+    // Google Gemini remains the first fallback.
+    console.warn('[AI] GPT-OSS indisponible ; bascule vers Gemini.');
     const geminiResult = await callGemini(system, prompt, options);
     if (isValidAIResponse(geminiResult)) return geminiResult;
 
-    // Puter remains a secondary provider, followed by existing fallbacks.
+    // Puter remains the secondary fallback.
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
-    console.warn('[AI] Passage au moteur de secours GPT-OSS.');
-    const fallbackResult = await callGPTOSS(system, prompt, options);
-    if (isValidAIResponse(fallbackResult)) return fallbackResult;
-
     // Final provider: the repository's actual Transformers.js runtime.
-    // It is intentionally called here (the real narration path), not only loaded at boot.
     try {
-        console.warn('[AI] GPT-OSS indisponible ; tentative du modèle Transformers.js local.');
+        console.warn('[AI] GPT-OSS, Gemini et Puter indisponibles ; tentative Transformers.js local.');
         const { callTransformersJS } = require('./transformers-js-handler');
         const timeoutMs = Math.max(5000, Number.parseInt(process.env.TRANSFORMERS_RP_TIMEOUT_MS || '25000', 10));
         let timeout;
