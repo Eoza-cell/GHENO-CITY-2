@@ -2020,6 +2020,13 @@ ${infiniteRPState}
     };
     content = sanitizeGodmoding(content, player.name);
 
+    // Deterministic vital-state guard: at 0 HP the player cannot narrate voluntary actions.
+    // Recovery is allowed only when the AI records an actual positive HP restoration.
+    const hasRecoveryMarker = /\[\s*(?:[A-Za-z0-9À-ÿ\s._-]+\s*:\s*)?(?:HP|PV|VIE)\s*\+\s*\d+/i.test(String(content || ''));
+    if (isIncapacitated && !hasRecoveryMarker) {
+        content = 'À 0 PV, Eoza reste inconscient. La scène peut évoluer autour de lui, mais il ne peut ni parler, ni se déplacer, ni accomplir une action volontaire tant qu’une récupération réelle ne lui a pas rendu des PV.';
+    }
+
     // HARD CANON FILTER: old memories cannot make an absent NPC physically present.
     try {
         const allowedNpcNames = new Set((npcsForNarration || []).map(n => normalizeSceneText(n.name)));
