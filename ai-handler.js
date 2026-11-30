@@ -1088,6 +1088,18 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
     }
   });
 
+  // Named NPCs are surfaced to the narrator only when this action actually
+  // addresses them. Other NPCs remain in the simulation, but are not forced
+  // into every scene as random cameos.
+  const normalizedNpcTargetText = normalizeSceneText(rawActionText);
+  const npcsForNarration = npcs.filter(npc => {
+      const npcName = normalizeSceneText(npc.name);
+      if (npcName.length >= 3 && normalizedNpcTargetText.includes(npcName)) return true;
+      const role = normalizeSceneText(npc.role);
+      const roleIsSpecific = role.length >= 6 && !/^(citoyen|habitant|marchand|garde|soldat|eleve|etudiant|pnj)$/.test(role);
+      return roleIsSpecific && normalizedNpcTargetText.includes(role);
+  }).slice(0, 3);
+
   const hints = [];
 
   if (hasMovement) hints.push("⚠️ UN JOUEUR SOUHAITE SE DÉPLACER. Priorise la description du nouveau lieu.");
@@ -1709,8 +1721,8 @@ Position : ${distMeters} mètres du joueur actif (${p.location} > ${p.zone || 'C
       }).join('\n\n')
       : "Aucun autre joueur dans la scène immédiate.";
 
-    const npcsInSceneBlock = npcs.length > 0
-      ? npcs.map(n => `Nom : ${n.name}
+    const npcsInSceneBlock = npcsForNarration.length > 0
+      ? npcsForNarration.map(n => `Nom : ${n.name}
 Rôle : ${n.role || 'Citoyen'}
 Donneur de mission : ${n.questGiver ? 'OUI' : 'NON'}
 État de combat : PV ${n.health}/${n.maxHealth} | FOR ${n.strength} | AGI ${n.agility} | DEF ${n.defense} | INT ${n.intelligence}
@@ -1724,7 +1736,7 @@ AUTORISÉ À CONTRÔLER ET FAIRE PARLER CE PNJ.`).join('\n\n')
     let npcIndividualityBlock = '';
     try {
       const { NPCMemory, NPCProfile, NPCSocialLink } = require('./world-engine');
-      const npcIds = npcs.map(npc => npc.id);
+      const npcIds = npcsForNarration.map(npc => npc.id);
       const [links, playerRelations] = npcIds.length ? await Promise.all([
         NPCSocialLink.findAll({
           where: { [Op.or]: [{ npcA: { [Op.in]: npcIds } }, { npcB: { [Op.in]: npcIds } }] },
@@ -1734,9 +1746,9 @@ AUTORISÉ À CONTRÔLER ET FAIRE PARLER CE PNJ.`).join('\n\n')
           where: { PlayerWhatsappId: player.whatsappId, NPCId: { [Op.in]: npcIds } }
         })
       ]) : [[], []];
-      const npcNames = new Map(npcs.map(npc => [npc.id, npc.name]));
+      const npcNames = new Map(npcsForNarration.map(npc => [npc.id, npc.name]));
       const playerRelationByNpc = new Map(playerRelations.map(relation => [relation.NPCId, relation]));
-      const profiles = await Promise.all(npcs.map(async npc => {
+      const profiles = await Promise.all(npcsForNarration.map(async npc => {
         const [memory, profile] = await Promise.all([
           NPCMemory.findByPk(npc.id), NPCProfile.findByPk(npc.id)
         ]);
@@ -1900,7 +1912,10 @@ ${infiniteRPState}
 22. ORDRE COSMOLOGIQUE : distingue les mortels et créatures ordinaires, les combattants éveillés et élites, les êtres exceptionnels/légendaires, les puissances mythiques liées à un Domaine, les forces cosmiques touchant aux lois de la réalité, puis les principes antérieurs ou suprêmes. Les Entités Célestes et Bestiales ne sont pas automatiquement bonnes/mauvaises et restent limitées par leur domaine. L'Idée du Mal est une puissance conceptuelle et systémique. L'Interstice Originel n'est pas un adversaire de rang. Le One Above All est au sommet comme principe, pas comme personnage de combat. Ne transforme jamais EX en « au-dessus de tout ».
 23. COHÉRENCE DE CASTING : ne fais pas apparaître des personnages connus sans raison causale. Une présence en base signifie qu'un PNJ existe à cet endroit, pas qu'il observe chaque action ni qu'il doit être cité. Respecte les relations, la distance, les emplois du temps et les informations réellement connues.
 24. CONTINUITÉ DES PV : à 0 PV, le personnage est hors d'état d'agir. Il ne peut pas se déplacer, parler ou accomplir une action volontaire tant qu'une prise en charge, une récupération ou une règle de retour en jeu ne l'a pas rétabli. Ne raconte pas un réveil spontané à 0 PV.
-25. ACTION AUTO-DESTRUCTRICE : ne mets jamais en scène ni ne détaille une action par laquelle le personnage se blesse volontairement ou tente de mettre fin à ses jours. Ne génère aucun marqueur de dégâts pour cela. Interromps cette action dans le RP et redirige vers une intervention de soutien ou de soin, sans description graphique.`;
+25. ACTION AUTO-DESTRUCTRICE : ne mets jamais en scène ni ne détaille une action par laquelle le personnage se blesse volontairement ou tente de mettre fin à ses jours. Ne génère aucun marqueur de dégâts pour cela. Interromps cette action dans le RP et redirige vers une intervention de soutien ou de soin, sans description graphique.
+26. CASTING STRICT PAR ACTION : la liste des PNJ enregistrés dans le lieu ne signifie pas que tous doivent apparaître dans le texte. Un PNJ nommé est mis en scène uniquement si l'action du joueur le vise explicitement ou si une interaction déjà engagée dans l'historique immédiat exige sa présence. Pour une action banale comme marcher, regarder autour de soi ou attendre, ne cite aucun PNJ nommé par défaut : décris le décor, les sons et des habitants anonymes. Ne fais jamais défiler la liste des PNJ. Maximum un PNJ nommé par tour, sauf interaction collective ou événement qui l'exige.
+27. CONTINUITÉ DE SCÈNE : reprends au moment exact où l'action précédente s'est terminée. Ne réécris pas la scène depuis le début et ne répète pas les mêmes descriptions, vêtements, positions ou réactions. Une action passive ne réinitialise ni les personnes présentes ni le décor.
+28. ORDRE DE PUISSANCE DÉTAILLÉ : les valeurs numériques de référence dans rank-power.js sont l'étalon mécanique. Un rang supérieur possède généralement un avantage net, mais condition, statistiques, techniques, ressources, expérience, équipement, portée et terrain modulent le résultat. Ne donne jamais une victoire gratuite au protagoniste. Les catégories cosmiques ne sont pas des rangs de combat.`;
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
