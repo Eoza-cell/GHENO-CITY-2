@@ -851,6 +851,17 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
   // "." / "…" means: no new voluntary action. It must NEVER reset or relocate the scene.
   const rawActionText = String(actionText || '').trim();
+  const normalizedActionForGuard = normalizeSceneText(rawActionText);
+  // Self-directed harmful actions are never narrated or converted into gameplay damage.
+  if (/\b(je me suicide|je me tue|je mets fin a mes jours|je me fais du mal|je me blesse volontairement|je me poignarde|je me transperce|je me tranche|je me tire dessus)\b/.test(normalizedActionForGuard)) {
+      await sock.sendMessage(jid, { text: "❖ Cette action ne sera pas jouée. Ton personnage reste dans la scène sans subir de dégâts ; le récit peut continuer vers une intervention, des soins ou une autre décision." });
+      return;
+  }
+  // A character at 0 HP cannot spontaneously wake, speak, move or take voluntary actions.
+  if (Number(player.health) <= 0 && !/\b(soigne|soigner|guerir|guérir|stabilise|stabiliser|ressuscite|ressusciter|ranime|ranimer|aide moi|secours|reviens a la vie|retour en jeu)\b/.test(normalizedActionForGuard)) {
+      await sock.sendMessage(jid, { text: "❖ Ton personnage est hors d'état d'agir. Sa position et ses PV restent inchangés jusqu'à une prise en charge, une récupération ou une règle de retour en jeu." });
+      return;
+  }
   const isPassiveTick = /^[.…。·]+$/.test(rawActionText);
   if (isPassiveTick) {
       actionText = 'Le joueur n’effectue aucune nouvelle action volontaire. Le monde continue exactement depuis la scène actuelle.';
