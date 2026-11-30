@@ -1085,7 +1085,9 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
         location: player.location,
         zone: player.zone || 'Centre-ville',
         subLocation: player.subLocation
-    }
+    },
+    order: [['name', 'ASC']],
+    limit: 40
   });
 
   // Named NPCs are surfaced to the narrator only when this action actually
@@ -1176,10 +1178,16 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       // Check if player is dead/unconscious
       const isDead = player.health <= 0;
       if (isDead) {
-          hints.push("⚠️ LE JOUEUR EST MORT OU INCONSCIENT (0 PV).");
+          hints.push("⚠️ LE JOUEUR EST INCONSCIENT (0 PV).");
       }
 
       await player.update({ lastActivity: new Date() });
+  }
+
+  // Vital status must be checked on EVERY turn, not only when sleep decay occurs.
+  const isIncapacitated = Number(player.health || 0) <= 0;
+  if (isIncapacitated) {
+      hints.push("🚨 ÉTAT VITAL BLOQUANT : 0 PV. Le personnage est inconscient et ne peut accomplir aucune action volontaire. Seule une aide extérieure/récupération validée peut changer cet état.");
   }
 
   // Final Stat Calculation for Main Player
@@ -1821,6 +1829,7 @@ JOUEUR ACTIF :
 - Nom : ${player.name}
 - Rang & Niveau : Niv.${player.level} (${player.rank}) | Classe: ${player.class}
 - État Physique : ${player.state || 'idle'} (PV: ${player.health}/${player.maxHealth}, PM: ${player.mana}/${player.maxMana})
+- ÉTAT VITAL ABSOLU : ${isIncapacitated ? 'INCONSCIENT — aucune action volontaire possible avant récupération validée' : 'CONSCIENT'}
 - TENUE OFFICIELLE : ${player.equippedOutfit || 'Tenue de base'} (Style: ${player.wardrobeStyle || 'standard'})
 ⚠️ Continuité visuelle : lorsque tu décris l'apparence de ${player.name}, respecte cette tenue et ne la remplace pas sans action explicite du joueur.
 
@@ -2011,6 +2020,37 @@ ${infiniteRPState}
     };
     content = sanitizeGodmoding(content, player.name);
 
+    // HARD CANON FILTER: old memories cannot make an absent NPC physically present.
+    try {
+        const allowedNpcNames = new Set((npcsForNarration || []).map(n => normalizeSceneText(n.name)));
+        const scenePlayerNames = new Set([player, ...(nearbyPlayers || [])].filter(Boolean).map(p => normalizeSceneText(p.name)));
+        const allNpcNames = await NPC.findAll({ attributes: ['name'] });
+        const forbiddenNpcNames = allNpcNames
+            .map(n => String(n.name || '').trim())
+            .filter(name => {
+                const normalized = normalizeSceneText(name);
+                return normalized.length >= 4 && !allowedNpcNames.has(normalized) && !scenePlayerNames.has(normalized);
+            })
+            .sort((a, b) => b.length - a.length);
+        if (forbiddenNpcNames.length) {
+            const sentenceParts = String(content || '').split(/(?<=[.!?])\s+|\n+/);
+            const keptParts = sentenceParts.filter(sentence => {
+                const normalizedSentence = normalizeSceneText(sentence);
+                return !forbiddenNpcNames.some(name => {
+                    const needle = normalizeSceneText(name);
+                    return normalizedSentence === needle || (' ' + normalizedSentence + ' ').includes(' ' + needle + ' ');
+                });
+            });
+            const filtered = keptParts.join(' ').replace(/\s{2,}/g, ' ').trim();
+            if (filtered !== String(content || '').trim()) {
+                console.warn('[SCENE CANON] Phrases supprimées : PNJ hors-scène détecté dans la narration.');
+                content = filtered || 'La scène se poursuit dans le calme, sans intervention d’un personnage absent de ce lieu.';
+            }
+        }
+    } catch (sceneCanonError) {
+        console.warn('[SCENE CANON] Filtrage des PNJ hors-scène indisponible:', sceneCanonError.message);
+    }
+
     // Scene/image prompts are intentionally disabled for normal RP turns.
     // Extract dynamic statistics changes from the text
     const { playersToUpdate, feedbackList, cleanedText } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid);
@@ -2026,13 +2066,9 @@ ${infiniteRPState}
     let sceneVisualCaption = '';
     try {
         await player.reload();
-        const sceneNpcs = await NPC.findAll({
-            where: { location: player.location, subLocation: player.subLocation },
-            order: [['name', 'ASC']],
-            limit: 12
-        });
+        // Show only a character explicitly involved in this turn; never pick a random NPC cameo.
         const { buildSceneVisual } = require('./world-visuals');
-        const sceneVisual = await buildSceneVisual({ player, npcs: sceneNpcs });
+        const sceneVisual = await buildSceneVisual({ player, npcs: npcsForNarration || [] });
         if (sceneVisual && sceneVisual.buffer) {
             visualBuffer = sceneVisual.buffer;
             sceneVisualCaption = sceneVisual.caption || '';
