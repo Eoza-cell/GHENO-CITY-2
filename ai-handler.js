@@ -116,7 +116,7 @@ function normalizeSceneText(value = '') {
 async function resolveExplicitDestination(player, actionText) {
     const raw = String(actionText || '').trim();
     const text = normalizeSceneText(raw);
-    const movementMatch = text.match(/\b(?:je me dirige vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours vers|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
+    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours vers|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
     const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre)\b/.test(text) &&
         /\b(a l interieur|dans|dedans)\b/.test(text);
 
@@ -1437,7 +1437,7 @@ Si le joueur dit qu'il s'adresse au capitaine, le capitaine ou l'autorité prés
 ══════════════════════════════════════
 AUTRES JOUEURS
 ══════════════════════════════════════
-Les autres joueurs silencieux sont IMMOBILES et SILENCIEUX.
+Les autres joueurs silencieux sont IMMOBILES et SILENCIEUX. Ne les mentionne même pas dans la narration sauf si une action réelle les vise, si leur présence est indispensable à la compréhension ou s'ils sont acteurs du tour collectif. Ne fais jamais un inventaire des joueurs présents.
 Tu ne leur inventes jamais :
 - action volontaire ;
 - déplacement ;
@@ -1458,6 +1458,7 @@ Les PNJ ont des objectifs immédiats et à long terme, un métier, un emploi du 
 Fais parler les PNJ avec des voix distinctes et des dialogues naturels. Évite les phrases génériques répétées et les PNJ qui restent plantés comme des figurants.
 Un lieu doit avoir une activité cohérente : commerces ouverts selon l'heure, élèves en cours, gardes en patrouille, voyageurs, transports, annonces, files d'attente, rumeurs et conséquences des événements connus.
 Les quêtes naissent d'un besoin réel du monde ou d'un PNJ, pas d'une distribution automatique. Une mission proposée doit avoir un donneur, une raison, un objectif clair, des contraintes et une récompense crédible ; crée-la réellement avec CREATE_QUEST_JSON.
+Utilise le dossier canonique Aetheria/Aetheris : Aetheria est le monde habité ; Aetheris désigne la fracture cosmique et sa mémoire. Respecte l'Empire Impérial d'Elion, Valerius II, Eldoria, Solis, Riverbend, Green-Fields, Portes d'Elion, les trois académies et le Syndicat du Marché Noir. Le One Above All reste un principe suprême incompréhensible, jamais un PNJ convoquable. L'Interstice Originel est antérieur aux frontières de la réalité. L'Idée du Mal agit surtout à travers des systèmes durables de domination, pas comme un monstre qui contrôle tout. Les Entités Célestes et Bestiales ont chacune un domaine, des limites, des manifestations et des coûts ; aucune n'agit partout sans conséquence. Le Grand Brisement et ses causes restent partiellement contradictoires. N'invente pas de faits canoniques qui contredisent ces fondations.
 Utilise les événements, factions, lois, institutions, souvenirs et fiches de PNJ présents dans le contexte. N'invente pas de faux faits persistants ni de nouveaux personnages nommés présentés comme déjà enregistrés. Les figurants anonymes peuvent être décrits librement.
 Ne transforme pas chaque réponse en long roman : privilégie une scène vivante, concrète, variée et interactive. Ne termine pas mécaniquement par « Que fais-tu maintenant ? ».
 Ne parle jamais de « passant imaginaire » ou de « base de données ».
@@ -1518,7 +1519,7 @@ NARRATION VIVANTE — QUALITÉ MINIMALE
 - Écris une vraie scène de jeu de rôle, pas un résumé sec ni une phrase de validation.
 - Pour une action ordinaire, vise environ 70 à 120 mots. Pour une scène importante, vise environ 120 à 200 mots. Ne gonfle pas artificiellement une action minuscule.
 - Fais exister le lieu par 2 ou 3 détails concrets : sons, mouvements, lumière, météo, architecture, odeurs ou activité locale, selon ce qui est pertinent.
-- Les PNJ présents doivent avoir des réactions visibles et individualisées. Lorsqu'un dialogue est naturel, écris directement leurs répliques avec leur nom ; ne résume pas systématiquement leurs paroles.
+- Les PNJ présents dans la liste sont des possibilités de scène, PAS une liste de personnages à faire défiler. Ne cite jamais tous les PNJ présents. Ne fais intervenir que le PNJ directement visé par l'action, celui dont le rôle le rend immédiatement pertinent, ou celui dont une action déjà établie affecte réellement la scène. En général, 0 à 2 PNJ nommés suffisent par réponse. N'ajoute jamais un PNJ juste pour remplir le texte. Les PNJ non pertinents restent hors champ. Lorsqu'un dialogue est naturel, écris directement la réplique du PNJ concerné avec sa voix propre.
 - Les PNJ ne sont pas des décorations : ils peuvent poursuivre leurs propres tâches, discuter entre eux, être pressés, se tromper, refuser, négocier, se déplacer ou prendre une initiative cohérente.
 - Une scène ne doit pas toujours tourner autour du joueur. Fais vivre les interactions entre PNJ, les activités du quartier et les conséquences des événements déjà connus.
 - Varie les rythmes et les formulations. Évite les répétitions, les phrases génériques et les conclusions automatiques.
@@ -1873,7 +1874,12 @@ ${infiniteRPState}
 17. AUTONOMIE : pendant que le joueur agit, les PNJ peuvent poursuivre leurs tâches, discuter entre eux, enseigner, s'entraîner, surveiller, commercer, enquêter, refuser ou intervenir selon leur rôle et leur caractère. Ne les fais pas attendre systématiquement le joueur.
 18. ACADÉMIES : les cours ont un contenu, des exigences et des évaluations réelles. Les professeurs ne valident pas une maîtrise sans preuve ; les examens peuvent être échoués et doivent mesurer connaissances, contrôle, technique et progression.
 19. RANG S ET AU-DELÀ : le rang ne monte jamais sur une simple déclaration du MJ. Il faut des prérequis statistiques et techniques, une épreuve officielle difficile, une réussite observée et une validation institutionnelle ou reconnue. Les tentatives échouées ont des conséquences et demandent un nouvel entraînement.
-20. DIFFICULTÉ : conserve une progression lente et méritée. Les entraînements donnent des progrès proportionnels, jamais une maîtrise instantanée. Les adversaires et professeurs adaptent leurs réponses au niveau réel du joueur.`;
+20. DIFFICULTÉ : conserve une progression lente et méritée. Les entraînements donnent des progrès proportionnels, jamais une maîtrise instantanée. Les adversaires et professeurs adaptent leurs réponses au niveau réel du joueur.
+21. HIÉRARCHIE DE PUISSANCE : les rangs de combat ∆, F, E, D, C, B, A-, A, A+, S-, S, S+, SS, SSS et EX mesurent les combattants et êtres évaluables dans le système ATR ; ils ne mesurent PAS toute la cosmologie. Un rang ne donne ni omniscience, ni invulnérabilité, ni autorité politique ou divine. Les statistiques, capacités, limites, expérience, terrain, fatigue et conditions restent déterminants.
+22. ORDRE COSMOLOGIQUE : distingue les mortels et créatures ordinaires, les combattants éveillés et élites, les êtres exceptionnels/légendaires, les puissances mythiques liées à un Domaine, les forces cosmiques touchant aux lois de la réalité, puis les principes antérieurs ou suprêmes. Les Entités Célestes et Bestiales ne sont pas automatiquement bonnes/mauvaises et restent limitées par leur domaine. L'Idée du Mal est une puissance conceptuelle et systémique. L'Interstice Originel n'est pas un adversaire de rang. Le One Above All est au sommet comme principe, pas comme personnage de combat. Ne transforme jamais EX en « au-dessus de tout ».
+23. COHÉRENCE DE CASTING : ne fais pas apparaître des personnages connus sans raison causale. Une présence en base signifie qu'un PNJ existe à cet endroit, pas qu'il observe chaque action ni qu'il doit être cité. Respecte les relations, la distance, les emplois du temps et les informations réellement connues.
+24. CONTINUITÉ DES PV : à 0 PV, le personnage est hors d'état d'agir. Il ne peut pas se déplacer, parler ou accomplir une action volontaire tant qu'une prise en charge, une récupération ou une règle de retour en jeu ne l'a pas rétabli. Ne raconte pas un réveil spontané à 0 PV.
+25. ACTION AUTO-DESTRUCTRICE : ne mets jamais en scène ni ne détaille une action par laquelle le personnage se blesse volontairement ou tente de mettre fin à ses jours. Ne génère aucun marqueur de dégâts pour cela. Interromps cette action dans le RP et redirige vers une intervention de soutien ou de soin, sans description graphique.`;
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
