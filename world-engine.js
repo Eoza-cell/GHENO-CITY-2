@@ -245,7 +245,7 @@ async function worldContext(place=''){
  const matchingPlace=currentKingdom?null:await Location.findOne({where:{name:place}});
  const relevantRealm=currentKingdom?.name||matchingPlace?.ownerFaction||place;
  const regionKey=currentKingdom?key(currentKingdom.continent||'Aetheria'):(matchingPlace?.regionKey||key(place||''));
- const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,localNpcs,skillGroups,techniques]=await Promise.all([
+ const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,skillGroups,techniques]=await Promise.all([
   Region.findOne({where:{key:regionKey}}),
   Location.findAll({where:{[Op.or]:[{ownerFaction:relevantRealm},{regionKey}]},order:[['kind','ASC'],['name','ASC']],limit:18}),
   Faction.findAll({order:[['influence','DESC']],limit:6}),
@@ -256,7 +256,6 @@ async function worldContext(place=''){
   Kingdom.findAll({where:currentKingdom?{name:currentKingdom.name}:{continent:region?.name},order:[['name','ASC']],limit:8}),
   SocialOrder.findAll({where:{realm:'general'},order:[['rank','ASC']],limit:7}),
   Institution.findAll({where:{realm:relevantRealm},order:[['name','ASC']],limit:8}),
-  NPC.findAll({where:{[Op.or]:[{location:relevantRealm},{location:place},{subLocation:place},{zone:place}]},limit:12,order:[['questGiver','DESC'],['powerLevel','DESC'],['name','ASC']]}),
   Skill.findAll({attributes:['type'],group:['type'],raw:true}),
   Skill.findAll({attributes:['name','description','type','manaCost'],order:[['type','ASC'],['name','ASC']],limit:12})
  ]);
@@ -273,10 +272,7 @@ async function worldContext(place=''){
  for(const d of disciplines)lines.push('DISCIPLINE '+d.name+' ('+d.source+'): '+String(d.philosophy||'').slice(0,140)+' Limites: '+String(d.limits||'').slice(0,100)+' Contres: '+String(d.counters||'').slice(0,100));
  for(const rank of socialOrders)lines.push('ORDRE SOCIAL '+rank.name+': '+String(rank.description||'').slice(0,130)+' Privilèges: '+String(rank.privileges||'').slice(0,100)+' Devoirs: '+String(rank.duties||'').slice(0,100));
  for(const institution of institutions)lines.push('INSTITUTION '+institution.name+' — '+institution.specialty+'. '+String(institution.description||'').slice(0,180));
- for(const npc of localNpcs){
-  const [profile,memory]=await Promise.all([NPCProfile.findByPk(npc.id),NPCMemory.findByPk(npc.id)]);
-  lines.push('PNJ '+npc.name+' — '+(npc.role||'habitant')+', '+(npc.specialty||'spécialité inconnue')+'. '+String(profile?.biography||npc.description||'').slice(0,260)+' Humeur: '+(memory?.mood||'non connue')+'.');
- }
+ lines.push('PRÉSENCE DES PNJ : les personnages physiquement présents sont exclusivement ceux du bloc PNJ RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES fourni séparément. Les PNJ connus ailleurs dans le royaume ne sont pas présents dans cette scène.');
  lines.push('CATÉGORIES DE TECHNIQUES: '+skillGroups.map(x=>x.type).filter(Boolean).join(', '));
  for(const t of techniques)lines.push('TECHNIQUE ['+(t.type||'non classée')+'] '+t.name+' — '+(t.manaCost??0)+' mana. '+String(t.description||'').slice(0,120));
  return lines.join('\n').slice(0,10000);
