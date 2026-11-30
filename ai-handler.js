@@ -116,7 +116,7 @@ function normalizeSceneText(value = '') {
 async function resolveExplicitDestination(player, actionText) {
     const raw = String(actionText || '').trim();
     const text = normalizeSceneText(raw);
-    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours vers|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
+    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours(?: a vitesse maximale| a toute vitesse| a pleine vitesse| rapidement| vite)? vers|je sprinte vers|je sprint vers|je vais en|je pars en|je me rends en|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
     const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre)\b/.test(text) &&
         /\b(a l interieur|dans|dedans)\b/.test(text);
 
@@ -132,7 +132,7 @@ async function resolveExplicitDestination(player, actionText) {
     if (!movementMatch) return null;
 
     let target = text.slice(movementMatch.index + movementMatch[0].length)
-        .replace(/^(?:a|au|aux|dans|chez|pour|vers|la|le|les|l|de|du|des)\s+/, '')
+        .replace(/^(?:a|au|aux|en|dans|chez|pour|vers|la|le|les|l|de|du|des)\s+/, '')
         .replace(/\b(maintenant|directement|rapidement|vite|tout de suite|s il te plait|stp)\b/g, '')
         .replace(/\b(pour rejoindre|afin de rejoindre|et je rejoins)\b.*$/g, '')
         .trim();
@@ -2037,20 +2037,28 @@ ${infiniteRPState}
     // HARD CANON FILTER: old memories cannot make an absent NPC physically present.
     try {
         const allowedNpcNames = new Set((npcsForNarration || []).map(n => normalizeSceneText(n.name)));
-        const scenePlayerNames = new Set([player, ...(nearbyPlayers || [])].filter(Boolean).map(p => normalizeSceneText(p.name)));
+        // Only the active player and actual actors in this synchronized turn may be named.
+        // Nearby but silent players are spectators, not automatic cameos.
+        const authorizedPlayers = [player, ...(activeOthersInScene || [])].filter(Boolean);
+        const scenePlayerNames = new Set(authorizedPlayers.map(p => normalizeSceneText(p.name)));
         const allNpcNames = await NPC.findAll({ attributes: ['name'] });
         const forbiddenNpcNames = allNpcNames
             .map(n => String(n.name || '').trim())
             .filter(name => {
                 const normalized = normalizeSceneText(name);
                 return normalized.length >= 4 && !allowedNpcNames.has(normalized) && !scenePlayerNames.has(normalized);
-            })
+            });
+        const forbiddenSilentPlayerNames = (nearbyPlayers || [])
+            .filter(p => !authorizedPlayers.some(active => active.whatsappId === p.whatsappId))
+            .map(p => String(p.name || '').trim())
+            .filter(name => normalizeSceneText(name).length >= 4);
+        const forbiddenCharacterNames = [...new Set([...forbiddenNpcNames, ...forbiddenSilentPlayerNames])]
             .sort((a, b) => b.length - a.length);
-        if (forbiddenNpcNames.length) {
+        if (forbiddenCharacterNames.length) {
             const sentenceParts = String(content || '').split(/(?<=[.!?])\s+|\n+/);
             const keptParts = sentenceParts.filter(sentence => {
                 const normalizedSentence = normalizeSceneText(sentence);
-                return !forbiddenNpcNames.some(name => {
+                return !forbiddenCharacterNames.some(name => {
                     const needle = normalizeSceneText(name);
                     return normalizedSentence === needle || (' ' + normalizedSentence + ' ').includes(' ' + needle + ' ');
                 });
