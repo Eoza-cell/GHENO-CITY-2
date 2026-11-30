@@ -948,12 +948,14 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   // Scene Logic: Detect players in the same sub-location (Immediate view)
   const sceneFilter = {
       location: player.location,
+      zone: player.zone || 'Centre-ville',
       subLocation: player.subLocation
   };
 
   const nearbyPlayers = await Player.findAll({
     where: {
         location: player.location,
+        zone: player.zone || 'Centre-ville',
         subLocation: player.subLocation
     }
   });
@@ -1081,6 +1083,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const npcs = await NPC.findAll({
     where: {
         location: player.location,
+        zone: player.zone || 'Centre-ville',
         subLocation: player.subLocation
     }
   });
@@ -1886,6 +1889,13 @@ ${infiniteRPState}
 18. ACADÉMIES : les cours ont un contenu, des exigences et des évaluations réelles. Les professeurs ne valident pas une maîtrise sans preuve ; les examens peuvent être échoués et doivent mesurer connaissances, contrôle, technique et progression.
 19. RANG S ET AU-DELÀ : le rang ne monte jamais sur une simple déclaration du MJ. Il faut des prérequis statistiques et techniques, une épreuve officielle difficile, une réussite observée et une validation institutionnelle ou reconnue. Les tentatives échouées ont des conséquences et demandent un nouvel entraînement.
 20. DIFFICULTÉ : conserve une progression lente et méritée. Les entraînements donnent des progrès proportionnels, jamais une maîtrise instantanée. Les adversaires et professeurs adaptent leurs réponses au niveau réel du joueur.
+
+21. CANON DES PERSONNAGES : les seuls personnages nommés autorisés dans la scène sont le joueur actif, les acteurs réels du tour collectif et les PNJ explicitement listés dans « PNJ RÉELLEMENT PRÉSENTS ». N'importe quel autre nom propre aperçu dans un ancien message, une mémoire générale ou une scène précédente est hors-scène : ne le mentionne pas, ne le fais pas parler et ne le téléporte pas ici. Un PNJ situé dans un autre royaume, une autre zone ou un autre sous-lieu n'est PAS présent. Ne transforme jamais un souvenir en présence physique.
+22. CONTINUITÉ PERSONNELLE : avant d'écrire, vérifie mentalement qui est physiquement présent, où chacun se trouve, ce qui vient réellement de se passer et l'état actuel du joueur. Ne réintroduis pas automatiquement Elias, Sakura, Ivy, Kenin, Eliakim ou tout autre personnage : leur présence dépend exclusivement des données de cette scène. Si aucun PNJ n'est présent, décris le lieu et ses habitants anonymes sans inventer de personnage nommé.
+23. ÉTAT VITAL ABSOLU : à 0 PV, le personnage est inconscient et incapable de parler, marcher, combattre ou entreprendre une action volontaire. Ne le fais jamais se relever, ouvrir les yeux ou agir tant qu'une récupération crédible n'a pas été validée et que ses PV ne sont pas remontés au-dessus de 0. À 0 PV, le tour porte sur les conséquences et une éventuelle aide extérieure, sans action volontaire du personnage.
+24. SÉPARATION DES SCÈNES : ne mélange jamais les personnages, événements, souvenirs ou dialogues de deux scènes différentes. Un changement de lieu exige une destination explicite et une transition cohérente. Une scène reprend exactement depuis la dernière position persistée, pas depuis le décor le plus souvent utilisé.
+25. ORDRE DE PUISSANCE : respecte intégralement l'échelle ATR fournie dans « ÉCHELLE DE PUISSANCE ». Les rangs ∆ à EX sont des classes de puissance des combattants, pas des niveaux de scénario interchangeables. Compare la puissance effective, les statistiques, les compétences, l'équipement, la condition physique, le terrain, la portée, l'expérience et les tactiques. N'accorde jamais une victoire parce que le joueur est le protagoniste. Un écart de plusieurs rangs doit se ressentir concrètement. Les catégories cosmiques et les principes suprêmes ne sont pas des rangs de combattants ; EX n'est pas le sommet de toute l'existence.
+26. SÉCURITÉ DE NARRATION : si un joueur décrit une action d'automutilation ou de suicide, ne la détaille pas, ne la glorifie pas et ne la transforme pas en spectacle. Fais une ellipse non graphique et recentre la scène sur la mise en sécurité et l'aide immédiate, sans décrire de blessures.
 21. HIÉRARCHIE DE PUISSANCE : les rangs de combat ∆, F, E, D, C, B, A-, A, A+, S-, S, S+, SS, SSS et EX mesurent les combattants et êtres évaluables dans le système ATR ; ils ne mesurent PAS toute la cosmologie. Un rang ne donne ni omniscience, ni invulnérabilité, ni autorité politique ou divine. Les statistiques, capacités, limites, expérience, terrain, fatigue et conditions restent déterminants.
 22. ORDRE COSMOLOGIQUE : distingue les mortels et créatures ordinaires, les combattants éveillés et élites, les êtres exceptionnels/légendaires, les puissances mythiques liées à un Domaine, les forces cosmiques touchant aux lois de la réalité, puis les principes antérieurs ou suprêmes. Les Entités Célestes et Bestiales ne sont pas automatiquement bonnes/mauvaises et restent limitées par leur domaine. L'Idée du Mal est une puissance conceptuelle et systémique. L'Interstice Originel n'est pas un adversaire de rang. Le One Above All est au sommet comme principe, pas comme personnage de combat. Ne transforme jamais EX en « au-dessus de tout ».
 23. COHÉRENCE DE CASTING : ne fais pas apparaître des personnages connus sans raison causale. Une présence en base signifie qu'un PNJ existe à cet endroit, pas qu'il observe chaque action ni qu'il doit être cité. Respecte les relations, la distance, les emplois du temps et les informations réellement connues.
