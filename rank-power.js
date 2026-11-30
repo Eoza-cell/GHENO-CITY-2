@@ -11,6 +11,10 @@ function compareCombatants(a={},b={},action=''){const x=evaluateCombatant(a),y=e
 function formatRankProfile(e={},action=''){const p=evaluateCombatant(e),t=assessTactics(action,e);return[
 'SYSTÈME DE RANG ATR: ∆ (non éveillé) < F < E < D < C < B < A- < A < A+ < S- < S < S+ < SS < SSS < EX.',
 'Profil joueur: rang '+p.rank+', puissance de référence '+p.effectivePower+', stats pondérées '+p.statPower+', vitalité '+p.vitalityRatio+'%.',
+'Référence de puissance de base par rang (ne pas modifier): '+RANKS.map(r=>r+':'+RANK_POWER[r]).join(' | ')+'.',
+'Lecture de l’échelle: ∆→F→E→D→C→B→A-→A→A+→S-→S→S+→SS→SSS→EX. Chaque palier représente une classe de puissance croissante; les grands écarts ne sont pas annulés par une simple volonté.',
+'Interprétation d’un affrontement: compare la puissance effective des deux adversaires, les écarts de rang, la vitalité, les statistiques, les techniques réellement compatibles, les ressources, l’expérience, l’équipement et le terrain. Une tactique n’est utile que si elle est réalisable dans la scène.',
+'Une victoire contre plusieurs paliers supérieurs exige une condition exceptionnelle déjà établie, une faille exploitable et un coût crédible; elle ne doit jamais être improvisée pour favoriser le protagoniste.',
 'Bonus tactique détecté pour cette action: '+t.bonus+'%.',
 'Le rang crée un écart réel, mais ne décide jamais seul du vainqueur. Compare FOR/AGI/INT/DEF/LUK, PV/PM, compétences, équipement, expérience, portée, terrain, surprise, fatigue, blessures et objectifs.',
 'Une ruse concrète, une faiblesse exploitée, une préparation crédible ou des stats exceptionnelles peuvent permettre à un ∆ non-éveillé ou à un rang inférieur de vaincre un A-, A ou A+.',
