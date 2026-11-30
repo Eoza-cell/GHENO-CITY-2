@@ -2227,16 +2227,21 @@ ${infiniteRPState}
         await sock.sendPresenceUpdate('composing', jid);
     } catch (e) {}
 
-    // Send the final immersive output to the active group/chat session
-    const messagePayload = { text: finalMsg };
-    if (visualBuffer) {
-        messagePayload.image = visualBuffer;
-        messagePayload.caption = sceneVisualCaption
-            ? sceneVisualCaption + '\n\n' + finalMsg
-            : finalMsg;
-    }
+    // WhatsApp media messages use { image, caption }; mixing text+image in one
+    // payload can cause Baileys to reject the image or omit its caption.
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_START chat=${jid} hasImage=${Boolean(visualBuffer)} textChars=${String(finalMsg || '').length}`);
-    await sock.sendMessage(jid, messagePayload);
+    if (visualBuffer) {
+        try {
+            const shortCaption = sceneVisualCaption || ('📍 ' + player.location + ' — ' + player.subLocation);
+            await sock.sendMessage(jid, { image: visualBuffer, caption: shortCaption });
+            console.log(`[WORLD VISUAL] Image envoyée avec succès : ${player.location} > ${player.subLocation}`);
+        } catch (imageSendError) {
+            console.error('[WORLD VISUAL] Échec envoi image WhatsApp :', imageSendError.message);
+        }
+    }
+    // Keep the full RP narration as a separate text message so it is never
+    // truncated by WhatsApp's image-caption length limit.
+    await sock.sendMessage(jid, { text: finalMsg });
     console.log(`[FREE ACTION 5] trace=${traceId} FINAL_SEND_OK`);
 
     // ATR NPC reactions: animate every official NPC who has an explicit speaker line.
