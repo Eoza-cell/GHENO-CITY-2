@@ -134,7 +134,7 @@ async function connectToWhatsApp() {
     printQRInTerminal: false,
     browser: Browsers.ubuntu('Chrome'),
     version,
-    logger: pino({ level: 'silent' }),
+    logger: pino({ level: 'warn' }),
     markOnlineOnConnect: false,
     fireInitQueries: false,
     syncFullHistory: false,
@@ -148,7 +148,7 @@ async function connectToWhatsApp() {
 
   if (!sock.authState.creds.registered) {
     const phoneNumber = process.env.PHONE_NUMBER?.replace(/[^0-9]/g, '');
-    console.log(`[AUTH] État de registration : non-enregistré. Numéro cible : ${phoneNumber}`);
+    console.log('[AUTH] État de registration : non-enregistré. Numéro configuré présent.');
 
     if (!phoneNumber) {
       console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
@@ -169,7 +169,7 @@ async function connectToWhatsApp() {
             pairingCodeCreatedAt = Date.now();
             console.log('[AUTH] Code généré. Consultez uniquement /pairing pour le code actif.');
         } catch (err) {
-            console.error('[AUTH] Échec demande code pairing:', err.message);
+            console.error('[AUTH] Échec demande code pairing:', err?.name || 'Error', err?.message || 'Erreur inconnue', 'HTTP/status:', err?.output?.statusCode || err?.statusCode || 'n/a');
             if (retryCount < 3) {
                 console.log('[AUTH] Nouvelle tentative dans 5s...');
                 await delay(5000);
@@ -190,6 +190,7 @@ async function connectToWhatsApp() {
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect } = update;
+    if (connection === 'connecting') console.log('[CONN] Connexion WhatsApp en cours...');
     if (connection === 'close') {
       isWhatsAppConnected = false;
       currentPairingCode = null;
@@ -198,7 +199,9 @@ async function connectToWhatsApp() {
       const isConflict = statusCode === 440 || lastDisconnect.error?.message?.includes('conflict');
       const isLoggedOut = statusCode === 401;
 
-      console.log(`[CONN] Fermée. Code: ${statusCode}, Conflict: ${isConflict}, LoggedOut: ${isLoggedOut}`);
+      const closeMessage = lastDisconnect?.error?.message || 'aucun message';
+      const closeName = lastDisconnect?.error?.name || 'Error';
+      console.log(`[CONN] Fermée. Code: ${statusCode || 'inconnu'}, Conflict: ${isConflict}, LoggedOut: ${isLoggedOut}, Type: ${closeName}, Détail: ${closeMessage}`);
 
       if (isConflict) {
           console.error('!!! CONFLIT DE SESSION : Le bot est connecté ailleurs.');
