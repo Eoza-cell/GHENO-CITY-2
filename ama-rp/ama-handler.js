@@ -15,7 +15,8 @@ const AmaPlayer = sequelize.define('AmaPlayer', {
   countryFlag: { type: DataTypes.STRING(12), allowNull: false, defaultValue: '' },
   accessCodeHash: { type: DataTypes.STRING(160), allowNull: false },
   kingdomId: { type: DataTypes.STRING(64), allowNull: true },
-  locationId: { type: DataTypes.STRING(64), allowNull: true }
+  locationId: { type: DataTypes.STRING(64), allowNull: true },
+  appearance: { type: DataTypes.TEXT, allowNull: false, defaultValue: '{}' }
 }, { tableName: 'AmaPlayers', timestamps: true });
 
 const AmaRegistration = sequelize.define('AmaRegistration', {
