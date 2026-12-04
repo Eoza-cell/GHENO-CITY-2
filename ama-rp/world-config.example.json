@@ -1,0 +1,34 @@
+{
+  "empire": {
+    "name": "NOM DE TON EMPIRE",
+    "history": [
+      {
+        "title": "Chapitre I — À compléter",
+        "text": "Ajoute ici le récit officiel de la naissance de l'Empire."
+      },
+      {
+        "title": "Chapitre II — À compléter",
+        "text": "Ajoute ici le chapitre suivant."
+      }
+    ]
+  },
+  "kingdoms": [
+    {
+      "id": "royaume-1",
+      "name": "NOM DU ROYAUME 1",
+      "description": "Histoire et description à fournir par le créateur.",
+      "ruler": "À définir",
+      "features": "À définir",
+      "locations": [
+        { "id": "quartier-1", "name": "Nom du quartier", "description": "Description à compléter." }
+      ]
+    },
+    { "id": "royaume-2", "name": "NOM DU ROYAUME 2", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-3", "name": "NOM DU ROYAUME 3", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-4", "name": "NOM DU ROYAUME 4", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-5", "name": "NOM DU ROYAUME 5", "description": "", "ruler": "", "features": "", "locations": [] }
+  ],
+  "groups": {
+    "WHATSAPP_GROUP_JID": "royaume-1"
+  }
+}
