@@ -15,6 +15,7 @@ const { Sequelize } = require('sequelize');
 const { setupDatabase, Creds } = require('./database');
 const { useDatabaseAuth } = require('./database-auth');
 const { handleCommand, getJid } = require('./command-handler');
+const { handleAmaMessage, initializeAmaTables } = require('./ama-rp/ama-handler');
 const { startTutorial } = require('./tutorial-handler');
 const { startDayNightCycle } = require('./game-state');
 const { startModelServer } = require('./model-server');
@@ -511,7 +512,8 @@ async function connectToWhatsApp() {
                 // Profile-image upload / 'passer' is handled once in command-handler.js.
                 // Keeping a second handler here caused duplicate onboarding and premature auto-skip.
 
-                await handleCommand(sock, message, downloadMediaMessage);
+                const handledByAma = await handleAmaMessage(sock, message);
+                if (!handledByAma) await handleCommand(sock, message, downloadMediaMessage);
             } catch (globalError) {
                 console.error("[CRITICAL] Erreur lors du traitement d'un message upsert:", globalError);
             }
@@ -530,7 +532,9 @@ async function connectToWhatsApp() {
 
 if (require.main === module) {
   setupDatabase()
-    .then(() => {
+    .then(async () => {
+      await initializeAmaTables();
+      console.log('[AMA] Tables AMA-RP prêtes.');
       console.log('[CORE] Base de données prête. Lancement prioritaire de WhatsApp...');
 
       // Démarrer Baileys immédiatement après la base, sans attendre les tâches secondaires.
