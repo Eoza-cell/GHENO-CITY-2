@@ -242,4 +242,11 @@ async function handleAmaMessage(sock, message) {
   if (!command.startsWith(PREFIX) && await chat(sock, chatJid, user, input)) return true;
   return false;
 }
-async function initializeAmaTables() {\n  await AmaPlayer.sync();\n  await AmaRegistration.sync();\n  await AmaChatSession.sync();\n  await AmaWorldProgress.sync();\n}\n\nmodule.exports = { handleAmaMessage, initializeAmaTables, AmaPlayer, AmaRegistration, AmaChatSession, AmaWorldProgress };
+async function initializeAmaTables() {
+  await AmaPlayer.sync();
+  await AmaRegistration.sync();
+  await AmaChatSession.sync();
+  await AmaWorldProgress.sync();
+}
+
+module.exports = { handleAmaMessage, initializeAmaTables, AmaPlayer, AmaRegistration, AmaChatSession, AmaWorldProgress };
