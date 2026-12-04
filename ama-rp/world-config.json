@@ -1,0 +1,12 @@
+{
+  "empire": { "name": "À renseigner", "history": [] },
+  "kingdoms": [
+    { "id": "royaume-1", "name": "À renseigner", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-2", "name": "À renseigner", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-3", "name": "À renseigner", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-4", "name": "À renseigner", "description": "", "ruler": "", "features": "", "locations": [] },
+    { "id": "royaume-5", "name": "À renseigner", "description": "", "ruler": "", "features": "", "locations": [] }
+  ],
+  "groups": {},
+  "progress": { "currentChapter": 0 }
+}
