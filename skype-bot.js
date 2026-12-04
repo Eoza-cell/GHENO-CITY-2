@@ -11,7 +11,7 @@ const { Sequelize } = require('sequelize');
 const { setupDatabase, Player } = require('./database');
 const { useDatabaseAuth } = require('./database-auth');
 const { handleCommand, getJid } = require('./command-handler');
-const { handleAmaMessage } = require('./ama-rp/ama-handler');
+const { handleAmaMessage, initializeAmaTables } = require('./ama-rp/ama-handler');
 const { startTutorial } = require('./tutorial-handler');
 const { startDayNightCycle } = require('./game-state');
 const { startModelServer } = require('./model-server');
@@ -314,7 +314,7 @@ async function connectToWhatsApp() {
 if (require.main === module) {
   setupDatabase()
     .then(async () => {
-      console.log('[CORE] Base de données prête. Lancement du bot...');
+      await initializeAmaTables();\n      console.log('[AMA] Tables AMA-RP prêtes.');\n      console.log('[CORE] Base de données prête. Lancement du bot...');
 
       startModelServer();
 
