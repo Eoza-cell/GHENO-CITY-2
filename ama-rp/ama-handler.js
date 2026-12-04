@@ -77,10 +77,14 @@ async function sendStepHint(sock, jid, row, message) {
 
 async function registrationPrompt(sock, jid, step) {
   const prompts = {
-    gender: '🧬 Étape 1/4 — Genre\nRéponds female ou male.',
-    age: '🎂 Étape 2/4 — Âge\nEntre un âge de 13 à 95 ans.',
-    origin: '🌍 Étape 3/4 — Origine\nIndique un pays réel, avec son drapeau si possible (ex. Tchad 🇹🇩).',
-    name: '👑 Étape 4/4 — Nom\nEntre un nom ou surnom africain, éventuellement dans ta langue.'
+    gender: '🧬 Étape 1/8 — Genre\nRéponds female ou male.',
+    age: '🎂 Étape 2/8 — Âge\nEntre un âge de 13 à 95 ans.',
+    origin: '🌍 Étape 3/8 — Origine\nIndique ton pays réel.',
+    name: '👑 Étape 4/8 — Nom\nEntre ton nom ou surnom (2 à 48 caractères).',
+    skin: '🎨 Étape 5/8 — Teint\nChoisis : 1 clair, 2 moyen, 3 foncé.',
+    hair: '💇 Étape 6/8 — Coiffure\nChoisis : 1 cheveux courts, 2 tresses, 3 locks, 4 cheveux longs.',
+    eyes: '👁️ Étape 7/8 — Yeux\nChoisis : 1 marron, 2 noirs, 3 noisette, 4 gris.',
+    outfit: '🧥 Étape 8/8 — Tenue\nChoisis : 1 voyageur, 2 guerrier, 3 noble, 4 mage.'
   };
   await say(sock, jid, prompts[step] || 'Étape inconnue.');
 }
@@ -103,7 +107,7 @@ async function createStep(sock, jid, user, input) {
   }
   if (row.step === 'age') {
     const age = Number(value);
-    if (!Number.isInteger(age) || age <= 12 || age >= 96) return sendStepHint(sock, jid, row, 'Entre un âge compris entre *13 et 95*.');
+    if (!Number.isInteger(age) || age < 13 || age > 95) return sendStepHint(sock, jid, row, 'Entre un âge compris entre *13 et 95*.');
     draft.age = age;
     await row.update({ step: 'origin', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'origin');
@@ -111,23 +115,44 @@ async function createStep(sock, jid, user, input) {
   if (row.step === 'origin') {
     if (value.length < 2 || value.length > 80) return sendStepHint(sock, jid, row, 'Indique simplement le nom de ton pays.');
     draft.origin = value;
-    const flag = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
+    const flag = value.match(/[\\u{1F1E6}-\\u{1F1FF}]{2}/u);
     draft.countryFlag = flag ? flag[0] : '';
     await row.update({ step: 'name', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'name');
   }
   if (row.step === 'name') {
-    if (value.length < 2 || value.length > 48 || !/[\p{L}]/u.test(value)) return say(sock, jid, 'Nom invalide : 2 à 48 caractères.');
+    if (value.length < 2 || value.length > 48 || !/[\\p{L}]/u.test(value)) return sendStepHint(sock, jid, row, 'Nom invalide. Entre 2 à 48 caractères, avec au moins une lettre.');
     draft.name = value;
+    await row.update({ step: 'skin', draft: JSON.stringify(draft) });
+    return registrationPrompt(sock, jid, 'skin');
+  }
+  const choices = {
+    skin: { '1': 'clair', '2': 'moyen', '3': 'foncé' },
+    hair: { '1': 'cheveux courts', '2': 'tresses', '3': 'locks', '4': 'cheveux longs' },
+    eyes: { '1': 'marron', '2': 'noirs', '3': 'noisette', '4': 'gris' },
+    outfit: { '1': 'voyageur', '2': 'guerrier', '3': 'noble', '4': 'mage' }
+  };
+  if (choices[row.step]) {
+    const selected = choices[row.step][value];
+    if (!selected) return sendStepHint(sock, jid, row, 'Choix invalide. Réponds avec un numéro proposé.');
+    draft.appearance = draft.appearance || {};
+    draft.appearance[row.step] = selected;
+    const steps = ['skin', 'hair', 'eyes', 'outfit'];
+    const next = steps[steps.indexOf(row.step) + 1];
+    if (next) {
+      await row.update({ step: next, draft: JSON.stringify(draft) });
+      return registrationPrompt(sock, jid, next);
+    }
     const code = newCode();
     const salt = crypto.randomBytes(16).toString('hex');
     await AmaPlayer.upsert({
       whatsappId: user, name: draft.name, gender: draft.gender, age: draft.age,
       origin: draft.origin, countryFlag: draft.countryFlag || '',
-      accessCodeHash: salt + ':' + codeHash(code, salt)
+      accessCodeHash: salt + ':' + codeHash(code, salt),
+      appearance: JSON.stringify(draft.appearance)
     });
     await row.destroy();
-    return say(sock, jid, '✅ *PERSONNAGE CRÉÉ*\n\n👑 ' + draft.name + '\n⚧ ' + draft.gender + '\n🎂 ' + draft.age + '\n🌍 ' + draft.origin + ' ' + (draft.countryFlag || '') + '\n\n🔐 *Code de connexion :*\n' + code + '\n\nConserve-le précieusement. AMA ne peut pas le réafficher.');
+    return say(sock, jid, '✅ *PERSONNAGE CRÉÉ*\\n\\n👑 ' + draft.name + '\\n🎨 ' + Object.values(draft.appearance).join(', ') + '\\n⚧ ' + draft.gender + '\\n🎂 ' + draft.age + '\\n🌍 ' + draft.origin + ' ' + (draft.countryFlag || '') + '\\n\\n🔐 *Code de connexion :*\\n' + code + '\\n\\nConserve-le précieusement. AMA ne peut pas le réafficher.');
   }
   return false;
 }
