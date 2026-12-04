@@ -24,6 +24,11 @@ const AmaRegistration = sequelize.define('AmaRegistration', {
   draft: { type: DataTypes.TEXT, allowNull: false, defaultValue: '{}' }
 }, { tableName: 'AmaRegistrations' });
 
+const AmaWorldProgress = sequelize.define('AmaWorldProgress', {
+  whatsappId: { type: DataTypes.STRING, primaryKey: true },
+  chapter: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
+}, { tableName: 'AmaWorldProgress', timestamps: true });
+
 const AmaChatSession = sequelize.define('AmaChatSession', {
   id: { type: DataTypes.STRING(180), primaryKey: true },
   whatsappId: { type: DataTypes.STRING, allowNull: false },
@@ -139,10 +144,15 @@ async function kingdom(sock, jid, message, p) {
   const locations = (k.locations || []).map(x => '• ' + x.name + ' — ' + (x.description || '')).join('\n');
   return media(sock, jid, 'kingdom-' + k.id + '.gif', '🏰 *' + k.name + '*\n\n' + (k.description || '') + '\n\n📜 *Quartiers*\n' + (locations || 'À compléter') + '\n\n👑 Dirigeant : ' + (k.ruler || 'À définir') + '\n🛡️ Particularités : ' + (k.features || 'À définir'));
 }
-async function world(sock, jid) {
+async function world(sock, jid, user, action) {
   const w = worldData();
   const chapters = w.empire?.history || [];
-  const index = Number(w.progress?.currentChapter || 0);
+  let progress = await AmaWorldProgress.findByPk(user);
+  if (!progress) progress = await AmaWorldProgress.create({ whatsappId: user, chapter: 0 });
+  let index = Number(progress.chapter || 0);
+  if (action === 'next' || action === 'suite') {
+    if (index < chapters.length - 1) { index += 1; await progress.update({ chapter: index }); }
+  }
   const chapter = chapters[index];
   if (!chapter) return say(sock, jid, 'Les chroniques ne sont pas encore renseignées. Ajoute-les dans ama-rp/world-config.json.');
   return media(sock, jid, 'world.gif', '📜 *' + chapter.title + '*\n\n' + chapter.text + (index < chapters.length - 1 ? '\n\n_Le prochain chapitre sera révélé plus tard._' : ''));
@@ -160,7 +170,7 @@ async function chat(sock, chatJid, user, input) {
   try {
     const prompt = history.map(x => (x.role === 'user' ? 'Joueur: ' : 'AMA: ') + x.content).join('\n');
     const result = await callAI('Tu es AMA, guide d’un jeu de rôle africain WhatsApp. Réponds naturellement en français, brièvement. N’invente pas les faits des royaumes : si le lore manque, dis-le. Tu ne modifies pas les données des joueurs.', prompt, { jsonMode: false });
-    if (result && result.trim()) answer = result.trim().slice(0, 3000);
+    if (result && result.trim() && !result.trim().startsWith('[NARRATION ATR]')) answer = result.trim().slice(0, 3000);
   } catch (e) { console.warn('[AMA] IA indisponible: ' + e.message); }
   history.push({ role: 'assistant', content: answer });
   await session.update({ history: JSON.stringify(history.slice(-12)) });
@@ -228,8 +238,8 @@ async function handleAmaMessage(sock, message) {
     await map(sock, chatJid, p); return true;
   }
   if (command === '.kingdom') { await kingdom(sock, chatJid, message, p); return true; }
-  if (command === '.world') { await world(sock, chatJid); return true; }
+  if (command === '.world') { await world(sock, chatJid, user, input.split(/\\s+/)[1]?.toLowerCase()); return true; }
   if (!command.startsWith(PREFIX) && await chat(sock, chatJid, user, input)) return true;
   return false;
 }
-module.exports = { handleAmaMessage, AmaPlayer, AmaRegistration, AmaChatSession };
+module.exports = { handleAmaMessage, AmaPlayer, AmaRegistration, AmaChatSession, AmaWorldProgress };
