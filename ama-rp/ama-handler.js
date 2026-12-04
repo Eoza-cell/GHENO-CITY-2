@@ -115,13 +115,13 @@ async function createStep(sock, jid, user, input) {
   if (row.step === 'origin') {
     if (value.length < 2 || value.length > 80) return sendStepHint(sock, jid, row, 'Indique simplement le nom de ton pays.');
     draft.origin = value;
-    const flag = value.match(/[\\u{1F1E6}-\\u{1F1FF}]{2}/u);
+    const flag = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
     draft.countryFlag = flag ? flag[0] : '';
     await row.update({ step: 'name', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'name');
   }
   if (row.step === 'name') {
-    if (value.length < 2 || value.length > 48 || !/[\\p{L}]/u.test(value)) return sendStepHint(sock, jid, row, 'Nom invalide. Entre 2 à 48 caractères, avec au moins une lettre.');
+    if (value.length < 2 || value.length > 48 || !/[\p{L}]/u.test(value)) return sendStepHint(sock, jid, row, 'Nom invalide. Entre 2 à 48 caractères, avec au moins une lettre.');
     draft.name = value;
     await row.update({ step: 'skin', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'skin');
@@ -152,7 +152,7 @@ async function createStep(sock, jid, user, input) {
       appearance: JSON.stringify(draft.appearance)
     });
     await row.destroy();
-    return say(sock, jid, '✅ *PERSONNAGE CRÉÉ*\\n\\n👑 ' + draft.name + '\\n🎨 ' + Object.values(draft.appearance).join(', ') + '\\n⚧ ' + draft.gender + '\\n🎂 ' + draft.age + '\\n🌍 ' + draft.origin + ' ' + (draft.countryFlag || '') + '\\n\\n🔐 *Code de connexion :*\\n' + code + '\\n\\nConserve-le précieusement. AMA ne peut pas le réafficher.');
+    return say(sock, jid, '✅ *PERSONNAGE CRÉÉ*\n\n👑 ' + draft.name + '\n🎨 ' + Object.values(draft.appearance).join(', ') + '\n⚧ ' + draft.gender + '\n🎂 ' + draft.age + '\n🌍 ' + draft.origin + ' ' + (draft.countryFlag || '') + '\n\n🔐 *Code de connexion :*\n' + code + '\n\nConserve-le précieusement. AMA ne peut pas le réafficher.');
   }
   return false;
 }
