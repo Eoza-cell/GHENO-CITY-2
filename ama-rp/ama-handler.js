@@ -65,6 +65,15 @@ async function media(sock, jid, filename, caption) {
   if (filename.endsWith('.gif')) return sock.sendMessage(jid, { video: data, gifPlayback: true, caption: caption });
   return sock.sendMessage(jid, { image: data, caption: caption });
 }
+async function sendStepHint(sock, jid, row, message) {
+  const draft = readJson(row.draft, {});
+  const now = Date.now();
+  if (draft.lastHintAt && now - draft.lastHintAt < 30000) return;
+  draft.lastHintAt = now;
+  await row.update({ draft: JSON.stringify(draft) });
+  await say(sock, jid, message);
+}
+
 async function registrationPrompt(sock, jid, step) {
   const prompts = {
     gender: '🧬 Étape 1/4 — Genre\nRéponds female ou male.',
@@ -86,20 +95,20 @@ async function createStep(sock, jid, user, input) {
   const value = input.trim();
   if (row.step === 'gender') {
     const g = value.toLowerCase();
-    if (!['female', 'male'].includes(g)) return say(sock, jid, 'Réponse invalide : female ou male.');
+    if (!['female', 'male'].includes(g)) return sendStepHint(sock, jid, row, 'Réponds simplement *male* ou *female*.');
     draft.gender = g;
     await row.update({ step: 'age', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'age');
   }
   if (row.step === 'age') {
     const age = Number(value);
-    if (!Number.isInteger(age) || age <= 12 || age >= 96) return say(sock, jid, 'Âge invalide. La limite est de 13 à 95 ans.');
+    if (!Number.isInteger(age) || age <= 12 || age >= 96) return sendStepHint(sock, jid, row, 'Entre un âge compris entre *13 et 95*.');
     draft.age = age;
     await row.update({ step: 'origin', draft: JSON.stringify(draft) });
     return registrationPrompt(sock, jid, 'origin');
   }
   if (row.step === 'origin') {
-    if (value.length < 2 || value.length > 80) return say(sock, jid, 'Indique un pays réel.');
+    if (value.length < 2 || value.length > 80) return sendStepHint(sock, jid, row, 'Indique simplement le nom de ton pays.');
     draft.origin = value;
     const flag = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
     draft.countryFlag = flag ? flag[0] : '';
@@ -199,7 +208,7 @@ async function handleAmaMessage(sock, message) {
     if (reg.step === 'login_choice') {
       if (/^non$/i.test(input)) { await reg.destroy(); await say(sock, chatJid, 'Écris *.create* pour créer ton personnage.'); return true; }
       if (/^oui$/i.test(input)) { await reg.update({ step: 'login_code' }); await say(sock, chatJid, 'Entre ton code de connexion.'); return true; }
-      return say(sock, chatJid, 'Réponds oui ou non.');
+      return sendStepHint(sock, chatJid, reg, 'Réponds *oui* ou *non*.');
     }
     if (reg.step === 'login_code') {
       const candidate = input.replace(/\s/g, '').toUpperCase();
@@ -210,7 +219,7 @@ async function handleAmaMessage(sock, message) {
         const actual = codeHash(candidate, parts[0]);
         if (parts[1] && crypto.timingSafeEqual(Buffer.from(parts[1], 'hex'), Buffer.from(actual, 'hex'))) { match = row; break; }
       }
-      if (!match) return say(sock, chatJid, 'Code incorrect. Réessaie ou écris *.cancel*.');
+      if (!match) return sendStepHint(sock, chatJid, reg, 'Code incorrect. Vérifie-le puis réessaie, ou écris *.cancel*.');
       const old = await AmaPlayer.findByPk(match.whatsappId);
       const data = old.toJSON(); delete data.id; delete data.createdAt; delete data.updatedAt;
       data.whatsappId = user;
