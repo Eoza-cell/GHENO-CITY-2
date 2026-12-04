@@ -18,11 +18,12 @@ const { startModelServer } = require('./model-server');
 
 let isWhatsAppConnected = false;
 let currentPairingCode = null;
+let pairingCodeCreatedAt = null;
 
 // Crée un serveur HTTP qui bloque le déploiement tant que WA n'est pas connecté
 const server = http.createServer((req, res) => {
     if (req.url === '/pairing') {
-        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store, no-cache, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' });
         return res.end(`
             <html>
                 <body style="font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #121b22; color: white; margin: 0; padding: 20px; box-sizing: border-box; text-align: center;">
@@ -35,10 +36,11 @@ const server = http.createServer((req, res) => {
                         </div>
                     ` : currentPairingCode ? `
                         <div style="background: #1d2a33; padding: 30px; border-radius: 15px; border: 1px solid #3b4a54; max-width: 500px;">
-                            <p style="font-size: 18px; margin-bottom: 20px;">Utilisez ce code sur votre téléphone :</p>
+                            <p style="font-size: 18px; margin-bottom: 20px;">Code actif de cette instance :</p>
                             <div style="background: #00a884; padding: 20px; border-radius: 10px; font-size: 42px; font-weight: bold; letter-spacing: 5px; color: #121b22; margin: 20px 0;">
                                 ${currentPairingCode}
                             </div>
+                            <p style="color:#ffcf70;font-size:14px;"><strong>N'utilisez jamais les anciens codes des journaux Render.</strong></p>
                             <div style="text-align: left; font-size: 14px; color: #aebac1; line-height: 1.6;">
                                 <p><strong>Instructions :</strong></p>
                                 <ol>
@@ -164,14 +166,8 @@ async function connectToWhatsApp() {
             const code = await sock.requestPairingCode(phoneNumber);
             const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
             currentPairingCode = formattedCode;
-
-            console.log('\n' + '*'.repeat(65));
-            console.log('*   VOTRE CODE DE PAIRAGE WHATSAPP (GHENO-CITY) :');
-            console.log('*');
-            console.log(`*   ➡️➡️➡️   ${formattedCode}   ⬅️⬅️⬅️`);
-            console.log('*');
-            console.log('*   Entrez ce code dans WhatsApp > Appareils connectés');
-            console.log('*'.repeat(65) + '\n');
+            pairingCodeCreatedAt = Date.now();
+            console.log('[AUTH] Code généré. Consultez uniquement /pairing pour le code actif.');
         } catch (err) {
             console.error('[AUTH] Échec demande code pairing:', err.message);
             if (retryCount < 3) {
@@ -184,18 +180,10 @@ async function connectToWhatsApp() {
 
     await requestAndShowCode();
 
-    const logInterval = setInterval(() => {
-        if (currentPairingCode) {
-            console.log(`\n[AUTH] CODE DE PAIRAGE : ${currentPairingCode} (WhatsApp > Appareils connectés)\n`);
-        } else if (!isWhatsAppConnected) {
-            console.warn('[AUTH] Toujours en attente de génération du code ou de connexion (60s+)...');
-        }
-    }, 20000);
-
     sock.ev.on('connection.update', (update) => {
         if (update.connection === 'open') {
-            clearInterval(logInterval);
             currentPairingCode = null;
+            pairingCodeCreatedAt = null;
         }
     });
   }
@@ -204,6 +192,8 @@ async function connectToWhatsApp() {
     const { connection, lastDisconnect } = update;
     if (connection === 'close') {
       isWhatsAppConnected = false;
+      currentPairingCode = null;
+      pairingCodeCreatedAt = null;
       const statusCode = (lastDisconnect.error)?.output?.statusCode;
       const isConflict = statusCode === 440 || lastDisconnect.error?.message?.includes('conflict');
       const isLoggedOut = statusCode === 401;
