@@ -184,6 +184,14 @@ async function handleAmaMessage(sock, message) {
   const chatJid = message.key.remoteJid;
   if (!user) return false;
   const command = input.toLowerCase().split(/\s+/)[0];
+  const amaCommands = new Set(['.ama', '.menu', '.id', '.create', '.map', '.kingdom', '.world', '.cancel']);
+  if (amaCommands.has(command)) {
+    try {
+      await sock.sendMessage(chatJid, { react: { text: '🌍', key: message.key } });
+    } catch (error) {
+      console.warn('[AMA] Impossible d’ajouter la réaction:', error.message);
+    }
+  }
   const p = await AmaPlayer.findByPk(user);
 
   if (privateChat(message) && await AmaRegistration.findByPk(user)) {
