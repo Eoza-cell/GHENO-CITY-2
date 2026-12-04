@@ -102,7 +102,8 @@ server.listen(PORT, () => {
 });
 
 // Initialisation de la queue pour gérer la charge
-// Une seule mise à jour à la fois : préserve l'ordre des étapes d'inscription.\nconst messageQueue = new PQueue({ concurrency: 1 });
+// Une seule mise à jour à la fois : préserve l'ordre des étapes d'inscription.
+const messageQueue = new PQueue({ concurrency: 1 });
 
 async function connectToWhatsApp() {
   // Assure que le dossier des profils existe
