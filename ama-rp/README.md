@@ -22,7 +22,7 @@ AMA is an African-themed WhatsApp roleplay guide integrated into the GHENO-CITY-
 | `.create` | Starts private character registration |
 | `.map` | Private detailed player location |
 | `.kingdom` | Displays the kingdom assigned to the current group, or the player's kingdom in private |
-| `.world` | Displays the configured Empire chronicle |
+| `.world` | Displays the player's current Empire chapter |\n| `.world next` | Unlocks the next configured chapter for that player |
 
 Use `.cancel` during registration or login to cancel the current flow.
 
