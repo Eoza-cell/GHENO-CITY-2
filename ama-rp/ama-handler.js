@@ -286,7 +286,7 @@ async function handleAmaMessage(sock, message) {
   return false;
 }
 async function initializeAmaTables() {
-  await AmaPlayer.sync();
+  await AmaPlayer.sync({ alter: true });
   await AmaRegistration.sync();
   await AmaChatSession.sync();
   await AmaWorldProgress.sync();
