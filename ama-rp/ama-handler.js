@@ -238,7 +238,7 @@ async function handleAmaMessage(sock, message) {
     await map(sock, chatJid, p); return true;
   }
   if (command === '.kingdom') { await kingdom(sock, chatJid, message, p); return true; }
-  if (command === '.world') { await world(sock, chatJid, user, input.split(/\\s+/)[1]?.toLowerCase()); return true; }
+  if (command === '.world') { await world(sock, chatJid, user, input.split(/\s+/)[1]?.toLowerCase()); return true; }
   if (!command.startsWith(PREFIX) && await chat(sock, chatJid, user, input)) return true;
   return false;
 }
