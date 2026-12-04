@@ -314,7 +314,9 @@ async function connectToWhatsApp() {
 if (require.main === module) {
   setupDatabase()
     .then(async () => {
-      await initializeAmaTables();\n      console.log('[AMA] Tables AMA-RP prêtes.');\n      console.log('[CORE] Base de données prête. Lancement du bot...');
+      await initializeAmaTables();
+      console.log('[AMA] Tables AMA-RP prêtes.');
+      console.log('[CORE] Base de données prête. Lancement du bot...');
 
       startModelServer();
 
