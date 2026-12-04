@@ -196,6 +196,10 @@ async function handleAmaMessage(sock, message) {
 
   if (privateChat(message) && await AmaRegistration.findByPk(user)) {
     const reg = await AmaRegistration.findByPk(user);
+    if (command === '.cancel') {
+      await reg.destroy();
+      return say(sock, chatJid, 'Opération annulée. Tu peux reprendre avec *.ID* ou *.create*.');
+    }
     if (reg.step === 'login_choice') {
       if (/^non$/i.test(input)) { await reg.destroy(); await say(sock, chatJid, 'Écris *.create* pour créer ton personnage.'); return true; }
       if (/^oui$/i.test(input)) { await reg.update({ step: 'login_code' }); await say(sock, chatJid, 'Entre ton code de connexion.'); return true; }
