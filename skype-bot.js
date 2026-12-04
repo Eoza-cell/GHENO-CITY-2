@@ -11,6 +11,7 @@ const { Sequelize } = require('sequelize');
 const { setupDatabase, Player } = require('./database');
 const { useDatabaseAuth } = require('./database-auth');
 const { handleCommand, getJid } = require('./command-handler');
+const { handleAmaMessage } = require('./ama-rp/ama-handler');
 const { startTutorial } = require('./tutorial-handler');
 const { startDayNightCycle } = require('./game-state');
 const { startModelServer } = require('./model-server');
@@ -300,7 +301,8 @@ async function connectToWhatsApp() {
                 }
 
                 // Handle normal command/RP action
-                await handleCommand(sock, message, downloadMediaMessage);
+                const handledByAma = await handleAmaMessage(sock, message);
+                if (!handledByAma) await handleCommand(sock, message, downloadMediaMessage);
             } catch (globalError) {
                 console.error('[CRITICAL] Erreur lors du traitement d\'un message upsert:', globalError);
             }
