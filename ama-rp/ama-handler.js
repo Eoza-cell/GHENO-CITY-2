@@ -1,0 +1,235 @@
+'use strict';
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../database');
+const { callAI } = require('../ai-utils');
+
+const AmaPlayer = sequelize.define('AmaPlayer', {
+  whatsappId: { type: DataTypes.STRING, primaryKey: true },
+  name: { type: DataTypes.STRING(48), allowNull: false },
+  gender: { type: DataTypes.STRING(12), allowNull: false },
+  age: { type: DataTypes.INTEGER, allowNull: false },
+  origin: { type: DataTypes.STRING(80), allowNull: false },
+  countryFlag: { type: DataTypes.STRING(12), allowNull: false, defaultValue: '' },
+  accessCodeHash: { type: DataTypes.STRING(160), allowNull: false },
+  kingdomId: { type: DataTypes.STRING(64), allowNull: true },
+  locationId: { type: DataTypes.STRING(64), allowNull: true }
+}, { tableName: 'AmaPlayers', timestamps: true });
+
+const AmaRegistration = sequelize.define('AmaRegistration', {
+  whatsappId: { type: DataTypes.STRING, primaryKey: true },
+  step: { type: DataTypes.STRING(24), allowNull: false },
+  draft: { type: DataTypes.TEXT, allowNull: false, defaultValue: '{}' }
+}, { tableName: 'AmaRegistrations' });
+
+const AmaChatSession = sequelize.define('AmaChatSession', {
+  id: { type: DataTypes.STRING(180), primaryKey: true },
+  whatsappId: { type: DataTypes.STRING, allowNull: false },
+  chatJid: { type: DataTypes.STRING, allowNull: false },
+  active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  history: { type: DataTypes.TEXT, allowNull: false, defaultValue: '[]' }
+}, { tableName: 'AmaChatSessions' });
+
+const ROOT = path.join(__dirname, '..', 'assets', 'ama');
+const CONFIG = path.join(__dirname, 'world-config.json');
+const PREFIX = '.';
+
+function textOf(message) {
+  const m = message.message || {};
+  return (m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || '').trim();
+}
+function senderOf(message) {
+  return message.key.remoteJid?.endsWith('@g.us') ? message.key.participant : message.key.remoteJid;
+}
+function privateChat(message) { return !message.key.remoteJid?.endsWith('@g.us'); }
+function readJson(value, fallback) { try { return JSON.parse(value || ''); } catch { return fallback; } }
+function worldData() {
+  try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); }
+  catch { return { empire: { history: [] }, kingdoms: [], groups: {}, progress: { currentChapter: 0 } }; }
+}
+function codeHash(code, salt) { return crypto.scryptSync(code, salt, 64).toString('hex'); }
+function newCode() { return crypto.randomBytes(6).toString('hex').toUpperCase(); }
+function sid(chat, user) { return chat + ':' + user; }
+async function say(sock, jid, text) { await sock.sendMessage(jid, { text: text }); }
+async function media(sock, jid, filename, caption) {
+  const file = path.join(ROOT, filename);
+  if (!fs.existsSync(file)) return say(sock, jid, caption);
+  const data = fs.readFileSync(file);
+  if (filename.endsWith('.gif')) return sock.sendMessage(jid, { video: data, gifPlayback: true, caption: caption });
+  return sock.sendMessage(jid, { image: data, caption: caption });
+}
+async function registrationPrompt(sock, jid, step) {
+  const prompts = {
+    gender: '🧬 Étape 1/4 — Genre\\nRéponds female ou male.',
+    age: '🎂 Étape 2/4 — Âge\\nEntre un âge de 13 à 95 ans.',
+    origin: '🌍 Étape 3/4 — Origine\\nIndique un pays réel, avec son drapeau si possible (ex. Tchad 🇹🇩).',
+    name: '👑 Étape 4/4 — Nom\\nEntre un nom ou surnom africain, éventuellement dans ta langue.'
+  };
+  await say(sock, jid, prompts[step] || 'Étape inconnue.');
+}
+async function beginCreate(sock, jid, user) {
+  await AmaRegistration.upsert({ whatsappId: user, step: 'gender', draft: '{}' });
+  await say(sock, jid, '🌅 *AMA-RP — CRÉATION DU PERSONNAGE*\\nJe vais te guider étape par étape. Réponds directement à chaque question.');
+  await registrationPrompt(sock, jid, 'gender');
+}
+async function createStep(sock, jid, user, input) {
+  const row = await AmaRegistration.findByPk(user);
+  if (!row) return false;
+  const draft = readJson(row.draft, {});
+  const value = input.trim();
+  if (row.step === 'gender') {
+    const g = value.toLowerCase();
+    if (!['female', 'male'].includes(g)) return say(sock, jid, 'Réponse invalide : female ou male.');
+    draft.gender = g;
+    await row.update({ step: 'age', draft: JSON.stringify(draft) });
+    return registrationPrompt(sock, jid, 'age');
+  }
+  if (row.step === 'age') {
+    const age = Number(value);
+    if (!Number.isInteger(age) || age <= 12 || age >= 96) return say(sock, jid, 'Âge invalide. La limite est de 13 à 95 ans.');
+    draft.age = age;
+    await row.update({ step: 'origin', draft: JSON.stringify(draft) });
+    return registrationPrompt(sock, jid, 'origin');
+  }
+  if (row.step === 'origin') {
+    if (value.length < 2 || value.length > 80) return say(sock, jid, 'Indique un pays réel.');
+    draft.origin = value;
+    const flag = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
+    draft.countryFlag = flag ? flag[0] : '';
+    await row.update({ step: 'name', draft: JSON.stringify(draft) });
+    return registrationPrompt(sock, jid, 'name');
+  }
+  if (row.step === 'name') {
+    if (value.length < 2 || value.length > 48 || !/[\p{L}]/u.test(value)) return say(sock, jid, 'Nom invalide : 2 à 48 caractères.');
+    draft.name = value;
+    const code = newCode();
+    const salt = crypto.randomBytes(16).toString('hex');
+    await AmaPlayer.upsert({
+      whatsappId: user, name: draft.name, gender: draft.gender, age: draft.age,
+      origin: draft.origin, countryFlag: draft.countryFlag || '',
+      accessCodeHash: salt + ':' + codeHash(code, salt)
+    });
+    await row.destroy();
+    return say(sock, jid, '✅ *PERSONNAGE CRÉÉ*\\n\\n👑 ' + draft.name + '\\n⚧ ' + draft.gender + '\\n🎂 ' + draft.age + '\\n🌍 ' + draft.origin + ' ' + (draft.countryFlag || '') + '\\n\\n🔐 *Code de connexion :*\\n' + code + '\\n\\nConserve-le précieusement. AMA ne peut pas le réafficher.');
+  }
+  return false;
+}
+async function menu(sock, jid) {
+  const caption = '👑 *AMA-RP — MENU PRINCIPAL*\\n\\n.AMA — Appeler AMA\\n.ID — Profil / connexion\\n.create — Créer un personnage\\n.map — Position personnelle (privé)\\n.kingdom — Royaume du groupe\\n.world — Chroniques de l’Empire\\n\\nÉcris *.AMA* pour discuter avec moi.';
+  return media(sock, jid, 'menu.gif', caption);
+}
+async function profile(sock, jid, p) {
+  return say(sock, jid, '🆔 *PROFIL JOUEUR*\\n\\n👑 ' + p.name + '\\n⚧ ' + p.gender + '\\n🎂 ' + p.age + ' ans\\n🌍 ' + p.origin + ' ' + (p.countryFlag || '') + '\\n🏰 ' + (p.kingdomId || 'Non attribué') + '\\n📍 ' + (p.locationId || 'Non défini'));
+}
+async function map(sock, jid, p) {
+  const w = worldData();
+  const k = w.kingdoms.find(x => x.id === p.kingdomId);
+  if (!k) return say(sock, jid, 'Aucune position attribuée. Contacte l’administration RP.');
+  const place = (k.locations || []).find(x => x.id === p.locationId);
+  return say(sock, jid, '🗺️ *POSITION ACTUELLE*\\n🏰 ' + k.name + '\\n📍 ' + (place?.name || 'Quartier non défini') + '\\n' + (place?.description || k.description || ''));
+}
+async function kingdom(sock, jid, message, p) {
+  const w = worldData();
+  const groupId = message.key.remoteJid;
+  const id = groupId.endsWith('@g.us') ? w.groups[groupId] : p?.kingdomId;
+  const k = w.kingdoms.find(x => x.id === id);
+  if (!k) return say(sock, jid, 'Aucun royaume associé à ce groupe/profil. Configure ama-rp/world-config.json.');
+  const locations = (k.locations || []).map(x => '• ' + x.name + ' — ' + (x.description || '')).join('\\n');
+  return media(sock, jid, 'kingdom-' + k.id + '.gif', '🏰 *' + k.name + '*\\n\\n' + (k.description || '') + '\\n\\n📜 *Quartiers*\\n' + (locations || 'À compléter') + '\\n\\n👑 Dirigeant : ' + (k.ruler || 'À définir') + '\\n🛡️ Particularités : ' + (k.features || 'À définir'));
+}
+async function world(sock, jid) {
+  const w = worldData();
+  const chapters = w.empire?.history || [];
+  const index = Number(w.progress?.currentChapter || 0);
+  const chapter = chapters[index];
+  if (!chapter) return say(sock, jid, 'Les chroniques ne sont pas encore renseignées. Ajoute-les dans ama-rp/world-config.json.');
+  return media(sock, jid, 'world.gif', '📜 *' + chapter.title + '*\\n\\n' + chapter.text + (index < chapters.length - 1 ? '\\n\\n_Le prochain chapitre sera révélé plus tard._' : ''));
+}
+async function callAma(sock, chat, user) {
+  await AmaChatSession.upsert({ id: sid(chat, user), whatsappId: user, chatJid: chat, active: true, history: '[]' });
+  return media(sock, chat, 'intro.gif', '🌅 *Salutations, voyageur.*\\nJe suis *AMA*, ton guide dans cet univers RP africain. Que souhaites-tu savoir ?\\n\\nÉcris *.menu* pour les commandes.');
+}
+async function chat(sock, chatJid, user, input) {
+  const session = await AmaChatSession.findByPk(sid(chatJid, user));
+  if (!session?.active) return false;
+  const history = readJson(session.history, []).slice(-10);
+  history.push({ role: 'user', content: input.slice(0, 1800) });
+  let answer = 'Je t’écoute. Que souhaites-tu découvrir ?';
+  try {
+    const prompt = history.map(x => (x.role === 'user' ? 'Joueur: ' : 'AMA: ') + x.content).join('\\n');
+    const result = await callAI('Tu es AMA, guide d’un jeu de rôle africain WhatsApp. Réponds naturellement en français, brièvement. N’invente pas les faits des royaumes : si le lore manque, dis-le. Tu ne modifies pas les données des joueurs.', prompt, { jsonMode: false });
+    if (result && result.trim()) answer = result.trim().slice(0, 3000);
+  } catch (e) { console.warn('[AMA] IA indisponible: ' + e.message); }
+  history.push({ role: 'assistant', content: answer });
+  await session.update({ history: JSON.stringify(history.slice(-12)) });
+  await say(sock, chatJid, '👑 *AMA*\\n' + answer);
+  return true;
+}
+async function handleAmaMessage(sock, message) {
+  const input = textOf(message);
+  if (!input) return false;
+  const user = senderOf(message);
+  const chatJid = message.key.remoteJid;
+  if (!user) return false;
+  const command = input.toLowerCase().split(/\\s+/)[0];
+  const p = await AmaPlayer.findByPk(user);
+
+  if (privateChat(message) && await AmaRegistration.findByPk(user)) {
+    const reg = await AmaRegistration.findByPk(user);
+    if (reg.step === 'login_choice') {
+      if (/^non$/i.test(input)) { await reg.destroy(); await say(sock, chatJid, 'Écris *.create* pour créer ton personnage.'); return true; }
+      if (/^oui$/i.test(input)) { await reg.update({ step: 'login_code' }); await say(sock, chatJid, 'Entre ton code de connexion.'); return true; }
+      return say(sock, chatJid, 'Réponds oui ou non.');
+    }
+    if (reg.step === 'login_code') {
+      const candidate = input.replace(/\\s/g, '').toUpperCase();
+      const rows = await AmaPlayer.findAll({ attributes: ['whatsappId', 'accessCodeHash'] });
+      let match = null;
+      for (const row of rows) {
+        const parts = row.accessCodeHash.split(':');
+        const actual = codeHash(candidate, parts[0]);
+        if (parts[1] && crypto.timingSafeEqual(Buffer.from(parts[1], 'hex'), Buffer.from(actual, 'hex'))) { match = row; break; }
+      }
+      if (!match) return say(sock, chatJid, 'Code incorrect. Réessaie ou écris *.cancel*.');
+      const old = await AmaPlayer.findByPk(match.whatsappId);
+      const data = old.toJSON(); delete data.id; delete data.createdAt; delete data.updatedAt;
+      data.whatsappId = user;
+      await AmaPlayer.upsert(data);
+      if (match.whatsappId !== user) await old.destroy();
+      await reg.destroy();
+      return say(sock, chatJid, '✅ Profil récupéré. Bienvenue, ' + data.name + '.');
+    }
+    await createStep(sock, chatJid, user, input);
+    return true;
+  }
+
+  if (command === '.ama') { await callAma(sock, chatJid, user); return true; }
+  if (command === '.menu') { await menu(sock, chatJid); return true; }
+  if (command === '.create') {
+    if (!privateChat(message)) return say(sock, chatJid, '🔒 La création du personnage se fait en privé.');
+    if (p) return say(sock, chatJid, 'Tu as déjà un profil. Écris *.ID*.');
+    await beginCreate(sock, chatJid, user); return true;
+  }
+  if (command === '.id') {
+    if (!privateChat(message)) return say(sock, chatJid, '🔒 .ID fonctionne uniquement en privé.');
+    if (p) { await profile(sock, chatJid, p); return true; }
+    await AmaRegistration.upsert({ whatsappId: user, step: 'login_choice', draft: '{}' });
+    return say(sock, chatJid, '🆔 *IDENTIFICATION*\\nAs-tu déjà un profil ? Réponds *oui* pour entrer ton code ou *non* pour créer un profil avec *.create*.');
+  }
+  if (command === '.cancel' && privateChat(message)) {
+    await AmaRegistration.destroy({ where: { whatsappId: user } });
+    return say(sock, chatJid, 'Opération annulée.');
+  }
+  if (command === '.map') {
+    if (!privateChat(message)) return say(sock, chatJid, '🔒 .map est une commande privée.');
+    if (!p) return say(sock, chatJid, 'Aucun profil. Écris *.ID* puis *.create*.');
+    await map(sock, chatJid, p); return true;
+  }
+  if (command === '.kingdom') { await kingdom(sock, chatJid, message, p); return true; }
+  if (command === '.world') { await world(sock, chatJid); return true; }
+  if (!command.startsWith(PREFIX) && await chat(sock, chatJid, user, input)) return true;
+  return false;
+}
+module.exports = { handleAmaMessage, AmaPlayer, AmaRegistration, AmaChatSession };
