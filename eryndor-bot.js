@@ -66,34 +66,42 @@ async function handle(sock, msg) {
  if (!jid || jid === 'status@broadcast') return;
  const input = getText(msg).trim();
  if (!input.startsWith('!')) return;
- const bits = input.split(/\s+/);
+ const bits = input.split(/\\s+/);
  const command = bits.shift();
  const args = bits.join(' ');
  const sender = msg.key.participant || jid;
- const reply = function(value){ return sock.sendMessage(jid, { text:value }, { quoted:msg }); };
- if (command === '!aide') return reply('⚔️ *ERYNDOR — CHRONIQUES DU CHAOS*\n\n!fiche [description] — créer un brouillon de personnage\n!quete [description] — créer un brouillon de quête\n!rapport [faits de mission] — rédiger un rapport succès/échec\n!compte [nom RP] — préparer un compte NECROBANK\n!brouillons — voir les créations en attente (admin)\n!valider ID — approuver un brouillon (admin)\n\nL’IA propose. L’administrateur décide. Une création n’est officielle qu’après validation.');
+ const reply = function(value) { return sock.sendMessage(jid, { text:value }, { quoted:msg }); };
+ if (command === '!aide') {
+  return reply('⚔️ *ERYNDOR — CHRONIQUES DU CHAOS*\\n\\n!fiche [description] — créer une fiche\\n!quete [description] — créer une quête\\n!rapport [faits de mission] — rédiger un rapport de réussite ou d’échec\\n!compte [nom RP] — préparer un compte NECROBANK\\n!brouillons — voir les brouillons (admin)\\n!valider ID — approuver un brouillon (admin)\\n\\nERYNDOR CORE propose. L’administrateur décide.');
+ }
  if (command === '!compte') {
-  if (!args) return reply('Utilisation : !compte Nom RP');\n  const payload = { nom_rp:args, numero_compte:'NB-' + crypto.randomInt(10000, 99999), argent_depart:500, points:0, niveau:1 };\n  const record = await store.create('necrobank', sender, payload);\n  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');\n }\n if (command === '!fiche' || command === '!quete' || command === '!rapport') {
-  await reply('⏳ Les Archives d’Eryndor étudient ta demande…');
+  if (!args) return reply('Utilisation : !compte Nom RP');
+  const payload = { nom_rp:args, numero_compte:'NB-' + crypto.randomInt(10000, 99999), argent_depart:500, points:0, niveau:1 };
+  const record = await store.create('necrobank', sender, payload);
+  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');
+ }
+ if (command === '!fiche' || command === '!quete' || command === '!rapport') {
+  await reply('⏳ ERYNDOR CORE prépare le brouillon…');
   let kind = 'quete';
-  if (command === '!fiche') kind = 'fiche';\n  if (command === '!rapport') kind = 'rapport';
+  if (command === '!fiche') kind = 'fiche';
+  if (command === '!rapport') kind = 'rapport';
   const payload = await ai.generate(kind, args);
   const record = await store.create(kind, sender, payload);
-  return reply(render(record) + '\n\nAdministrateur : *!valider ' + record.id + '*');
+  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');
  }
  if (command === '!brouillons') {
   if (!admin(sender)) return reply('⛔ Accès réservé à l’administrateur.');
   const records = await store.list('pending', 10);
   if (!records.length) return reply('Aucun brouillon en attente.');
-  const lines = records.map(function(r){ return '• ' + r.id + ' — ' + r.type + ' — ' + (r.payload.titre || r.payload.nom || r.payload.nom_rp || 'Sans nom'); });
-  return reply('📂 *BROUILLONS EN ATTENTE*\n' + lines.join('\n'));
+  const lines = records.map(function(r) { return '• ' + r.id + ' — ' + r.type + ' — ' + (r.payload.titre || r.payload.nom || r.payload.nom_rp || 'Sans nom'); });
+  return reply('📂 *BROUILLONS EN ATTENTE*\\n' + lines.join('\\n'));
  }
  if (command === '!valider') {
-  if (!admin(sender)) return reply('⛔ Seul l’administrateur peut valider une création.');
+  if (!admin(sender)) return reply('⛔ Seul l’administrateur peut approuver une création.');
   if (!args) return reply('Utilisation : !valider ID');
   const record = await store.validate(args.trim(), sender);
   if (!record) return reply('Aucun brouillon en attente avec cet identifiant.');
-  return reply('✅ *BROUILLON APPROUVÉ*\nIdentifiant : ' + record.id + '\nType : ' + record.type + '\nDocument approuvé par l’administrateur. Aucun solde NECROBANK, inventaire, XP ou résultat de quête n’est modifié automatiquement.');
+  return reply('✅ *BROUILLON APPROUVÉ*\\nIdentifiant : ' + record.id + '\\nType : ' + record.type + '\\nDocument approuvé par l’administrateur. Aucun solde NECROBANK, inventaire, XP ou résultat de quête n’est modifié automatiquement.');
  }
  return reply('Commande inconnue. Écris !aide pour voir les commandes.');
 }
