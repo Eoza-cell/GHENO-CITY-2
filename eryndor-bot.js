@@ -38,7 +38,7 @@ function getText(message) {
 }
 function admin(sender) {
  if (!ADMIN_PHONE) return false;
- return String(sender).replace(/\D/g, '').endsWith(ADMIN_PHONE);
+ return String(sender).replace(/\D/g, '') === ADMIN_PHONE;
 }
 function render(record) {
  const p = record.payload || {};
@@ -55,7 +55,7 @@ function render(record) {
 async function handle(sock, msg) {
  if (!msg.message || msg.key.fromMe) return;
  const jid = msg.key.remoteJid;
- if (!jid || jid === 'status@broadcast' || jid.endsWith('@g.us')) return;
+ if (!jid || jid === 'status@broadcast') return;
  const input = getText(msg).trim();
  if (!input.startsWith('!')) return;
  const bits = input.split(/\s+/);
