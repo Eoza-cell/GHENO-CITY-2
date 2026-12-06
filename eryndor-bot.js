@@ -72,9 +72,11 @@ async function handle(sock, msg) {
  const sender = msg.key.participant || jid;
  const reply = function(value){ return sock.sendMessage(jid, { text:value }, { quoted:msg }); };
  if (command === '!aide') return reply('⚔️ *ERYNDOR — CHRONIQUES DU CHAOS*\n\n!fiche [description] — créer un brouillon de personnage\n!quete [description] — créer un brouillon de quête\n!rapport [faits de mission] — rédiger un rapport succès/échec\n!compte [nom RP] — préparer un compte NECROBANK\n!brouillons — voir les créations en attente (admin)\n!valider ID — approuver un brouillon (admin)\n\nL’IA propose. L’administrateur décide. Une création n’est officielle qu’après validation.');
- if (command === '!compte') {\n  if (!args) return reply('Utilisation : !compte Nom RP');\n  const payload = { nom_rp:args, numero_compte:'NB-' + crypto.randomInt(10000, 99999), argent_depart:500, points:0, niveau:1 };\n  const record = await store.create('necrobank', sender, payload);\n  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');\n }\n if (command === '!fiche' || command === '!quete' || command === '!rapport') {
+ if (command === '!compte') {
+  if (!args) return reply('Utilisation : !compte Nom RP');\n  const payload = { nom_rp:args, numero_compte:'NB-' + crypto.randomInt(10000, 99999), argent_depart:500, points:0, niveau:1 };\n  const record = await store.create('necrobank', sender, payload);\n  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');\n }\n if (command === '!fiche' || command === '!quete' || command === '!rapport') {
   await reply('⏳ Les Archives d’Eryndor étudient ta demande…');
-  let kind = 'quete';\n  if (command === '!fiche') kind = 'fiche';\n  if (command === '!rapport') kind = 'rapport';
+  let kind = 'quete';
+  if (command === '!fiche') kind = 'fiche';\n  if (command === '!rapport') kind = 'rapport';
   const payload = await ai.generate(kind, args);
   const record = await store.create(kind, sender, payload);
   return reply(render(record) + '\n\nAdministrateur : *!valider ' + record.id + '*');
@@ -83,7 +85,7 @@ async function handle(sock, msg) {
   if (!admin(sender)) return reply('⛔ Accès réservé à l’administrateur.');
   const records = await store.list('pending', 10);
   if (!records.length) return reply('Aucun brouillon en attente.');
-  const lines = records.map(function(r){ return '• ' + r.id + ' — ' + r.type + ' — ' + (r.payload.titre || r.payload.nom || 'Sans nom'); });
+  const lines = records.map(function(r){ return '• ' + r.id + ' — ' + r.type + ' — ' + (r.payload.titre || r.payload.nom || r.payload.nom_rp || 'Sans nom'); });
   return reply('📂 *BROUILLONS EN ATTENTE*\n' + lines.join('\n'));
  }
  if (command === '!valider') {
