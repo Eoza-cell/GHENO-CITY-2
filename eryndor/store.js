@@ -12,7 +12,7 @@ async function db() {
   const options = { connectionString: process.env.DATABASE_URL };
   if (process.env.DATABASE_SSL !== 'false') options.ssl = { rejectUnauthorized: false };
   pool = new Pool(options);
-  await pool.query('CREATE TABLE IF NOT EXISTS eryndor_records (id TEXT PRIMARY KEY, type TEXT NOT NULL CHECK(type IN (\'fiche\',\'quete\')), status TEXT NOT NULL DEFAULT \'pending\', creator TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), validated_by TEXT, validated_at TIMESTAMPTZ)');
+  await pool.query('CREATE TABLE IF NOT EXISTS eryndor_records (id TEXT PRIMARY KEY, type TEXT NOT NULL CHECK(type IN (\'fiche\',\'quete\',\'rapport\',\'necrobank\')), status TEXT NOT NULL DEFAULT \'pending\', creator TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), validated_by TEXT, validated_at TIMESTAMPTZ)');
  }
  return pool;
 }
