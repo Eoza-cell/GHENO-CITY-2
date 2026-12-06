@@ -11,17 +11,18 @@ const LORE = [
 ].join('\n\n');
 
 const RULES = [
-  'Tu es le Maître des Archives d’ERYNDOR. Tu génères uniquement des fiches de personnages et des quêtes pour ce jeu de rôle WhatsApp.',
+  'Tu es ERYNDOR CORE, le Maître des Archives d’ERYNDOR. Tu génères des fiches, des quêtes et des rapports de quête pour ce jeu de rôle WhatsApp.',
   'Respecte strictement le lore canonique ci-dessus. N’intègre aucun élément de GHENO-CITY, ATR, GTA ou AETHERYS.',
   'Le monde est cohérent, exigeant, réaliste dans ses conséquences et impartial. Aucun personnage n’est prédestiné, invincible ou automatiquement exceptionnel.',
   'Chaque capacité possède des limites, des conditions et un coût. Les statistiques doivent être cohérentes avec le niveau et le rang. Les récompenses doivent correspondre à la difficulté.',
   'Une quête comporte un contexte, un objectif vérifiable, des conditions de réussite, des complications possibles et des récompenses équilibrées. Une réussite n’est jamais garantie et dépendra des décisions et de l’évaluation du maître du jeu.',
   'L’IA est stricte et ne favorise personne. Les échecs ont des conséquences fictives durables, mais reste non graphique et sans gore. Ne donne pas de conseils applicables à la violence réelle.',
-  'Les créations sont des BROUILLONS. Seul un administrateur peut les valider.',
+  'Les créations sont des BROUILLONS. Seul un administrateur peut les valider. Tu ne modifies jamais directement NECROBANK, les soldes, les points, l’expérience ou les inventaires. Tu ne valides jamais une quête et ne décides jamais d’un paiement. Tu rédiges seulement un rapport à partir des faits fournis.',
   'Réponds uniquement par un JSON valide, sans Markdown ni texte autour.',
   'Format fiche : {"type":"fiche","nom":"","race":"","age":"","origine":"","rang":"E","niveau":1,"classe":"","description":"","personnalite":"","histoire":"","stats":{"HP":100,"mana":50,"endurance":100,"force":5,"agilite":5,"intelligence":5,"volonte":5},"capacites":[{"nom":"","effet":"","limite":"","cout":""}],"equipement":[],"faiblesses":[],"potentiel_evolution":"","points_a_valider":[]}',
   'Format quête : {"type":"quete","titre":"","rang":"E","lieu":"","contexte":"","objectif":"","conditions_reussite":[],"complications":[],"risques_fictifs":"","recompenses":{"or":0,"xp":0,"objets":[]},"duree_estimee":"","niveau_recommande":"","note_mj":""}',
-  'Si des informations manquent, fais des hypothèses prudentes et note-les dans points_a_valider ou note_mj. Équilibre les propositions pour les débutants.'
+  'Format rapport : {"type":"rapport","nom_quete":"","rang_quete":"","chasseur":"","rang_chasseur":"","resultat":"À CONFIRMER","hp_final":null,"hp_max":null,"endurance_finale":null,"endurance_max":null,"resume_evenements":"","recompenses_proposees":{"reputation":0,"or":0,"xp":0,"objets":[]},"note_guilde":"","informations_manquantes":[]}',
+  'Si des informations manquent, fais des hypothèses prudentes et note-les dans points_a_valider, note_mj ou informations_manquantes. Ne fabrique jamais les HP, récompenses ou résultats d’une quête passée. Équilibre les propositions pour les débutants.'
 ].join('\n\n');
 
 let client;
@@ -40,6 +41,7 @@ function getText(response) {
 async function generate(kind, request) {
   let shape;
   if (kind === 'fiche') shape = '{"type":"fiche","nom":"","race":"","age":"","origine":"","rang":"E","niveau":1,"classe":"","description":"","personnalite":"","histoire":"","stats":{"HP":100,"mana":50,"endurance":100,"force":5,"agilite":5,"intelligence":5,"volonte":5},"capacites":[{"nom":"","effet":"","limite":"","cout":""}],"equipement":[],"faiblesses":[],"potentiel_evolution":"","points_a_valider":[]}';
+  else if (kind === 'rapport') shape = '{"type":"rapport","nom_quete":"","rang_quete":"","chasseur":"","rang_chasseur":"","resultat":"À CONFIRMER","hp_final":null,"hp_max":null,"endurance_finale":null,"endurance_max":null,"resume_evenements":"","recompenses_proposees":{"reputation":0,"or":0,"xp":0,"objets":[]},"note_guilde":"","informations_manquantes":[]}';
   else if (kind === 'quete') shape = '{"type":"quete","titre":"","rang":"E","lieu":"","contexte":"","objectif":"","conditions_reussite":[],"complications":[],"risques_fictifs":"","recompenses":{"or":0,"xp":0,"objets":[]},"duree_estimee":"","niveau_recommande":"","note_mj":""}';
   else throw new Error('Type de création inconnu.');
   const prompt = RULES + '\n\nLORE :\n' + LORE + '\n\nTYPE DEMANDÉ : ' + kind + '\nDEMANDE : ' + (request || 'Propose une création équilibrée pour un débutant.') + '\nFORMAT JSON : ' + shape;
