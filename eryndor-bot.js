@@ -80,6 +80,7 @@ async function handle(sock, msg) {
   const record = await store.create('necrobank', sender, payload);
   return reply(render(record) + '\n\nAdministrateur : *!valider ' + record.id + '*');
  }
+ if (command === '!rapport' && !args) return reply('Utilisation : !rapport Décris la quête, le chasseur, le résultat et les valeurs finales connues.');
  if (command === '!fiche' || command === '!quete' || command === '!rapport') {
   await reply('⏳ ERYNDOR CORE prépare le brouillon…');
   let kind = 'quete';
