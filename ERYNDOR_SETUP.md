@@ -1,6 +1,6 @@
 # ERYNDOR — Chroniques du Chaos
 
-Bot WhatsApp autonome consacré aux fiches de personnages et aux quêtes. Il démarre avec `node eryndor-bot.js` et n'importe aucun gestionnaire RP ni aucune table de jeu de GHENO-CITY/ATR. Les dépendances et le dépôt GitHub sont réutilisés, mais les données d'Eryndor sont isolées.
+Bot WhatsApp autonome consacré aux fiches, quêtes, rapports de mission et brouillons de comptes NECROBANK. Il démarre avec `node eryndor-bot.js` et n'importe aucun gestionnaire RP ni aucune table de jeu de GHENO-CITY/ATR. Les dépendances et le dépôt GitHub sont réutilisés, mais les données d'Eryndor sont isolées.
 
 ## Déploiement Render
 
@@ -27,7 +27,9 @@ Sur Render, prévoir un disque persistant pour le dossier `eryndor-auth` si la s
 - `!aide` : afficher l'aide.
 - `!fiche [description]` : générer une fiche de personnage en brouillon.
 - `!quete [description]` : générer une quête en brouillon.
+- `!rapport [faits de mission]` : rédiger un rapport de réussite ou d'échec à partir des faits transmis.
+- `!compte [nom RP]` : préparer un compte NECROBANK (500 $, 0 PTS, niveau 1) en attente d'approbation.
 - `!brouillons` : afficher les brouillons en attente (administrateur).
 - `!valider ID` : valider une création (administrateur).
 
-L'IA propose, l'administrateur valide. Le lore et les règles du Maître des Archives sont définis dans `eryndor/ai.js`.
+ERYNDOR CORE propose, l'administrateur approuve. L'IA ne crédite jamais de récompense, ne modifie aucun solde ou inventaire et ne valide jamais elle-même une quête. Les rapports et comptes restent des brouillons jusqu'à décision humaine. Le lore et les règles du Maître des Archives sont définis dans `eryndor/ai.js`.
