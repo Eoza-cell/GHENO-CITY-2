@@ -42,5 +42,8 @@
     "three": "^0.170.0",
     "undici": "^7.30.0"
   },
-  "type": "commonjs"
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  }
 }
