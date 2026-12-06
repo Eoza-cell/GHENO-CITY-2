@@ -2,6 +2,7 @@
 require('dotenv').config();
 const http = require('http');
 const path = require('path');
+const crypto = require('crypto');
 const fs = require('fs');
 const pino = require('pino');
 const baileys = require('@whiskeysockets/baileys');
@@ -42,6 +43,13 @@ function admin(sender) {
 }
 function render(record) {
  const p = record.payload || {};
+ if (record.type === 'necrobank') {
+  return '💀 *NECROBANK — OUVERTURE DE COMPTE*\n━━━━━━━━━━━━━━━━━━\n👤 Nom RP : *' + p.nom_rp + '*\n🆔 N° de compte : *' + p.numero_compte + '*\n💰 Argent de départ : ' + p.argent_depart + ' $\n⭐ Points : ' + p.points + ' PTS\n💎 Niveau : ' + p.niveau + '\n\n📝 *BROUILLON — EN ATTENTE D’APPROBATION ADMIN*\nAucun solde n’est modifié avant approbation.';
+ }
+ if (record.type === 'rapport') {
+  const r = p.recompenses_proposees || {};
+  return '📜 *RAPPORT OFFICIEL DE GUILDE — ERYNDOR*\n━━━━━━━━━━━━━━━━━━\n🆔 Brouillon : *' + record.id + '*\n⚔️ Quête : *' + (p.nom_quete || 'À confirmer') + '*\n🏷️ Rang : ' + (p.rang_quete || '—') + '\n🪓 Chasseur : *' + (p.chasseur || 'À confirmer') + '* (' + (p.rang_chasseur || '—') + ')\n📌 Résultat proposé : *' + (p.resultat || 'À CONFIRMER') + '*\n❤️ HP final : ' + (p.hp_final == null ? 'Non renseigné' : p.hp_final + ' / ' + (p.hp_max || '?')) + '\n⚡ Endurance finale : ' + (p.endurance_finale == null ? 'Non renseignée' : p.endurance_finale + ' / ' + (p.endurance_max || '?')) + '\n\n📖 *Résumé des événements*\n' + (p.resume_evenements || 'À compléter') + '\n\n🏆 *Récompenses proposées — non créditées*\nRéputation : +' + (r.reputation || 0) + '\nOr : ' + (r.or || 0) + '\nEXP : +' + (r.xp || 0) + '\nObjets : ' + ((r.objets || []).join(', ') || 'Aucun') + '\n\n📜 Note de la Guilde : ' + (p.note_guilde || 'Aucune') + '\nInformations manquantes : ' + ((p.informations_manquantes || []).join(', ') || 'Aucune') + '\n\n📝 *BROUILLON — AUCUNE QUÊTE NI RÉCOMPENSE N’EST VALIDÉE AUTOMATIQUEMENT*';
+ }
  if (record.type === 'fiche') {
   const s = p.stats || {};
   const abilities = (p.capacites || []).map(function(x){ return '• ' + x.nom + ' — ' + x.effet + ' | Limite : ' + x.limite + ' | Coût : ' + x.cout; }).join('\n');
@@ -63,10 +71,10 @@ async function handle(sock, msg) {
  const args = bits.join(' ');
  const sender = msg.key.participant || jid;
  const reply = function(value){ return sock.sendMessage(jid, { text:value }, { quoted:msg }); };
- if (command === '!aide') return reply('⚔️ *ERYNDOR — CHRONIQUES DU CHAOS*\n\n!fiche [description] — créer un brouillon de personnage\n!quete [description] — créer un brouillon de quête\n!brouillons — voir les créations en attente (admin)\n!valider ID — valider une création (admin)\n\nL’IA propose. L’administrateur décide. Une création n’est officielle qu’après validation.');
- if (command === '!fiche' || command === '!quete') {
+ if (command === '!aide') return reply('⚔️ *ERYNDOR — CHRONIQUES DU CHAOS*\n\n!fiche [description] — créer un brouillon de personnage\n!quete [description] — créer un brouillon de quête\n!rapport [faits de mission] — rédiger un rapport succès/échec\n!compte [nom RP] — préparer un compte NECROBANK\n!brouillons — voir les créations en attente (admin)\n!valider ID — approuver un brouillon (admin)\n\nL’IA propose. L’administrateur décide. Une création n’est officielle qu’après validation.');
+ if (command === '!compte') {\n  if (!args) return reply('Utilisation : !compte Nom RP');\n  const payload = { nom_rp:args, numero_compte:'NB-' + crypto.randomInt(10000, 99999), argent_depart:500, points:0, niveau:1 };\n  const record = await store.create('necrobank', sender, payload);\n  return reply(render(record) + '\\n\\nAdministrateur : *!valider ' + record.id + '*');\n }\n if (command === '!fiche' || command === '!quete' || command === '!rapport') {
   await reply('⏳ Les Archives d’Eryndor étudient ta demande…');
-  const kind = command === '!fiche' ? 'fiche' : 'quete';
+  let kind = 'quete';\n  if (command === '!fiche') kind = 'fiche';\n  if (command === '!rapport') kind = 'rapport';
   const payload = await ai.generate(kind, args);
   const record = await store.create(kind, sender, payload);
   return reply(render(record) + '\n\nAdministrateur : *!valider ' + record.id + '*');
@@ -83,7 +91,7 @@ async function handle(sock, msg) {
   if (!args) return reply('Utilisation : !valider ID');
   const record = await store.validate(args.trim(), sender);
   if (!record) return reply('Aucun brouillon en attente avec cet identifiant.');
-  return reply('✅ *CRÉATION VALIDÉE*\nIdentifiant : ' + record.id + '\nType : ' + record.type + '\nCette création est désormais officielle dans les archives d’Eryndor.');
+  return reply('✅ *BROUILLON APPROUVÉ*\nIdentifiant : ' + record.id + '\nType : ' + record.type + '\nDocument approuvé par l’administrateur. Aucun solde NECROBANK, inventaire, XP ou résultat de quête n’est modifié automatiquement.');
  }
  return reply('Commande inconnue. Écris !aide pour voir les commandes.');
 }
