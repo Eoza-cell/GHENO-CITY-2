@@ -1,10 +1,11 @@
 {
   "name": "app",
   "version": "1.0.0",
-  "description": "",
+  "description": "WhatsApp roleplay utilities and ERYNDOR archives",
   "main": "index.js",
   "scripts": {
     "start": "node --require ./rag-preload.js skype-bot.js",
+    "start:eryndor": "node eryndor-bot.js",
     "test": "echo \"No tests specified\" && exit 0"
   },
   "repository": {
