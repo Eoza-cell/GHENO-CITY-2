@@ -9,6 +9,7 @@ const ChatMemory = sequelize.define('ChatMemory', {
   displayName: { type: DataTypes.STRING, defaultValue: 'Joueur' },
   profile: { type: DataTypes.TEXT, defaultValue: '[]' },
   history: { type: DataTypes.TEXT, defaultValue: '[]' },
+  enabled: { type: DataTypes.BOOLEAN, defaultValue: true },
 }, {
   indexes: [{ unique: true, fields: ['whatsappId', 'chatId'] }],
 });
@@ -85,17 +86,42 @@ async function callAI(messages) {
 
 async function handleNaturalMessage(sock, message) {
   const text = extractText(message).trim();
-  if (!shouldReply(sock, message, text)) return false;
-
   const whatsappId = message.key.participant || message.key.remoteJid;
   const chatId = message.key.remoteJid;
   if (!whatsappId || !chatId || message.key.fromMe) return false;
+
+  // Contrôles simples pour laisser chaque membre gérer sa mémoire.
+  const memoryCommand = text.match(/^\\/ia\\s+(off|on|oublier)$/i);
+  if (memoryCommand) {
+    const [, action] = memoryCommand;
+    const [record] = await ChatMemory.findOrCreate({
+      where: { whatsappId, chatId },
+      defaults: { displayName: message.pushName || 'Joueur', profile: '[]', history: '[]' },
+    });
+    if (action.toLowerCase() === 'off') {
+      record.enabled = false;
+      await record.save();
+      await sock.sendMessage(chatId, { text: 'Compris. Je ne répondrai plus automatiquement dans cette conversation. Tape /ia on pour me réactiver.' }, { quoted: message });
+    } else if (action.toLowerCase() === 'on') {
+      record.enabled = true;
+      await record.save();
+      await sock.sendMessage(chatId, { text: 'C’est reparti 😄 Je suis de nouveau disponible.' }, { quoted: message });
+    } else {
+      await record.destroy();
+      await sock.sendMessage(chatId, { text: 'Mémoire de cette conversation effacée.' }, { quoted: message });
+    }
+    return true;
+  }
+
+  if (!shouldReply(sock, message, text)) return false;
 
   const displayName = message.pushName || 'Joueur';
   const [memory] = await ChatMemory.findOrCreate({
     where: { whatsappId, chatId },
     defaults: { displayName, profile: '[]', history: '[]' },
   });
+
+  if (!memory.enabled) return false;
 
   const profile = parseJson(memory.profile, []);
   const history = parseJson(memory.history, []);
