@@ -53,4 +53,4 @@ async function sendVisual(sock, chatId, key, quoted) {
   return true;
 }
 
-module.exports = { VISUALS, listVisuals, sendVisual };
+module.exports = { VISUALS, getVisualPath, listVisuals, sendVisual };
