@@ -5,6 +5,7 @@ const sharp = require('sharp');
 const { FootballPlayer, UserStats, sequelize } = require('./database');
 const { Op } = require('sequelize');
 const { generatePlayerCard, generateUserStatsCard, generateVersusCard } = require('./efootball-generator');
+const { listVisuals, sendVisual } = require('./efootball-visuals');
 
 /**
  * Determines the correct JID (Jabber ID) for the sender of a message.
@@ -55,7 +56,8 @@ commands.set('start', async (sock, message) => {
   const senderName = message.pushName || 'Compétiteur eFootball';
 
   let userStats = await UserStats.findOne({ where: { whatsappId: jid } });
-  const welcomeImagePath = path.join(__dirname, 'assets/efootball/victory_welcome.png');
+  const decoBannerPath = path.join(__dirname, 'assets/efootball/deco/10-banniere-moderne.webp');
+  const welcomeImagePath = fs.existsSync(decoBannerPath) ? decoBannerPath : path.join(__dirname, 'assets/efootball/victory_welcome.png');
   const hasWelcomeImg = fs.existsSync(welcomeImagePath);
 
   const captionText = `⚽ *Bienvenue dans la League eFootball ARISE !*\n\n` +
@@ -1205,6 +1207,28 @@ const squadCommand = async (sock, message) => {
 commands.set('equipe', squadCommand);
 commands.set('squad', squadCommand);
 
+// Commandes du pack graphique eFootball
+commands.set('visuels', async (sock, message) => {
+  const chatId = message.key.remoteJid;
+  const visuals = listVisuals();
+  const lines = visuals.map(v =>
+    `${v.available ? '✅' : '📦'} *${v.key}* — ${v.title}${v.available ? '' : ' (fichier à installer)'}`
+  );
+  await sock.sendMessage(chatId, {
+    text: `🎨 *PACK VISUEL eFOOTBALL ARISE*\\n\\n${lines.join('\\n')}\\n\\nUtilise /visuel <nom> pour envoyer une image.\\nExemple : /visuel trophee ou /visuel banniere.`
+  });
+});
+
+commands.set('visuel', async (sock, message, args) => {
+  const key = (args[0] || '').toLowerCase();
+  if (!key) {
+    return sock.sendMessage(message.key.remoteJid, {
+      text: 'Indique un nom : /visuel stade, ballon, tactique, frappe, trophee, maillot, cartes, but, recompenses ou banniere.'
+    });
+  }
+  await sendVisual(sock, message.key.remoteJid, key, message);
+});
+
 // Command: /help
 commands.set('help', async (sock, message) => {
   const helpText = `╔══════════════════════════╗\n` +
@@ -1221,6 +1245,7 @@ commands.set('help', async (sock, message) => {
                    `• \`/recruter <nom>\` : Recruter un joueur star dans votre effectif.\n` +
                    `• \`/equipe\` / \`/squad\` : Afficher votre effectif de joueurs recrutés.\n` +
                    `• \`/joueur <nom>\` : Afficher une carte eFootball détaillée (Messi, Mbappé, Haaland, Ronaldo, Rodri, Salah...).\n` +
+                   `• `/visuels` / `/visuel <nom>` : Afficher ou envoyer les illustrations du pack graphique.\n` +
                    `• \`/tv\` : Résumés de matchs et moments forts eFootball TV.\n` +
                    `• \`/actu\` / \`/news\` / \`/gif\` : Actualités football et mercato en direct sous forme de GIF animé.\n` +
                    `• \`/vv\` / \`/viewonce\` : Répondre à un média à vue unique pour l'extraire.\n\n` +
