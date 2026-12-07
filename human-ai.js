@@ -91,7 +91,7 @@ async function handleNaturalMessage(sock, message) {
   if (!whatsappId || !chatId || message.key.fromMe) return false;
 
   // Contrôles simples pour laisser chaque membre gérer sa mémoire.
-  const memoryCommand = text.match(/^\\/ia\\s+(off|on|oublier)$/i);
+  const memoryCommand = text.match(/^\/ia\s+(off|on|oublier)$/i);
   if (memoryCommand) {
     const [, action] = memoryCommand;
     const [record] = await ChatMemory.findOrCreate({
