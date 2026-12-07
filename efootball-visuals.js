@@ -13,7 +13,7 @@ const VISUALS = {
   cartes: { file: '07-cartes-joueurs.webp', title: 'Cartes joueurs', description: 'Visuel du marché et des cartes eFootball.' },
   but: { file: '08-but-filet.webp', title: 'But et filet', description: 'Visuel des résultats de match.' },
   recompenses: { file: '09-recompenses.webp', title: 'Récompenses', description: 'Visuel des bonus et récompenses.' },
-  bannière: { file: '10-banniere-moderne.webp', title: 'Bannière moderne', description: 'Bannière principale de la ligue.' },
+  banniere: { file: '10-banniere-moderne.webp', title: 'Bannière moderne', description: 'Bannière principale de la ligue.' },
 };
 
 function getVisualPath(key) {
