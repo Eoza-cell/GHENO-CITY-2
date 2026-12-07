@@ -5,7 +5,7 @@ const sharp = require('sharp');
 const { FootballPlayer, UserStats, sequelize } = require('./database');
 const { Op } = require('sequelize');
 const { generatePlayerCard, generateUserStatsCard, generateVersusCard } = require('./efootball-generator');
-const { listVisuals, sendVisual } = require('./efootball-visuals');
+const { listVisuals, sendVisual, getVisualPath } = require('./efootball-visuals');
 
 /**
  * Determines the correct JID (Jabber ID) for the sender of a message.
@@ -1227,6 +1227,160 @@ commands.set('visuel', async (sock, message, args) => {
     });
   }
   await sendVisual(sock, message.key.remoteJid, key, message);
+});
+
+
+// --- Outils d'administration et stickers GHENO AI ---
+async function requireGroupAdmin(sock, message) {
+  const chatId = message.key.remoteJid || '';
+  const sender = getJid(message);
+  if (!chatId.endsWith('@g.us') || !sender) {
+    await sock.sendMessage(chatId, { text: 'Cette commande fonctionne uniquement dans un groupe WhatsApp.' }, { quoted: message });
+    return false;
+  }
+  const senderIsAdmin = await isGroupAdmin(sock, message, sender);
+  if (!senderIsAdmin) {
+    await sock.sendMessage(chatId, { text: 'Accès refusé. Cette action est réservée aux administrateurs du groupe.' }, { quoted: message });
+    return false;
+  }
+  try {
+    const metadata = await sock.groupMetadata(chatId);
+    const botId = (sock.user?.id || '').split(':')[0];
+    const bot = (metadata.participants || []).find(p => String(p.id).split(':')[0] === botId);
+    if (!bot || !bot.admin) {
+      await sock.sendMessage(chatId, { text: 'Je dois être administratrice du groupe pour effectuer cette action.' }, { quoted: message });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[GHENO ADMIN]', error);
+    await sock.sendMessage(chatId, { text: 'Impossible de vérifier les droits du groupe. Action annulée.' }, { quoted: message });
+    return false;
+  }
+}
+
+function getTargetJid(message) {
+  const context = message.message?.extendedTextMessage?.contextInfo ||
+    message.message?.imageMessage?.contextInfo ||
+    message.message?.videoMessage?.contextInfo || {};
+  return context.mentionedJid?.[0] || context.participant || null;
+}
+
+for (const [commandName, action] of [['kick', 'remove'], ['promote', 'promote'], ['demote', 'demote']]) {
+  commands.set(commandName, async (sock, message) => {
+    const chatId = message.key.remoteJid;
+    if (!(await requireGroupAdmin(sock, message))) return;
+    const target = getTargetJid(message);
+    if (!target) {
+      return sock.sendMessage(chatId, { text: 'Mentionne le membre ou réponds à son message. Exemple : /' + commandName + ' @membre' }, { quoted: message });
+    }
+    if (target === (sock.user?.id || '').split(':')[0] + '@s.whatsapp.net' || target === getJid(message)) {
+      return sock.sendMessage(chatId, { text: 'Cette action sur ce compte est bloquée par sécurité.' }, { quoted: message });
+    }
+    try {
+      const metadata = await sock.groupMetadata(chatId);
+      const member = (metadata.participants || []).find(p => p.id === target);
+      if (!member) return sock.sendMessage(chatId, { text: 'Ce membre ne figure pas dans le groupe.' }, { quoted: message });
+      if (action === 'remove' && member.admin) {
+        return sock.sendMessage(chatId, { text: 'Je ne retire pas automatiquement un autre administrateur.' }, { quoted: message });
+      }
+      await sock.groupParticipantsUpdate(chatId, [target], action);
+      const label = action === 'remove' ? 'a été retiré du groupe' : action === 'promote' ? 'est maintenant administrateur' : 'n’est plus administrateur';
+      await sock.sendMessage(chatId, { text: '✅ Action confirmée : @' + target.split('@')[0] + ' ' + label + '.', mentions: [target] }, { quoted: message });
+    } catch (error) {
+      console.error('[GHENO GROUP ACTION]', error);
+      await sock.sendMessage(chatId, { text: 'WhatsApp a refusé cette action. Vérifie mes droits et réessaie.' }, { quoted: message });
+    }
+  });
+}
+
+commands.set('delete', async (sock, message) => {
+  const chatId = message.key.remoteJid;
+  if (!(await requireGroupAdmin(sock, message))) return;
+  const context = message.message?.extendedTextMessage?.contextInfo || {};
+  if (!context.stanzaId || !context.participant) {
+    return sock.sendMessage(chatId, { text: 'Réponds au message à supprimer avec /delete.' }, { quoted: message });
+  }
+  try {
+    await sock.sendMessage(chatId, {
+      delete: { remoteJid: chatId, fromMe: false, id: context.stanzaId, participant: context.participant },
+    });
+  } catch (error) {
+    console.error('[GHENO DELETE]', error);
+    await sock.sendMessage(chatId, { text: 'Je ne peux pas supprimer ce message.' }, { quoted: message });
+  }
+});
+
+commands.set('sticker', async (sock, message, args) => {
+  const chatId = message.key.remoteJid;
+  const key = (args[0] || '').toLowerCase();
+  try {
+    let source;
+    if (key) {
+      const visualPath = getVisualPath(key);
+      if (!visualPath) {
+        return sock.sendMessage(chatId, { text: 'Visuel inconnu. Essaie : stade, ballon, tactique, frappe, trophee, maillot, cartes, but, recompenses ou banniere.' }, { quoted: message });
+      }
+      source = fs.readFileSync(visualPath);
+    } else {
+      return sock.sendMessage(chatId, { text: 'Utilise /sticker <nom_du_visuel>. Exemple : /sticker trophee. La recherche Google sera disponible avec les clés API configurées.' }, { quoted: message });
+    }
+    const sticker = await sharp(source).resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 82 }).toBuffer();
+    await sock.sendMessage(chatId, { sticker }, { quoted: message });
+  } catch (error) {
+    console.error('[GHENO STICKER]', error);
+    await sock.sendMessage(chatId, { text: 'Impossible de créer ce sticker pour le moment.' }, { quoted: message });
+  }
+});
+
+commands.set('google', async (sock, message, args) => {
+  const chatId = message.key.remoteJid;
+  const query = args.join(' ').trim();
+  if (!query) return sock.sendMessage(chatId, { text: 'Usage : /google <recherche>' }, { quoted: message });
+  const apiKey = process.env.GOOGLE_API_KEY;
+  const cx = process.env.GOOGLE_CSE_ID;
+  if (!apiKey || !cx) {
+    return sock.sendMessage(chatId, { text: 'La recherche Google n’est pas encore configurée. Ajoute GOOGLE_API_KEY et GOOGLE_CSE_ID dans les variables Render.' }, { quoted: message });
+  }
+  try {
+    const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
+      params: { key: apiKey, cx, q: query, num: 5, safe: 'active' }, timeout: 15000,
+    });
+    const items = response.data?.items || [];
+    if (!items.length) return sock.sendMessage(chatId, { text: 'Aucun résultat fiable trouvé.' }, { quoted: message });
+    const output = items.slice(0, 5).map((item, index) => (index + 1) + '. *' + (item.title || 'Résultat') + '*\n' + (item.snippet || '') + '\n' + item.link).join('\n\n');
+    await sock.sendMessage(chatId, { text: '🔎 *GHENO AI — Recherche*\n\n' + output }, { quoted: message });
+  } catch (error) {
+    console.error('[GHENO GOOGLE]', error.response?.data || error.message);
+    await sock.sendMessage(chatId, { text: 'La recherche Google a échoué. Vérifie les clés API et le quota.' }, { quoted: message });
+  }
+});
+
+commands.set('stickerweb', async (sock, message, args) => {
+  const chatId = message.key.remoteJid;
+  const query = args.join(' ').trim();
+  if (!query) return sock.sendMessage(chatId, { text: 'Usage : /stickerweb <recherche>' }, { quoted: message });
+  const apiKey = process.env.GOOGLE_API_KEY;
+  const cx = process.env.GOOGLE_CSE_ID;
+  if (!apiKey || !cx) return sock.sendMessage(chatId, { text: 'Ajoute GOOGLE_API_KEY et GOOGLE_CSE_ID dans Render pour activer la recherche d’images.' }, { quoted: message });
+  try {
+    const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
+      params: { key: apiKey, cx, q: query, searchType: 'image', num: 1, safe: 'active', imgType: 'clipart' }, timeout: 15000,
+    });
+    const imageUrl = response.data?.items?.[0]?.link;
+    if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return sock.sendMessage(chatId, { text: 'Aucune image sûre trouvée.' }, { quoted: message });
+    const imageResponse = await axios.get(imageUrl, {
+      responseType: 'arraybuffer', timeout: 12000, maxContentLength: 5 * 1024 * 1024,
+      headers: { 'User-Agent': 'GHENO-AI/1.0' },
+    });
+    const sticker = await sharp(Buffer.from(imageResponse.data)).resize(512, 512, {
+      fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 },
+    }).webp({ quality: 80 }).toBuffer();
+    await sock.sendMessage(chatId, { sticker }, { quoted: message });
+  } catch (error) {
+    console.error('[GHENO STICKER WEB]', error.response?.data || error.message);
+    await sock.sendMessage(chatId, { text: 'Impossible de récupérer ou convertir cette image. Essaie une autre recherche.' }, { quoted: message });
+  }
 });
 
 // Command: /help
