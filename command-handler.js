@@ -1400,6 +1400,11 @@ commands.set('help', async (sock, message) => {
                    `• \`/equipe\` / \`/squad\` : Afficher votre effectif de joueurs recrutés.\n` +
                    `• \`/joueur <nom>\` : Afficher une carte eFootball détaillée (Messi, Mbappé, Haaland, Ronaldo, Rodri, Salah...).\n` +
                    `• \`/visuels\` / \`/visuel <nom>\` : Afficher ou envoyer les illustrations du pack graphique.\n` +
+                   "• /sticker <nom> : Envoyer un visuel du pack en sticker.\\n" +
+                   "• /stickerweb <recherche> : Créer un sticker depuis une image Google (API requise).\\n" +
+                   "• /google <recherche> : Rechercher sur Google (API requise).\\n" +
+                   "• /kick, /promote, /demote : Actions de groupe réservées aux admins.\\n" +
+                   "• Répondre à un message avec /delete : Supprimer ce message (admin).\\n" +
                    `• \`/tv\` : Résumés de matchs et moments forts eFootball TV.\n` +
                    `• \`/actu\` / \`/news\` / \`/gif\` : Actualités football et mercato en direct sous forme de GIF animé.\n` +
                    `• \`/vv\` / \`/viewonce\` : Répondre à un média à vue unique pour l'extraire.\n\n` +
