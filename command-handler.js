@@ -1215,7 +1215,7 @@ commands.set('visuels', async (sock, message) => {
     `${v.available ? '✅' : '📦'} *${v.key}* — ${v.title}${v.available ? '' : ' (fichier à installer)'}`
   );
   await sock.sendMessage(chatId, {
-    text: `🎨 *PACK VISUEL eFOOTBALL ARISE*\\n\\n${lines.join('\\n')}\\n\\nUtilise /visuel <nom> pour envoyer une image.\\nExemple : /visuel trophee ou /visuel banniere.`
+    text: `🎨 *PACK VISUEL eFOOTBALL ARISE*\n\n${lines.join('\n')}\n\nUtilise /visuel <nom> pour envoyer une image.\nExemple : /visuel trophee ou /visuel banniere.`
   });
 });
 
@@ -1245,7 +1245,7 @@ commands.set('help', async (sock, message) => {
                    `• \`/recruter <nom>\` : Recruter un joueur star dans votre effectif.\n` +
                    `• \`/equipe\` / \`/squad\` : Afficher votre effectif de joueurs recrutés.\n` +
                    `• \`/joueur <nom>\` : Afficher une carte eFootball détaillée (Messi, Mbappé, Haaland, Ronaldo, Rodri, Salah...).\n` +
-                   `• `/visuels` / `/visuel <nom>` : Afficher ou envoyer les illustrations du pack graphique.\n` +
+                   `• \`/visuels\` / \`/visuel <nom>\` : Afficher ou envoyer les illustrations du pack graphique.\n` +
                    `• \`/tv\` : Résumés de matchs et moments forts eFootball TV.\n` +
                    `• \`/actu\` / \`/news\` / \`/gif\` : Actualités football et mercato en direct sous forme de GIF animé.\n` +
                    `• \`/vv\` / \`/viewonce\` : Répondre à un média à vue unique pour l'extraire.\n\n` +
