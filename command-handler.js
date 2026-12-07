@@ -1367,8 +1367,12 @@ commands.set('stickerweb', async (sock, message, args) => {
     const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
       params: { key: apiKey, cx, q: query, searchType: 'image', num: 1, safe: 'active', imgType: 'clipart' }, timeout: 15000,
     });
-    const imageUrl = response.data?.items?.[0]?.link;
-    if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return sock.sendMessage(chatId, { text: 'Aucune image sûre trouvée.' }, { quoted: message });
+    const imageUrl = response.data?.items?.[0]?.image?.thumbnailLink;
+    let imageHost = '';
+    try { imageHost = new URL(imageUrl).hostname; } catch (_) {}
+    if (!imageUrl || !/^https:\/\//i.test(imageUrl) || !(imageHost === 'encrypted-tbn0.gstatic.com' || imageHost.endsWith('.googleusercontent.com'))) {
+      return sock.sendMessage(chatId, { text: 'Aucune miniature Google sûre disponible pour cette recherche.' }, { quoted: message });
+    }
     const imageResponse = await axios.get(imageUrl, {
       responseType: 'arraybuffer', timeout: 12000, maxContentLength: 5 * 1024 * 1024,
       headers: { 'User-Agent': 'GHENO-AI/1.0' },
