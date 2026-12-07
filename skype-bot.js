@@ -13,6 +13,7 @@ const { Sequelize } = require('sequelize');
 const { setupDatabase, Player } = require('./database');
 const { useDatabaseAuth } = require('./database-auth');
 const { handleCommand, getJid } = require('./command-handler');
+const { handleNaturalMessage } = require('./human-ai');
 const { startTutorial } = require('./tutorial-handler');
 const { startDayNightCycle } = require('./game-state');
 const { startModelServer } = require('./model-server');
@@ -152,8 +153,11 @@ async function connectToWhatsApp() {
                 const jid = getJid(message);
                 if (!jid) return;
 
-                // Handle as an eFootball command/message
-                await handleCommand(sock, message, downloadMediaMessage);
+                // L'IA répond aux conversations naturelles ; les commandes restent prioritaires.
+                const handledByAI = await handleNaturalMessage(sock, message);
+                if (!handledByAI) {
+                    await handleCommand(sock, message, downloadMediaMessage);
+                }
             } catch (globalError) {
                 console.error('[CRITICAL] Erreur lors du traitement d\'un message upsert:', globalError);
             }
