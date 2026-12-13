@@ -84,50 +84,58 @@ async function callTransformersLocal(systemPrompt, userPrompt, options = {}) {
 
 async function callNvidia(systemPrompt, userPrompt, options = {}) {
     const apiKey = process.env.NVIDIA_API_KEY;
-    if (!apiKey) return null;
+    if (!apiKey) {
+        console.warn('[AI] NVIDIA_API_KEY absente ; NVIDIA NIM désactivé.');
+        return null;
+    }
 
-    const model = process.env.NVIDIA_MODEL || 'z-ai/glm-5.3';
-    const timeoutMs = parseInt(process.env.NVIDIA_TIMEOUT_MS || '10000', 10);
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const model = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+    const timeoutMs = Math.max(10000, parseInt(process.env.NVIDIA_TIMEOUT_MS || '120000', 10));
+    const maxTokens = Math.max(256, parseInt(options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10));
 
     try {
-        console.log(`[AI] Requesting via NVIDIA API (${model})...`);
+        console.log(`[AI] Requesting via NVIDIA NIM (${model})...`);
         const response = await axios.post(
             'https://integrate.api.nvidia.com/v1/chat/completions',
             {
                 model,
                 messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
+                    { role: 'system', content: String(systemPrompt || '') },
+                    { role: 'user', content: String(userPrompt || '') }
                 ],
-                temperature: Number(options.temperature || 0.5),
-                top_p: Number(options.topP || 1),
-                max_tokens: parseInt(options.maxTokens || '1024', 10),
-                stream: false
+                temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 1,
+                top_p: 0.95,
+                max_tokens: maxTokens,
+                stream: false,
+                chat_template_kwargs: { enable_thinking: true }
             },
             {
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${apiKey}`
                 },
-                timeout: timeoutMs,
-                signal: controller.signal
+                timeout: timeoutMs
             }
         );
 
-        const content = response.data?.choices?.[0]?.message?.content;
+        const message = response.data?.choices?.[0]?.message;
+        const content = typeof message?.content === 'string'
+            ? message.content.trim()
+            : Array.isArray(message?.content)
+                ? message.content.map(part => typeof part === 'string' ? part : (part?.text || '')).join('').trim()
+                : '';
         if (isValidAIResponse(content)) {
-            console.log('[AI] NVIDIA API success.');
-            return content.trim();
+            console.log('[AI] NVIDIA NIM success.');
+            return content;
         }
+        console.warn('[AI] NVIDIA NIM returned an empty or invalid response.');
         return null;
     } catch (error) {
-        console.warn('[AI] NVIDIA API unavailable:', error.message);
+        const detail = error.response?.data?.detail ||
+            error.response?.data?.message ||
+            error.response?.data?.error?.message;
+        console.warn('[AI] NVIDIA NIM unavailable:', detail || error.message);
         return null;
-    } finally {
-        clearTimeout(timer);
     }
 }
 
@@ -175,25 +183,25 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
         ? String(userPrompt).substring(0, 7000) + '\n...[TRUNCATED]...\n' + String(userPrompt).slice(-9000)
         : String(userPrompt || '');
 
-    // 1. Try Puter AI
-    let result = await callPuter(system, prompt, options);
+    // 1. NVIDIA NIM is the primary narration engine.
+    let result = await callNvidia(system, prompt, options);
 
-    // 2. Primary fast local engine: Transformers.js ONNX
+    // 2. Keep Puter as the first fallback.
+    if (!isValidAIResponse(result)) {
+        result = await callPuter(system, prompt, options);
+    }
+
+    // 3. Keep the existing local Transformers.js engine as fallback.
     if (!isValidAIResponse(result)) {
         result = await callTransformersLocal(system, prompt, options);
     }
 
-    // 3. Try NVIDIA API if key exists
-    if (!isValidAIResponse(result)) {
-        result = await callNvidia(system, prompt, options);
-    }
-
-    // 4. Try OllamaFreeAPI Python bridge
+    // 4. Keep OllamaFreeAPI as the final external fallback.
     if (!isValidAIResponse(result)) {
         result = await callOllamaFreeAPI(system, prompt, options);
     }
 
-    // 5. Guaranteed narrative fallback so AI NEVER returns null or fails
+    // 5. Existing narrative fallback remains unchanged.
     if (!isValidAIResponse(result)) {
         result = `[NARRATION ATR]\nL'atmosphère crépite d'énergie pure. Les choix de l'Héritier résonnent à travers les dimensions d'After the Rebirth. L'aventure se poursuit !`;
     }
