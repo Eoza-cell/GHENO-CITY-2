@@ -83,6 +83,70 @@ function isValidAIResponse(input) {
 }
 
 
+
+/**
+ * NVIDIA NIM — OpenAI-compatible chat completions endpoint.
+ * Configure NVIDIA_API_KEY in the hosting provider's environment.
+ */
+async function callNvidia(system, prompt, options = {}) {
+    const apiKey = process.env.NVIDIA_API_KEY;
+    if (!apiKey) {
+        console.warn('[AI] NVIDIA_API_KEY absente ; NVIDIA NIM désactivé.');
+        return null;
+    }
+
+    const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '120000', 10));
+    const maxTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10));
+
+    try {
+        console.log('[AI] NVIDIA NIM → ' + model);
+        const response = await axios.post(
+            'https://integrate.api.nvidia.com/v1/chat/completions',
+            {
+                model,
+                messages: [
+                    { role: 'system', content: String(system || 'Tu es le maître du jeu RP.') },
+                    { role: 'user', content: String(prompt || '') }
+                ],
+                temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 1,
+                top_p: 0.95,
+                max_tokens: maxTokens,
+                stream: false,
+                chat_template_kwargs: { enable_thinking: true }
+            },
+            {
+                headers: {
+                    'Authorization': 'Bearer ' + apiKey,
+                    'Content-Type': 'application/json'
+                },
+                timeout: timeoutMs
+            }
+        );
+
+        const message = response.data?.choices?.[0]?.message;
+        const result = typeof message?.content === 'string'
+            ? message.content.trim()
+            : Array.isArray(message?.content)
+                ? message.content.map(part => typeof part === 'string' ? part : (part?.text || '')).join('').trim()
+                : '';
+
+        if (isValidAIResponse(result)) {
+            console.log('[AI] Réponse reçue via NVIDIA NIM (' + model + ').');
+            return result;
+        }
+
+        console.warn('[AI] NVIDIA NIM a renvoyé une réponse vide/invalide.');
+        return null;
+    } catch (error) {
+        const detail = error.response?.data?.detail ||
+            error.response?.data?.message ||
+            error.response?.data?.error?.message;
+        console.warn('[AI] NVIDIA NIM indisponible:', detail || error.message);
+        return null;
+    }
+}
+
 /** Google Gemini API free Flash models. Configure Render variable G-API-KEY. */
 async function callGemini(system, prompt, options = {}) {
     const apiKey = process.env['G-API-KEY'];
@@ -212,22 +276,25 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
         ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
         : rawPrompt;
 
-    // GPT-OSS 120B is now the primary narration engine for ATR.
+    // NVIDIA NIM is the primary narration engine; existing providers remain fallbacks.
+    const nvidiaResult = await callNvidia(system, prompt, options);
+    if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
+
+    console.warn('[AI] NVIDIA indisponible ; bascule vers GPT-OSS.');
     const gptossResult = await callGPTOSS(system, prompt, options);
     if (isValidAIResponse(gptossResult)) return gptossResult;
 
-    // Google Gemini remains the first fallback.
     console.warn('[AI] GPT-OSS indisponible ; bascule vers Gemini.');
     const geminiResult = await callGemini(system, prompt, options);
     if (isValidAIResponse(geminiResult)) return geminiResult;
 
-    // Puter remains the secondary fallback.
+    console.warn('[AI] Gemini indisponible ; bascule vers Puter.');
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
-    // Final provider: the repository's actual Transformers.js runtime.
+    // Final provider: the repository's existing Transformers.js runtime.
     try {
-        console.warn('[AI] GPT-OSS, Gemini et Puter indisponibles ; tentative Transformers.js local.');
+        console.warn('[AI] Fournisseurs distants indisponibles ; tentative Transformers.js local.');
         const { callTransformersJS } = require('./transformers-js-handler');
         const timeoutMs = Math.max(5000, Number.parseInt(process.env.TRANSFORMERS_RP_TIMEOUT_MS || '25000', 10));
         let timeout;
@@ -263,6 +330,7 @@ const call9Router = async () => null;
 
 module.exports = {
     callAI,
+    callNvidia,
     callGemini,
     callPuter,
     callGPTOSS,
