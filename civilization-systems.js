@@ -74,7 +74,7 @@ async function initializeCivilization() {
       realm, government: demon ? 'Conseil infernal et maisons démoniaques' : 'Monarchie féodale',
       ruler: demon ? 'Trône des Maisons Noires' : 'Couronne locale',
       stability: demon ? 48 : 65, treasury: demon ? 400000 : 250000,
-      laborSystem: demon ? 'servitude infernale contestée' : 'servitude réglementée',
+      laborSystem: demon ? 'servitude coercitive infernale' : 'servitude coercitive en vigueur',
       demonRelations: demon ? 80 : -35,
       laws: JSON.stringify([
         'Les habitants disposent d’un statut civil enregistré.',
@@ -245,6 +245,38 @@ async function workShift(player) {
   await player.reload();
   return '🧰 *JOURNÉE DE TRAVAIL TERMINÉE*\nRevenu brut : ' + (base + bonus) + ' Col\nImpôt : ' + tax + ' Col\nNet reçu : +' + net + ' Col\nPoche : ' + player.col + ' Col.';
 }
+async function seekNobility(player) {
+  const c = await getCitizen(player);
+  if (c.socialRank === 'noble' || c.socialRank === 'haute noblesse') return 'Tu appartiens déjà à la noblesse : ' + (c.nobleHouse || 'maison non enregistrée') + '.';
+  if (Number(player.influence || 0) < 60) return 'Il faut 60 points d’influence pour demander une élévation nobiliaire.';
+  const fee = 5000;
+  if (Number(player.col || 0) < fee) return 'La cérémonie et l’enregistrement coûtent ' + fee + ' Col.';
+  const house = player.family && player.family !== 'Aucune' ? 'Maison ' + player.family : 'Maison ' + String(player.name || 'Nouvelle').replace(/[^a-zA-ZÀ-ÿ0-9 -]/g, '').slice(0, 28);
+  const realm = await getRealm(c.realm);
+  await sequelize.transaction(async transaction => {
+    await player.decrement('col', { by: fee, transaction });
+    await c.update({ socialRank: 'noble', nobleHouse: house, title: 'Seigneur / Dame', politicalReputation: clamp(c.politicalReputation + 10), estate: 'fief mineur' }, { transaction });
+    await realm.increment('treasury', { by: fee, transaction });
+    await EconomyLedger.create({ whatsappId: player.whatsappId, realm: c.realm, kind: 'nobility_fee', amount: fee, note: 'Enregistrement de ' + house }, { transaction });
+  });
+  return '🏰 *ÉLÉVATION NOBILIAIRE*\nLa cour reconnaît officiellement ' + house + '.\nTitre : Seigneur / Dame.\nUn fief mineur est attribué avec ses obligations fiscales et politiques.\nFrais : ' + fee + ' Col.';
+}
+async function swearDemonOath(player) {
+  const c = await getCitizen(player);
+  if (c.demonStanding !== 'étranger') return 'Ton statut auprès du Dominion Noir est déjà : ' + c.demonStanding + '.';
+  const fee = 3000;
+  if (Number(player.col || 0) < fee) return 'Le rite diplomatique et l’inscription au registre coûtent ' + fee + ' Col.';
+  const home = await getRealm(c.realm);
+  const demon = await getRealm(DEMON_REALM);
+  await sequelize.transaction(async transaction => {
+    await player.decrement('col', { by: fee, transaction });
+    await c.update({ demonStanding: 'vassal sous serment', politicalReputation: clamp(c.politicalReputation - 5) }, { transaction });
+    await home.increment('demonRelations', { by: 4, transaction });
+    await demon.increment('treasury', { by: fee, transaction });
+    await EconomyLedger.create({ whatsappId: player.whatsappId, realm: DEMON_REALM, kind: 'demon_oath', amount: fee, note: 'Serment diplomatique volontaire' }, { transaction });
+  });
+  return '😈 *SERMENT DU DOMINION NOIR*\nTu deviens vassal sous serment. Tu obtiens un accès diplomatique aux maisons démoniaques, mais ta réputation dans ton royaume d’origine diminue. Aucun gain de puissance automatique : les pactes et leurs coûts doivent être joués en RP.';
+}
 async function nobilitySummary(player) {
   const c = await getCitizen(player);
   const r = await getRealm(c.realm);
@@ -270,4 +302,4 @@ async function powerSummary(player) {
     '\nPV ' + player.health + '/' + player.maxHealth + ' · PM ' + player.mana + '/' + player.maxMana +
     '\nLa puissance dépend des statistiques, du rang, des techniques, des contres et du contexte. Aucun rang ne garantit une victoire.';
 }
-module.exports = { initializeCivilization, getCitizen, getRealm, socialSummary, realmSummary, changePolicy, advanceWorldTime, timeSummary, economicSummary, registerBusiness, workShift, nobilitySummary, demonSummary, powerSummary, powerTier, RealmState, CitizenState, EconomyLedger, WorldClock };
+module.exports = { initializeCivilization, getCitizen, getRealm, socialSummary, realmSummary, changePolicy, advanceWorldTime, timeSummary, economicSummary, registerBusiness, workShift, seekNobility, swearDemonOath, nobilitySummary, demonSummary, powerSummary, powerTier, RealmState, CitizenState, EconomyLedger, WorldClock };
