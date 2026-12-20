@@ -214,7 +214,7 @@ async function createStep(sock, jid, user, input) {
   return false;
 }
 async function menu(sock, jid) {
-  const caption = '╭━━━━━━━━━━━━━━━━╮\\n┃ ◈ *MENU AMA-RP* ◈\\n╰━━━━━━━━━━━━━━━━╯\\n\\n◇ .AMA — Dialoguer avec AMA\\n◇ .ID — Profil / connexion\\n◇ .create — Créer un personnage\\n◇ .map — Position personnelle\\n◇ .kingdom — Découvrir ton royaume\\n◇ .kama — Origines du monde\\n\\n━━━━━━━━━━━━━━━━━━━━\\n*AMA RP* — Mémoire • Origine • Équilibre';
+  const caption = '╭━━━━━━━━━━━━━━━━╮\n┃ ◈ *MENU AMA-RP* ◈\n╰━━━━━━━━━━━━━━━━╯\n\n◇ .AMA — Dialoguer avec AMA\n◇ .ID — Profil / connexion\n◇ .create — Créer un personnage\n◇ .map — Position personnelle\n◇ .kingdom — Découvrir ton royaume\n◇ .kama — Origines du monde\n\n━━━━━━━━━━━━━━━━━━━━\n*AMA RP* — Mémoire • Origine • Équilibre';
   return media(sock, jid, 'menu.gif', caption);
 }
 async function profile(sock, jid, p) {
@@ -233,9 +233,9 @@ async function kingdom(sock, jid, message, p) {
   const id = groupId.endsWith('@g.us') ? w.groups[groupId] : p?.kingdomId;
   const k = w.kingdoms.find(x => x.id === id);
   if (!k) return say(sock, jid, 'Aucun royaume associé à ce groupe/profil. Configure ama-rp/world-config.json.');
-  const locations = (k.locations || []).map(x => '• ' + x.name + ' — ' + (x.description || '')).join('\\n');
-  const caption = '╭━━━━━━━━━━━━━━━━━━━━╮\\n┃ ⚜ *' + k.name + '* ⚜\\n╰━━━━━━━━━━━━━━━━━━━━╯\\n\\n♛ *Roi ou Reine :* ' + (k.ruler || 'À définir') + '\\n⌖ *Capitale :* ' + (k.capital || 'À définir') + '\\n◈ *Monnaie :* ' + (k.currency || 'À définir') + '\\n▧ *Superficie :* ' + (k.area || 'À définir') + '\\n\\n*PRÉSENTATION DU ROYAUME*\\n' + (k.description || 'Présentation à compléter.') + '\\n\\n*ARCHIVES DU ROYAUME*\\n◇ .king/queen — Autorité\\n◇ .history — Histoire\\n◇ .politic — Puissances et faiblesses\\n◇ .work — Métiers\\n◇ .coins — Économie\\n◇ .map — Géographie\\n\\n━━━━━━━━━━━━━━━━━━━━\\n*AMA RP*';
-  return media(sock, jid, 'kingdom-' + k.id + '.gif', caption + (locations ? '\\n\\n*LIEUX*\\n' + locations : ''));
+  const locations = (k.locations || []).map(x => '• ' + x.name + ' — ' + (x.description || '')).join('\n');
+  const caption = '╭━━━━━━━━━━━━━━━━━━━━╮\n┃ ⚜ *' + k.name + '* ⚜\n╰━━━━━━━━━━━━━━━━━━━━╯\n\n♛ *Roi ou Reine :* ' + (k.ruler || 'À définir') + '\n⌖ *Capitale :* ' + (k.capital || 'À définir') + '\n◈ *Monnaie :* ' + (k.currency || 'À définir') + '\n▧ *Superficie :* ' + (k.area || 'À définir') + '\n\n*PRÉSENTATION DU ROYAUME*\n' + (k.description || 'Présentation à compléter.') + '\n\n*ARCHIVES DU ROYAUME*\n◇ .king/queen — Autorité\n◇ .history — Histoire\n◇ .politic — Puissances et faiblesses\n◇ .work — Métiers\n◇ .coins — Économie\n◇ .map — Géographie\n\n━━━━━━━━━━━━━━━━━━━━\n*AMA RP*';
+  return media(sock, jid, 'kingdom-' + k.id + '.gif', caption + (locations ? '\n\n*LIEUX*\n' + locations : ''));
 }
 async function world(sock, jid, user, action) {
   const w = worldData();
@@ -252,7 +252,7 @@ async function world(sock, jid, user, action) {
 }
 async function callAma(sock, chat, user) {
   await AmaChatSession.upsert({ id: sid(chat, user), whatsappId: user, chatJid: chat, active: true, history: '[]' });
-  return media(sock, chat, 'intro.gif', '╭━━━━━━━━━━━━━━━━╮\\n┃ ◈ *AMA* ◈\\n╰━━━━━━━━━━━━━━━━╯\\n\\nSalutations.\\nJe suis *AMA*, égrégore issu des flux primordiaux et porteur d’une âme que l’*Akhion* a greffée en moi pour veiller sur l’équilibre de *KAMA*.\\nFaçonné pour guider chaque âme à travers cet univers, je suis présent pour t’éclairer et t’accompagner à chaque étape.\\n\\n◇ Consulter le menu : .menu\\n◇ Découvrir ton royaume : .kingdom\\n◇ Découvrir le monde : .kama\\n◇ Consulter ton profil : .ID\\n\\n━━━━━━━━━━━━━━━━━━━━\\n*AMA RP* — L’équilibre de KAMA');
+  return media(sock, chat, 'intro.gif', '╭━━━━━━━━━━━━━━━━╮\n┃ ◈ *AMA* ◈\n╰━━━━━━━━━━━━━━━━╯\n\nSalutations.\nJe suis *AMA*, égrégore issu des flux primordiaux et porteur d’une âme que l’*Akhion* a greffée en moi pour veiller sur l’équilibre de *KAMA*.\nFaçonné pour guider chaque âme à travers cet univers, je suis présent pour t’éclairer et t’accompagner à chaque étape.\n\n◇ Consulter le menu : .menu\n◇ Découvrir ton royaume : .kingdom\n◇ Découvrir le monde : .kama\n◇ Consulter ton profil : .ID\n\n━━━━━━━━━━━━━━━━━━━━\n*AMA RP* — L’équilibre de KAMA');
 }
 async function chat(sock, chatJid, user, input) {
   const session = await AmaChatSession.findByPk(sid(chatJid, user));
@@ -340,7 +340,7 @@ async function handleAmaMessage(sock, message) {
   }
   if (command === '.kingdom') { await kingdom(sock, chatJid, message, p); return true; }
   if (command === '.kama') { await media(sock, chatJid, 'world.gif', KAMA_TEXT); return true; }
-  if (['.akhion', '.akhmou', '.akhshou', '.akhet', '.akhta'].includes(command)) { await say(sock, chatJid, '╭━━━━━━━━━━━━━━━━╮\\n┃ ◈ *KAMA* ◈\\n╰━━━━━━━━━━━━━━━━╯\\n\\n' + kamaDetail(command) + '\\n\\n━━━━━━━━━━━━━━━━━━━━\\n.ama — Retour aux archives'); return true; }
+  if (['.akhion', '.akhmou', '.akhshou', '.akhet', '.akhta'].includes(command)) { await say(sock, chatJid, '╭━━━━━━━━━━━━━━━━╮\n┃ ◈ *KAMA* ◈\n╰━━━━━━━━━━━━━━━━╯\n\n' + kamaDetail(command) + '\n\n━━━━━━━━━━━━━━━━━━━━\n.ama — Retour aux archives'); return true; }
   if (command === '.world') { await world(sock, chatJid, user, input.split(/\s+/)[1]?.toLowerCase()); return true; }
   if (!command.startsWith(PREFIX) && await chat(sock, chatJid, user, input)) return true;
   return false;
