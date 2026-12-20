@@ -37,7 +37,8 @@ async function renderWheel(selected) {
     return '<path d="M '+cx+' '+cy+' L '+x0+' '+y0+' A '+radius+' '+radius+' 0 0 1 '+x1+' '+y1+' Z" fill="'+f.color+'" stroke="#101827" stroke-width="8"/><text x="'+tx+'" y="'+ty+'" fill="#fff" font-size="28" font-weight="700" text-anchor="middle" dominant-baseline="middle">'+f.name+'</text>';
   }).join('');
   const index = FAMILIES.findIndex(f => f.name === selected.name);
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><circle cx="450" cy="450" r="420" fill="#101827"/>'+sectors+'<circle cx="450" cy="450" r="72" fill="#f8fafc" stroke="#101827" stroke-width="12"/><path d="M 450 8 L 420 70 L 480 70 Z" fill="#f8fafc" stroke="#101827" stroke-width="8"/></svg>';
+  const rotation = -index * 60 - 30;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><circle cx="450" cy="450" r="420" fill="#101827"/><g transform="rotate('+rotation+' 450 450)">'+sectors+'</g><circle cx="450" cy="450" r="72" fill="#f8fafc" stroke="#101827" stroke-width="12"/><path d="M 450 8 L 420 70 L 480 70 Z" fill="#f8fafc" stroke="#101827" stroke-width="8"/></svg>';
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
