@@ -177,16 +177,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.url === '/health') {
-        // Render ne doit valider un déploiement que lorsque WhatsApp est réellement connecté.
-        const ready = isWhatsAppConnected;
-        res.writeHead(ready ? 200 : 503, {
+        // Liveness : le processus tourne => 200. WhatsApp peut être en attente de pairage ;
+        // cela ne doit pas empêcher Render de mettre le service en ligne ni rendre /pairing inaccessible.
+        res.writeHead(200, {
             'Content-Type': 'application/json',
-            'Cache-Control': 'no-store',
-            'Retry-After': ready ? '0' : '10'
+            'Cache-Control': 'no-store'
         });
         res.end(JSON.stringify({
-            status: ready ? 'healthy' : 'waiting_for_whatsapp_pairing',
-            whatsapp: ready ? 'connected' : 'awaiting_pairing'
+            status: 'alive',
+            whatsapp: isWhatsAppConnected ? 'connected' : 'awaiting_pairing'
         }));
         return;
     }
