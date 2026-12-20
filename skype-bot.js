@@ -423,6 +423,15 @@ async function connectToWhatsApp() {
           if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
           reconnectScheduled = false;
 
+          // Pendant le premier pairage, un 401 ne doit jamais effacer automatiquement
+          // les credentials/cles Signal stockes : laisser le proprietaire verifier
+          // l'etat du pairage avant toute reinitialisation explicite.
+          if (!sock.authState.creds.registered) {
+              authRejected = true;
+              console.error('[AUTH] 401 pendant le pairage initial : session conservee, aucune suppression automatique de Creds. Verifier WhatsApp > Appareils connectes, puis relancer le service apres correction.');
+              return;
+          }
+
           if (!authRecoveryAttempted) {
               // La table Creds ne contient que l'état d'auth Baileys (creds + clés Signal).
               // Une seule récupération automatique : préserver toutes les tables du jeu.
