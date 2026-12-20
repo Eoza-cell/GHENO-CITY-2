@@ -101,15 +101,23 @@ async function normalizeIncomingJid(message, sock) {
     }
 }
 let authResetAttempts = 0;
+let pairingRejections = 0;
 const MAX_RECONNECT_DELAY = 60000;
 
-function scheduleWhatsAppReconnect(reason, minimumDelay = 5000) {
+function scheduleWhatsAppReconnect(reason, minimumDelay = 5000, options = {}) {
     if (authRejected || reconnectScheduled || reconnectTimer || isWhatsAppConnected) return;
     reconnectScheduled = true;
-    reconnectAttempts += 1;
-    const backoff = Math.min(MAX_RECONNECT_DELAY, Math.max(minimumDelay, 3000 * (2 ** Math.min(reconnectAttempts - 1, 5))));
-    const jitter = Math.floor(Math.random() * 1500);
-    const wait = backoff + jitter;
+    let wait;
+    if (typeof options.fixedDelay === 'number') {
+        // Pairage (515 après scan, QR expiré) : délai court et constant, sans backoff exponentiel,
+        // sinon le QR met jusqu'à 60 s à réapparaître et le pairage échoue.
+        wait = options.fixedDelay;
+    } else {
+        reconnectAttempts += 1;
+        const backoff = Math.min(MAX_RECONNECT_DELAY, Math.max(minimumDelay, 3000 * (2 ** Math.min(reconnectAttempts - 1, 5))));
+        const jitter = Math.floor(Math.random() * 1500);
+        wait = backoff + jitter;
+    }
     console.warn(`[CONN] Reconnexion planifiée dans ${Math.round(wait / 1000)}s (tentative ${reconnectAttempts}) — ${reason}`);
     reconnectTimer = setTimeout(async () => {
         reconnectTimer = null;
@@ -385,35 +393,21 @@ async function connectToWhatsApp() {
           // les credentials/cles Signal stockes : laisser le proprietaire verifier
           // l'etat du pairage avant toute reinitialisation explicite.
           if (!sock.authState.creds.registered) {
-              authRejected = true;
-              console.error('[AUTH] 401 pendant le pairage initial : session conservee, aucune suppression automatique de Creds. Verifier WhatsApp > Appareils connectes, puis relancer le service apres correction.');
-              return;
-          }
-
-          if (!authRecoveryAttempted) {
-              // La table Creds ne contient que l'état d'auth Baileys (creds + clés Signal).
-              // Une seule récupération automatique : préserver toutes les tables du jeu.
-              authRecoveryAttempted = true;
-              authRejected = false;
-              console.error('[AUTH] 401 LoggedOut : tentative unique de récupération avec une session Baileys vierge.');
-              try {
-                  const removed = await Creds.destroy({ where: {} });
-                  console.warn(`[AUTH] ${removed} entrée(s) de la table Creds supprimée(s). Aucune donnée de joueur/monde touchée.`);
-                  setTimeout(() => {
-                      if (!isWhatsAppConnected) connectToWhatsApp().catch(error => {
-                          console.error('[AUTH] Échec du redémarrage après nettoyage:', error.message);
-                          authRejected = true;
-                      });
-                  }, 2000);
-              } catch (error) {
-                  authRejected = true;
-                  console.error('[AUTH] Impossible de nettoyer uniquement Creds :', error.message);
+              pairingRejections += 1;
+              if (pairingRejections <= 3) {
+                  console.warn(`[AUTH] 401 pendant le pairage initial (essai ${pairingRejections}/3) : nouveau QR dans 3 s, session conservée.`);
+                  scheduleWhatsAppReconnect('401 pendant le pairage', 0, { fixedDelay: 3000 });
+                  return;
               }
+              authRejected = true;
+              console.error('[AUTH] 401 répétés pendant le pairage initial : session conservée, aucune suppression automatique de Creds. Vérifier WhatsApp > Appareils connectés, puis relancer le service.');
               return;
           }
 
+          // Ne jamais effacer automatiquement Creds après un 401 : la session
+          // reste disponible pour diagnostic et toute réinitialisation doit être explicite.
           authRejected = true;
-          console.error('[AUTH] Second 401 après session vierge : arrêt définitif des reconnexions. Vérifier l’état du compte/appareils liés et les restrictions WhatsApp.');
+          console.error('[AUTH] 401 LoggedOut sur une session déjà enregistrée : reconnexion suspendue, credentials conservées. Vérifier les appareils liés avant toute réinitialisation manuelle.');
           return;
       }
 
@@ -423,12 +417,25 @@ async function connectToWhatsApp() {
           return;
       }
 
+      // 515 = restartRequired : WhatsApp impose de rouvrir le socket juste après le scan du QR.
+      // Il faut le faire tout de suite, avec les creds fraîchement sauvegardées.
+      if (statusCode === 515) {
+          scheduleWhatsAppReconnect('redémarrage requis (515)', 0, { fixedDelay: 500 });
+          return;
+      }
+      // Tant que l'appareil n'est pas lié : pas de backoff exponentiel (QR expiré = 408, etc.).
+      if (!sock.authState.creds.registered) {
+          scheduleWhatsAppReconnect('QR/pairage interrompu (' + (statusCode || 'sans code') + ')', 0, { fixedDelay: 2500 });
+          return;
+      }
+
       scheduleWhatsAppReconnect('connexion fermée (' + (statusCode || 'sans code') + ')', 5000);
     } else if (connection === 'open') {
       console.log('Connecté à WhatsApp');
       isWhatsAppConnected = true;
       reconnectAttempts = 0;
       authResetAttempts = 0;
+      pairingRejections = 0;
       reconnectScheduled = false;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       try {
@@ -522,4 +529,3 @@ if (require.main === module) {
       process.exit(1);
     });
 }
-
