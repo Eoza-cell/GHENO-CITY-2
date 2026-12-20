@@ -33,7 +33,8 @@ const CitizenState = sequelize.define('CivilizationCitizenState', {
   estate: { type: DataTypes.STRING, defaultValue: 'aucun' },
   business: { type: DataTypes.STRING, defaultValue: '' },
   powerTier: { type: DataTypes.STRING, defaultValue: 'Éveillé' },
-  demonStanding: { type: DataTypes.STRING, defaultValue: 'étranger' }
+  demonStanding: { type: DataTypes.STRING, defaultValue: 'étranger' },
+  lastWorkAt: { type: DataTypes.DATE, allowNull: true }
 });
 
 const EconomyLedger = sequelize.define('CivilizationEconomyLedger', {
@@ -141,7 +142,9 @@ async function changePolicy(player, action) {
     const laws = parse(r.laws);
     const law = 'Une proposition d’émancipation a été déposée ; les assemblées doivent l’examiner.';
     if (!laws.includes(law)) laws.push(law);
-    await r.update({ emancipationProgress: next, stability: clamp(r.stability - 1), laws: JSON.stringify(laws) });
+    const completed = next >= 100;
+    if (completed) laws.push('La servitude coercitive est abolie : seuls les contrats de travail libres et révocables sont reconnus.');
+    await r.update({ emancipationProgress: next, stability: clamp(r.stability - 1), laborSystem: completed ? 'travail libre' : r.laborSystem, laws: JSON.stringify(laws) });
     await c.update({ politicalReputation: clamp(c.politicalReputation + 3) });
     return '📜 Proposition enregistrée dans ' + r.realm + '. Progression du débat : ' + next + '/100. La réforme demande des soutiens et peut provoquer des oppositions politiques.';
   }
@@ -201,6 +204,50 @@ async function economicSummary(player) {
     '\nMétier : ' + (player.occupation || 'Citoyen') + '\nEntreprise : ' + (c.business || 'aucune') +
     '\nDomaine : ' + c.estate;
 }
+async function registerBusiness(player, name) {
+  const c = await getCitizen(player);
+  const clean = String(name || '').trim().slice(0, 48);
+  if (clean.length < 3) return 'Usage : /entreprise <nom de ton activité> (3 à 48 caractères).';
+  if (c.business) return 'Tu possèdes déjà une activité : ' + c.business + '.';
+  const fee = 1000;
+  if (Number(player.col || 0) < fee) return 'Il faut ' + fee + ' Col pour enregistrer une petite activité.';
+  await sequelize.transaction(async transaction => {
+    await player.decrement('col', { by: fee, transaction });
+    await c.update({ business: clean, estate: 'commerce indépendant' }, { transaction });
+    const realm = await getRealm(c.realm);
+    await realm.increment('treasury', { by: fee, transaction });
+    await EconomyLedger.create({ whatsappId: player.whatsappId, realm: c.realm, kind: 'business_registration', amount: fee, note: 'Enregistrement de ' + clean }, { transaction });
+  });
+  return '🏪 Activité enregistrée : *' + clean + '*.\nFrais : ' + fee + ' Col.\nTu peux utiliser /travailler une fois par journée réelle pour générer un revenu.';
+}
+async function workShift(player) {
+  const c = await getCitizen(player);
+  if (!c.business && !player.occupation) return 'Choisis d’abord un métier ou crée une activité avec /entreprise.';
+  const now = new Date();
+  if (c.lastWorkAt && now.getTime() - new Date(c.lastWorkAt).getTime() < 24 * 60 * 60 * 1000) {
+    const hours = Math.ceil((24 * 60 * 60 * 1000 - (now - new Date(c.lastWorkAt))) / 3600000);
+    return 'Tu as déjà travaillé aujourd’hui. Prochain service dans environ ' + hours + ' h.';
+  }
+  const base = c.business ? 180 : Math.max(40, 60 + Number(player.level || 1) * 8);
+  const bonus = Math.min(160, Math.floor(Number(player.intelligence || 0) * 2 + Number(player.influence || 0)));
+  const tax = Math.floor((base + bonus) * (Number((await getRealm(c.realm)).taxRate) / 100));
+  const net = Math.max(1, base + bonus - tax);
+  const realm = await getRealm(c.realm);
+  await sequelize.transaction(async transaction => {
+    await player.increment('col', { by: net, transaction });
+    await realm.increment('treasury', { by: tax, transaction });
+    await c.update({ lastWorkAt: now }, { transaction });
+    await EconomyLedger.create({ whatsappId: player.whatsappId, realm: c.realm, kind: 'wages', amount: net, note: 'Revenu du travail ; prélèvement ' + tax + ' Col.' }, { transaction });
+  });
+  await player.reload();
+  return '🧰 *JOURNÉE DE TRAVAIL TERMINÉE*\nRevenu brut : ' + (base + bonus) + ' Col\nImpôt : ' + tax + ' Col\nNet reçu : +' + net + ' Col\nPoche : ' + player.col + ' Col.';
+}
+async function nobilitySummary(player) {
+  const c = await getCitizen(player);
+  const r = await getRealm(c.realm);
+  return socialSummary(c) + '\n\n🏰 *ORDRES DU ROYAUME*\n' +
+    '1. Couronne et maison souveraine\n2. Haute noblesse et grands domaines\n3. Petite noblesse, chevaliers et officiers\n4. Clergé, érudits et institutions\n5. Bourgeois, marchands et artisans\n6. Peuple, paysans et travailleurs\n\nInfluence nobiliaire : ' + r.nobleInfluence + '/100.\nLa noblesse apporte des obligations, des rivalités et un accès politique ; elle n’accorde pas automatiquement la victoire au combat.';
+}
 async function demonSummary(player) {
   const c = await getCitizen(player);
   const r = await getRealm(DEMON_REALM);
@@ -220,4 +267,4 @@ async function powerSummary(player) {
     '\nPV ' + player.health + '/' + player.maxHealth + ' · PM ' + player.mana + '/' + player.maxMana +
     '\nLa puissance dépend des statistiques, du rang, des techniques, des contres et du contexte. Aucun rang ne garantit une victoire.';
 }
-module.exports = { initializeCivilization, getCitizen, getRealm, socialSummary, realmSummary, changePolicy, advanceWorldTime, timeSummary, economicSummary, demonSummary, powerSummary, powerTier, RealmState, CitizenState, EconomyLedger, WorldClock };
+module.exports = { initializeCivilization, getCitizen, getRealm, socialSummary, realmSummary, changePolicy, advanceWorldTime, timeSummary, economicSummary, registerBusiness, workShift, nobilitySummary, demonSummary, powerSummary, powerTier, RealmState, CitizenState, EconomyLedger, WorldClock };
