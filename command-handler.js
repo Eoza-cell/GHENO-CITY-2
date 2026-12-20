@@ -169,16 +169,23 @@ commands.set('travailler', async (sock, message) => {
   if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
   await sock.sendMessage(message.key.remoteJid, { text: await civilization.workShift(player) });
 });
-commands.set('noblesse', async (sock, message) => {
+commands.set('noblesse', async (sock, message, args) => {
   const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
   if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
-  await sock.sendMessage(message.key.remoteJid, { text: await civilization.nobilitySummary(player) });
+  const action = (args || []).join(' ').toLowerCase();
+  const result = action.includes('devenir') || action.includes('elevation') || action.includes('élévation') ? await civilization.seekNobility(player) : await civilization.nobilitySummary(player) + '\\n\\nPour demander un titre : /noblesse elevation (60 influence et 5000 Col).';
+  await sock.sendMessage(message.key.remoteJid, { text: result });
 });
 commands.set('politique', async (sock, message, args) => {
   const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
   if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
   const result = await civilization.changePolicy(player, (args || []).join(' '));
   await sock.sendMessage(message.key.remoteJid, { text: '🏛️ *ASSEMBLÉE DU ROYAUME*\n' + result });
+});
+commands.set('serment_demon', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.swearDemonOath(player) });
 });
 commands.set('royaume_demon', async (sock, message) => {
   const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
@@ -2239,6 +2246,7 @@ commands.set('help', async (sock, message) => {
                    "/noblesse - Maisons, rangs et privilèges.\n" +
                    "/politique <proposition> - Déposer une réforme.\n" +
                    "/royaume_demon - Consulter le Dominion Noir.\n" +
+                   "/serment_demon - Prêter un serment au Dominion Noir.\\n" +
                    "/puissance - Évaluer ton niveau de puissance.\n" +
                    "/temps - Consulter la date et la saison du monde.\n" +
                    "/conflits - Guerres en cours.\n" +
