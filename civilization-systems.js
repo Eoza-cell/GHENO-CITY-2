@@ -34,7 +34,8 @@ const CitizenState = sequelize.define('CivilizationCitizenState', {
   business: { type: DataTypes.STRING, defaultValue: '' },
   powerTier: { type: DataTypes.STRING, defaultValue: 'Éveillé' },
   demonStanding: { type: DataTypes.STRING, defaultValue: 'étranger' },
-  lastWorkAt: { type: DataTypes.DATE, allowNull: true }
+  lastWorkAt: { type: DataTypes.DATE, allowNull: true },
+  lastPoliticalActionAt: { type: DataTypes.DATE, allowNull: true }
 });
 
 const EconomyLedger = sequelize.define('CivilizationEconomyLedger', {
@@ -136,6 +137,7 @@ async function changePolicy(player, action) {
   const r = await getRealm(c.realm);
   const text = String(action || '').toLowerCase();
   if (!text) return 'Usage : /politique <proposition|abolition|taxe 5-20|alliance démoniaque|réforme noble>';
+  if (c.lastPoliticalActionAt && Date.now() - new Date(c.lastPoliticalActionAt).getTime() < 24 * 60 * 60 * 1000) return 'Une proposition est déjà en cours de traitement. Tu pourras déposer une nouvelle initiative après le prochain cycle politique.';
   if (text.includes('abolition') || text.includes('emancip')) {
     if (Number(player.influence || 0) < 10 && c.politicalReputation < 10) return 'Il te faut au moins 10 points d’influence ou de réputation politique pour déposer cette proposition.';
     const next = clamp(r.emancipationProgress + 8 + Math.floor((Number(player.influence || 0) + c.politicalReputation) / 20));
@@ -145,7 +147,7 @@ async function changePolicy(player, action) {
     const completed = next >= 100;
     if (completed) laws.push('La servitude coercitive est abolie : seuls les contrats de travail libres et révocables sont reconnus.');
     await r.update({ emancipationProgress: next, stability: clamp(r.stability - 1), laborSystem: completed ? 'travail libre' : r.laborSystem, laws: JSON.stringify(laws) });
-    await c.update({ politicalReputation: clamp(c.politicalReputation + 3) });
+    await c.update({ politicalReputation: clamp(c.politicalReputation + 3)  , lastPoliticalActionAt: new Date() });
     return '📜 Proposition enregistrée dans ' + r.realm + '. Progression du débat : ' + next + '/100. La réforme demande des soutiens et peut provoquer des oppositions politiques.';
   }
   if (text.startsWith('taxe')) {
@@ -153,7 +155,7 @@ async function changePolicy(player, action) {
     if (!Number.isInteger(value) || value < 0 || value > 25) return 'Choisis un taux compris entre 0 et 25 %.';
     if (Number(player.influence || 0) < 30 && c.office !== 'Conseiller') return 'Il faut 30 points d’influence ou une fonction de conseiller pour proposer une réforme fiscale.';
     await r.update({ taxRate: value, stability: clamp(r.stability - (value > r.taxRate ? 2 : 0)) });
-    await c.update({ politicalReputation: clamp(c.politicalReputation + 2) });
+    await c.update({ politicalReputation: clamp(c.politicalReputation + 2)  , lastPoliticalActionAt: new Date() });
     return '🏛️ Proposition fiscale transmise : ' + value + ' %. La stabilité et les recettes évolueront lors des prochains cycles.';
   }
   if (text.includes('alliance') && text.includes('démon')) {
