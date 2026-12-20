@@ -28,6 +28,11 @@ const { prepareAetherysVisualPack } = require('./aetherys-visual-pack');
 let isWhatsAppConnected = false;
 let currentPairingCode = null;
 let currentQrCode = null;
+let pendingPairingPhone = null;
+let pairingCodeRequested = false;
+let pairingCodeStatus = 'idle';
+let pairingRequestAt = 0;
+let pairingRequestIp = null;
 let pairingLogInterval = null;
 let activeSocket = null;
 let connectionStarting = false;
@@ -143,26 +148,134 @@ function isAuthorizedPairingRequest(req) {
     }
 }
 
+async function requestPairingCodeForPhone(phone, sock) {
+    if (!sock || sock !== activeSocket) throw new Error('La connexion WhatsApp n’est pas prête.');
+    if (sock.authState.creds.registered) throw new Error('Une session WhatsApp est déjà enregistrée.');
+    if (pairingCodeRequested) throw new Error('Une demande de code est déjà en cours.');
+    pairingCodeRequested = true;
+    pairingCodeStatus = 'requesting';
+    try {
+        const code = await sock.requestPairingCode(phone);
+        currentPairingCode = code;
+        pairingCodeStatus = 'ready';
+        console.log('[AUTH-CODE] Code de jumelage généré (valeur masquée).');
+        return code;
+    } catch (error) {
+        pairingCodeStatus = 'error';
+        pairingCodeRequested = false;
+        console.error('[AUTH-CODE] Échec de génération du code:', error?.message || error);
+        throw error;
+    }
+}
+
 const server = http.createServer(async (req, res) => {
+    if (req.url === '/pairing/request-code' && req.method === 'POST') {
+        const origin = req.headers.origin;
+        if (origin) {
+            try {
+                if (new URL(origin).host !== req.headers.host) {
+                    res.writeHead(403, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Origine refusée.' }));
+                }
+            } catch {
+                res.writeHead(403, { 'Content-Type': 'application/json' });
+                return res.end(JSON.stringify({ error: 'Origine invalide.' }));
+            }
+        }
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk;
+            if (body.length > 256) req.destroy();
+        });
+        req.on('end', async () => {
+            try {
+                const payload = JSON.parse(body || '{}');
+                const phone = String(payload.phone || '').replace(/\D/g, '');
+                if (!/^\d{8,15}$/.test(phone)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Entre le numéro avec indicatif pays, chiffres uniquement (8 à 15 chiffres).' }));
+                }
+                const now = Date.now();
+                const ip = req.socket.remoteAddress || 'unknown';
+                if (now - pairingRequestAt < 60000 && pairingRequestIp === ip) {
+                    res.writeHead(429, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Patiente une minute avant une nouvelle demande.' }));
+                }
+                if (isWhatsAppConnected) {
+                    res.writeHead(409, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'WhatsApp est déjà connecté.' }));
+                }
+                if (activeSocket?.authState?.creds?.registered) {
+                    res.writeHead(409, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Une session existe déjà. Ne demande pas un nouveau code.' }));
+                }
+                if (pairingCodeRequested) {
+                    res.writeHead(409, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Une demande de code est déjà en cours.' }));
+                }
+                pairingRequestAt = now;
+                pairingRequestIp = ip;
+                pendingPairingPhone = phone;
+                if (currentQrCode && activeSocket) {
+                    await requestPairingCodeForPhone(phone, activeSocket);
+                } else {
+                    pairingCodeStatus = 'waiting';
+                }
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+                return res.end(JSON.stringify({ status: pairingCodeStatus }));
+            } catch (error) {
+                res.writeHead(503, { 'Content-Type': 'application/json' });
+                return res.end(JSON.stringify({ error: error?.message || 'Impossible de demander le code pour le moment.' }));
+            }
+        });
+        return;
+    }
+
     if (req.url === '/pairing/status') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        return res.end(JSON.stringify({ connected: isWhatsAppConnected, pairingRequired: !isWhatsAppConnected, qrAvailable: Boolean(currentQrCode) }));
+        return res.end(JSON.stringify({
+            connected: isWhatsAppConnected,
+            pairingRequired: !isWhatsAppConnected,
+            qrAvailable: Boolean(currentQrCode),
+            pairingCode: currentPairingCode,
+            pairingCodeStatus
+        }));
     }
 
     if (req.url === '/pairing') {
-        let qrMarkup = '<div style="font:16px sans-serif;color:#64748b">QR en attente…</div>';
+        let qrMarkup = '<div id="qr" style="font:16px sans-serif;color:#64748b">QR en attente…</div>';
         if (!isWhatsAppConnected && currentQrCode) {
             try {
                 const qrImage = await QRCode.toDataURL(currentQrCode, { width: 320, margin: 1 });
-                qrMarkup = `<img alt="QR WhatsApp" src="${qrImage}" style="display:block;width:320px;max-width:90vw;height:auto;background:#fff;padding:8px;border-radius:8px"/>`;
+                qrMarkup = `<img id="qr" alt="QR WhatsApp" src="${qrImage}" style="display:block;width:320px;max-width:90vw;height:auto;background:#fff;padding:8px;border-radius:8px"/>`;
             } catch (e) {
                 console.error('[AUTH] QR render failed:', e.message);
             }
         } else if (isWhatsAppConnected) {
-            qrMarkup = '<div style="font:20px sans-serif;color:#00a884">Connecté</div>';
+            qrMarkup = '<div id="qr" style="font:20px sans-serif;color:#00a884">Connecté</div>';
         }
+        const page = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connexion WhatsApp</title></head><body style="margin:0;padding:24px;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f8fafc;font-family:Arial,sans-serif;color:#0f172a">
+        <main style="width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:14px;background:white;padding:22px;border-radius:16px;box-shadow:0 8px 30px #0f172a12">
+        <h2 style="margin:0">Connexion WhatsApp</h2><div id="qr-wrap" style="min-height:40px;display:grid;place-items:center">${qrMarkup}</div>
+        <p style="margin:0;color:#64748b;text-align:center;font-size:14px">Méthode 1 : scanne le QR depuis WhatsApp → Appareils connectés.</p>
+        <div style="width:100%;border-top:1px solid #e2e8f0;margin:4px 0"></div>
+        <form id="pair-form" style="width:100%;display:grid;gap:10px">
+          <strong>Méthode 2 : code de jumelage</strong>
+          <label for="phone" style="font-size:13px;color:#475569">Numéro WhatsApp avec indicatif pays, chiffres uniquement</label>
+          <input id="phone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="Ex. 226XXXXXXXX" required pattern="[0-9]{8,15}" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px"/>
+          <button id="submit" type="submit" style="padding:12px;border:0;border-radius:9px;background:#128c7e;color:white;font-weight:700;font-size:15px">Générer le code pairing</button>
+        </form>
+        <div id="code-area" style="text-align:center;min-height:28px;width:100%;overflow-wrap:anywhere"></div>
+        <p style="font-size:12px;color:#94a3b8;text-align:center;margin:0">Ne partage pas cette page ni le code avec quelqu’un.</p>
+        </main>
+        <script>
+        const form=document.getElementById('pair-form'), submit=document.getElementById('submit'), area=document.getElementById('code-area');
+        form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;area.textContent='Demande du code…';try{const r=await fetch('/pairing/request-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:document.getElementById('phone').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Erreur');area.textContent=d.status==='waiting'?'Demande enregistrée : le code apparaîtra dès que WhatsApp sera prêt.':'Code en préparation…';}catch(err){area.textContent=err.message;submit.disabled=false;}});
+        async function refresh(){try{const r=await fetch('/pairing/status',{cache:'no-store'});const d=await r.json();if(d.connected){area.textContent='WhatsApp est connecté.';document.getElementById('qr-wrap').textContent='Connecté';form.style.display='none';}else if(d.pairingCode){area.innerHTML='<div style="color:#475569;font-size:13px">Ton code de jumelage</div><div style="font-size:30px;font-weight:800;letter-spacing:5px;padding:8px">'+d.pairingCode+'</div><div style="font-size:13px;color:#64748b">WhatsApp → Appareils connectés → Connecter un appareil → Associer avec un numéro de téléphone.</div>';submit.disabled=true;}else if(d.pairingCodeStatus==='error'){area.textContent='Échec de génération. Recharge la page et réessaie plus tard.';submit.disabled=false;}}catch{}}
+        refresh();setInterval(refresh,1500);
+        </script></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        return res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#fff">${qrMarkup}<script>setTimeout(()=>location.reload(),3000)</script></body></html>`);
+        return res.end(page);
     }
 
     if (req.url === '/version') {
@@ -302,8 +415,10 @@ async function connectToWhatsApp() {
   }
   currentPairingCode = null;
   currentQrCode = null;
+  pairingCodeRequested = false;
+  pairingCodeStatus = 'idle';
 
-  sock.ev.on('connection.update', (update) => {
+  sock.ev.on('connection.update', async (update) => {
     if (update.connection === 'close') {
       currentQrCode = null;
       console.warn('[AUTH-QR] Connexion interrompue ; QR précédent invalidé.');
@@ -312,6 +427,15 @@ async function connectToWhatsApp() {
     if (update.qr) {
       currentQrCode = update.qr;
       console.error('[AUTH-QR] QR WhatsApp généré et mémorisé pour /pairing.');
+      if (pendingPairingPhone && !pairingCodeRequested && !sock.authState.creds.registered) {
+        const phone = pendingPairingPhone;
+        pendingPairingPhone = null;
+        try {
+          await requestPairingCodeForPhone(phone, sock);
+        } catch (error) {
+          console.error('[AUTH-CODE] Demande différée impossible:', error?.message || error);
+        }
+      }
     }
 
     if (update.connection === 'open') {
@@ -347,6 +471,9 @@ async function connectToWhatsApp() {
       if (activeSocket === sock) activeSocket = null;
       currentPairingCode = null;
       currentQrCode = null;
+      pendingPairingPhone = null;
+      pairingCodeRequested = false;
+      pairingCodeStatus = 'idle';
       if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
 
       if (isLoggedOut) {
