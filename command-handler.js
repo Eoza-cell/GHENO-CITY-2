@@ -25,6 +25,7 @@ const { startTutorial, handleTutorialAction } = require('./tutorial-handler');
 const { sendWithImage, shouldNotifyPlayer } = require('./message-handler');
 const referee = require('./referee-logic');
 const { generateRegistrationPanel, generateTacticalStatus, generateMenuPanel, generateArchivePanel } = require('./atr-interface');
+const { pickFamily, renderWheel } = require('./family-wheel');
 
 /**
  * Determines the correct JID (Jabber ID) for the sender of a message.
@@ -112,6 +113,38 @@ commands.set('ping', async (sock, message) => {
     const latency = Date.now() - start;
     console.log(`[DIAG] Ping latency: ${latency}ms`);
 });
+
+// Famille : tirage unique, pondéré par la chance du personnage et persisté en base.
+commands.set('famille', async (sock, message) => {
+  const jid = getJid(message);
+  const replyJid = message.key.remoteJid;
+  const player = await Player.findOne({ where: { whatsappId: jid } });
+  if (!player) return sock.sendMessage(replyJid, { text: "Commence d'abord ton aventure avec /start." });
+
+  const alreadyChosen = player.family && !['Aucune', 'Aucun', 'Non définie', 'Non définie'].includes(String(player.family).trim());
+  if (alreadyChosen) {
+    return sock.sendMessage(replyJid, { text: '👑 *HÉRITAGE FAMILIAL*\n\nTa lignée : *' + player.family + '*\nCet héritage est définitif : la roue ne peut pas être relancée.\n🍀 Chance actuelle : ' + player.luck + '\n\nLes bonus de ta famille sont déjà inscrits dans tes statistiques.' });
+  }
+
+  const result = pickFamily(player.luck);
+  const updates = {};
+  for (const [stat, amount] of Object.entries(result.bonus)) updates[stat] = Math.min(9999, Number(player[stat] || 0) + amount);
+  updates.family = result.name;
+  updates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, 'Héritage ' + result.name].filter(Boolean).join(' • ');
+  await player.update(updates);
+
+  const wheel = await renderWheel(result);
+  const bonusText = Object.entries(result.bonus).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ');
+  const caption = '🎡 *LA ROUE DU DESTIN — HÉRITAGE SCELLÉ*\n\n' +
+    'La roue ralentit… les sceaux s’alignent…\n\n' +
+    '👑 *Famille : ' + result.name + '*\n' +
+    '✦ ' + result.trait + '\n' +
+    '📈 Bonus permanents : ' + bonusText + '\n' +
+    '🍀 Chance prise en compte : ' + player.luck + '\n\n' +
+    'Le tirage est aléatoire et enregistré. Chaque héritier ne peut tourner la roue qu’une seule fois.';
+  await sock.sendMessage(replyJid, { image: wheel, caption });
+});
+commands.set('roue', commands.get('famille'));
 
 commands.set('world', async (sock, message) => {
   const data = await require('./world-engine').snapshot();
