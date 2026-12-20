@@ -150,7 +150,8 @@ function isAuthorizedPairingRequest(req) {
 
 async function requestPairingCodeForPhone(phone, sock) {
     if (!sock || sock !== activeSocket) throw new Error('La connexion WhatsApp n’est pas prête.');
-    if (sock.authState.creds.registered) throw new Error('Une session WhatsApp est déjà enregistrée.');
+    // A stale registered=true flag can survive while WhatsApp asks for a fresh registration.
+    // The live connection state and Baileys response are authoritative here.
     if (pairingCodeRequested) throw new Error('Une demande de code est déjà en cours.');
     pairingCodeRequested = true;
     pairingCodeStatus = 'requesting';
@@ -208,10 +209,8 @@ const server = http.createServer(async (req, res) => {
                     res.writeHead(409, { 'Content-Type': 'application/json' });
                     return res.end(JSON.stringify({ error: 'WhatsApp est déjà connecté.' }));
                 }
-                if (activeSocket?.authState?.creds?.registered) {
-                    res.writeHead(409, { 'Content-Type': 'application/json' });
-                    return res.end(JSON.stringify({ error: 'Une session existe déjà. Ne demande pas un nouveau code.' }));
-                }
+                // Do not block a fresh pairing request on a stale persisted registered flag.
+                // Baileys may emit a QR and report 'not logged in' while this flag remains true.
                 if (pairingCodeRequested) {
                     res.writeHead(409, { 'Content-Type': 'application/json' });
                     return res.end(JSON.stringify({ error: 'Une demande de code est déjà en cours.' }));
@@ -241,7 +240,8 @@ const server = http.createServer(async (req, res) => {
             pairingRequired: !isWhatsAppConnected,
             qrAvailable: Boolean(currentQrCode),
             pairingCode: currentPairingCode,
-            pairingCodeStatus
+            pairingCodeStatus,
+            pairingCodeError: pairingCodeStatus === 'error' ? 'La demande a échoué. Vérifie le numéro et consulte les logs du service.' : null
         }));
     }
 
@@ -430,7 +430,7 @@ async function connectToWhatsApp() {
     if (update.qr) {
       currentQrCode = update.qr;
       console.error('[AUTH-QR] QR WhatsApp généré et mémorisé pour /pairing.');
-      if (pendingPairingPhone && !pairingCodeRequested && !sock.authState.creds.registered) {
+      if (pendingPairingPhone && !pairingCodeRequested) {
         const phone = pendingPairingPhone;
         pendingPairingPhone = null;
         try {
