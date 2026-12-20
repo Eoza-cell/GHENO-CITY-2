@@ -161,12 +161,13 @@ async function changePolicy(player, action) {
   if (text.includes('alliance') && text.includes('démon')) {
     if (Number(player.influence || 0) < 30 && c.office !== 'Conseiller') return 'Il faut 30 points d’influence ou une fonction de conseiller pour porter une proposition diplomatique.';
     await r.update({ demonRelations: clamp(r.demonRelations + 8, -100, 100) });
-    await c.update({ politicalReputation: clamp(c.politicalReputation + 2) });
+    await c.update({ politicalReputation: clamp(c.politicalReputation + 2), lastPoliticalActionAt: new Date() });
     return '🕊️ Une proposition de rapprochement avec le Dominion Noir est inscrite aux archives diplomatiques.';
   }
   if (text.includes('noble') || text.includes('noblesse')) {
     if (Number(player.influence || 0) < 60) return 'La réforme n’est recevable qu’avec 60 points d’influence ou un titre noble.';
     await r.update({ nobleInfluence: clamp(r.nobleInfluence - 3), commonerInfluence: clamp(r.commonerInfluence + 3) });
+    await c.update({ lastPoliticalActionAt: new Date() });
     return '📜 Réforme de représentation proposée : +3 influence aux communes, -3 à la chambre nobiliaire.';
   }
   return 'Proposition inconnue. Essaie : abolition, taxe 10, alliance démoniaque ou réforme noble.';
