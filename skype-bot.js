@@ -150,52 +150,19 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.url === '/pairing') {
-        if (!isAuthorizedPairingRequest(req)) {
-            res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="ATR Pairing"', 'Cache-Control': 'no-store' });
-            return res.end('Accès protégé. Configure PAIRING_PAGE_TOKEN dans Render puis connecte-toi avec ce mot de passe.');
-        }
-        let qrMarkup = '';
+        let qrMarkup = '<div style="font:16px sans-serif;color:#64748b">QR en attente…</div>';
         if (!isWhatsAppConnected && currentQrCode) {
-            try { const qrImage = await QRCode.toDataURL(currentQrCode, { width: 280, margin: 2 }); qrMarkup = `<h2>Ou scanne ce QR code</h2><img alt="QR WhatsApp" src="${qrImage}" style="width:280px;max-width:90%;background:white;padding:10px;border-radius:8px"/><p>WhatsApp → Appareils connectés → Connecter un appareil</p>`; } catch (e) { console.error('[AUTH] QR render failed:', e.message); }
+            try {
+                const qrImage = await QRCode.toDataURL(currentQrCode, { width: 320, margin: 1 });
+                qrMarkup = `<img alt="QR WhatsApp" src="${qrImage}" style="display:block;width:320px;max-width:90vw;height:auto;background:#fff;padding:8px;border-radius:8px"/>`;
+            } catch (e) {
+                console.error('[AUTH] QR render failed:', e.message);
+            }
+        } else if (isWhatsAppConnected) {
+            qrMarkup = '<div style="font:20px sans-serif;color:#00a884">Connecté</div>';
         }
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        return res.end(`
-            <html>
-                <body style="font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #121b22; color: white; margin: 0; padding: 20px; box-sizing: border-box; text-align: center;">
-                    <h1>🔗 AFTER THE REBIRTH (ATR) : Connexion</h1>
-                    ${isWhatsAppConnected ? `
-                        <div style="border: 2px solid #00a884; padding: 40px; border-radius: 15px;">
-                            <p style="color: #00a884; font-size: 48px; margin: 0;">✅ CONNECTÉ</p>
-                            <p style="font-size: 18px; margin-top: 10px;">Le bot est en ligne et prêt à jouer.</p>
-                        </div>
-                    ` : currentPairingCode ? `
-                        <div style="background: #1d2a33; padding: 30px; border-radius: 15px; border: 1px solid #3b4a54; max-width: 500px;">
-                            <p style="font-size: 18px; margin-bottom: 20px;">Utilisez ce code sur votre téléphone :</p>
-                            <div style="background: #00a884; padding: 20px; border-radius: 10px; font-size: 42px; font-weight: bold; letter-spacing: 5px; color: #121b22; margin: 20px 0;">
-                                ${currentPairingCode}
-                            </div>
-                            <div style="text-align: left; font-size: 14px; color: #aebac1; line-height: 1.6;">
-                                <p><strong>Instructions :</strong></p>
-                                <ol>
-                                    <li>Ouvrez WhatsApp sur votre téléphone.</li>
-                                    <li>Allez dans <strong>Appareils connectés</strong>.</li>
-                                    <li>Appuyez sur <strong>Connecter un appareil</strong>.</li>
-                                    <li>Appuyez sur <strong>Lier avec le numéro de téléphone</strong>.</li>
-                                    <li>Entrez le code affiché ci-dessus.</li>
-                                </ol>
-                            </div>
-                        </div>
-                    ` : `
-                        <div style="padding: 20px;">
-                            <p style="font-size: 20px;">⏳ Génération du QR WhatsApp en cours...</p>
-                            <p style="color: #aebac1;">Si le QR n'apparaît pas, consulte les logs Render pour le diagnostic.</p>
-                        </div>
-                    `}
-                    ${qrMarkup}
-                    <script>setTimeout(() => location.reload(), 5000)</script>
-                </body>
-            </html>
-        `);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#fff">${qrMarkup}<script>setTimeout(()=>location.reload(),3000)</script></body></html>`);
     }
 
     if (req.url === '/version') {
