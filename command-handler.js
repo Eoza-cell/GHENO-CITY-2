@@ -2232,6 +2232,15 @@ commands.set('help', async (sock, message) => {
                    "/inspecter @joueur - Voir le profil d'un autre joueur.\n" +
                    "/donner @joueur <montant> col OU <objet> - Donner un objet ou de l'argent.\n" +
                    "/royaumes - Géopolitique mondiale.\n" +
+                   "/societe - Institutions et statut social.\n" +
+                   "/economie - Revenus, banque et finances du royaume.\n" +
+                   "/entreprise <nom> - Enregistrer une activité.\n" +
+                   "/travailler - Effectuer un service rémunéré.\n" +
+                   "/noblesse - Maisons, rangs et privilèges.\n" +
+                   "/politique <proposition> - Déposer une réforme.\n" +
+                   "/royaume_demon - Consulter le Dominion Noir.\n" +
+                   "/puissance - Évaluer ton niveau de puissance.\n" +
+                   "/temps - Consulter la date et la saison du monde.\n" +
                    "/conflits - Guerres en cours.\n" +
                    "/ecoles - Liste des académies.\n" +
                    "/examens - Dossier scolaire.\n" +
@@ -3155,7 +3164,7 @@ commands.set('menu', async (sock, message) => {
   const player = await Player.findOne({ where: { whatsappId: jid } });
   if (player) await player.update({ mode: 'normal' });
 
-  const menuText = `🎮 *AFTER THE REBIRTH — MENU RAPIDE*\n\n⚔️ /action • 👤 /profil • 🛡️ /statut\n🗺️ /map • 📜 /quests • 📍 /lieux\n🏫 /academies • 👗 /tenue • 🛒 /boutique\n⚙️ /status • ❓ /help\n\n_Choisis ta prochaine action._`;
+  const menuText = `🎮 *AFTER THE REBIRTH — MONDE VIVANT*\n\n⚔️ /action • 👤 /profil • 🛡️ /statut\n🗺️ /map • 📜 /quests • 📍 /lieux\n🏛️ /societe • 💰 /economie • 🏰 /noblesse\n⚖️ /politique • 😈 /royaume_demon • ⚡ /puissance\n⏳ /temps • 🏪 /entreprise • 🧰 /travailler\n🏫 /academies • 🛒 /boutique • ❓ /help\n\n_Le monde évolue même lorsque tu ne le regardes pas._`;
 
   try {
     const { getMenuAnimation, createMenuMotionClip, sendAtrVideo } = require('./atr-animation');
