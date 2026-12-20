@@ -1,8 +1,8 @@
 const { Creds } = require('./database');
 const { Op } = require('sequelize');
-const { proto, BufferJSON, initAuthCreds } = require('@whiskeysockets/baileys');
-
 const useDatabaseAuth = async () => {
+    // Baileys v7 is ESM-only; load it from this async auth initializer.
+    const { proto, BufferJSON, initAuthCreds } = await import('@whiskeysockets/baileys');
     let queue = Promise.resolve();
     const enqueue = (fn) => {
         const run = queue.catch(() => {}).then(fn);
@@ -38,11 +38,21 @@ const useDatabaseAuth = async () => {
                         try { value = parse(byKey.get(`${type}-${id}`)); }
                         catch (error) { console.error(`[AUTH-DB] Clé corrompue ${type}-${id}, ignorée:`, error.message); }
                         if (type === 'app-state-sync-key' && value) {
-                            value = proto.Message.AppStateSyncKeyData.fromObject(value);
+                            value = proto.Message.AppStateSyncKeyData.create(value);
                         }
                         data[id] = value;
                     }
                     return data;
+                },
+                // Baileys v7.2 custom auth stores may enumerate persisted IDs by key type.
+                listIds: async (type) => {
+                    await queue;
+                    const prefix = `${type}-`;
+                    const rows = await Creds.findAll({
+                        attributes: ['key'],
+                        where: { key: { [Op.like]: `${prefix}%` } }
+                    });
+                    return rows.map((row) => row.key.slice(prefix.length));
                 },
                 set: async (data) => {
                     const toUpsert = [];
