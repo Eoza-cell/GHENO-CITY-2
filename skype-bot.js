@@ -157,6 +157,9 @@ async function requestPairingCodeForPhone(phone, sock) {
     try {
         const code = await sock.requestPairingCode(phone);
         currentPairingCode = code;
+        // Pairing-code mode and QR mode are alternatives for the same attempt.
+        // Stop rendering the QR once WhatsApp has issued a pairing code.
+        currentQrCode = null;
         pairingCodeStatus = 'ready';
         console.log('[AUTH-CODE] Code de jumelage généré (valeur masquée).');
         return code;
@@ -271,7 +274,7 @@ const server = http.createServer(async (req, res) => {
         <script>
         const form=document.getElementById('pair-form'), submit=document.getElementById('submit'), area=document.getElementById('code-area');
         form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;area.textContent='Demande du code…';try{const r=await fetch('/pairing/request-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:document.getElementById('phone').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Erreur');area.textContent=d.status==='waiting'?'Demande enregistrée : le code apparaîtra dès que WhatsApp sera prêt.':'Code en préparation…';}catch(err){area.textContent=err.message;submit.disabled=false;}});
-        async function refresh(){try{const r=await fetch('/pairing/status',{cache:'no-store'});const d=await r.json();if(d.connected){area.textContent='WhatsApp est connecté.';document.getElementById('qr-wrap').textContent='Connecté';form.style.display='none';}else if(d.pairingCode){area.innerHTML='<div style="color:#475569;font-size:13px">Ton code de jumelage</div><div style="font-size:30px;font-weight:800;letter-spacing:5px;padding:8px">'+d.pairingCode+'</div><div style="font-size:13px;color:#64748b">WhatsApp → Appareils connectés → Connecter un appareil → Associer avec un numéro de téléphone.</div>';submit.disabled=true;}else if(d.pairingCodeStatus==='error'){area.textContent='Échec de génération. Recharge la page et réessaie plus tard.';submit.disabled=false;}}catch{}}
+        async function refresh(){try{const r=await fetch('/pairing/status',{cache:'no-store'});const d=await r.json();if(d.connected){area.textContent='WhatsApp est connecté.';document.getElementById('qr-wrap').textContent='Connecté';form.style.display='none';}else if(d.pairingCode){document.getElementById('qr-wrap').textContent='Code de jumelage demandé : utilise le code ci-dessous.';area.innerHTML='<div style="color:#475569;font-size:13px">Ton code de jumelage</div><div style="font-size:30px;font-weight:800;letter-spacing:5px;padding:8px">'+d.pairingCode+'</div><div style="font-size:13px;color:#64748b">WhatsApp → Appareils connectés → Connecter un appareil → Associer avec un numéro de téléphone.</div>';submit.disabled=true;}else if(d.pairingCodeStatus==='error'){area.textContent='Échec de génération. Recharge la page et réessaie plus tard.';submit.disabled=false;}}catch{}}
         refresh();setInterval(refresh,1500);
         </script></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
