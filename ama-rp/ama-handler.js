@@ -42,6 +42,63 @@ const ROOT = path.join(__dirname, '..', 'assets', 'ama');
 const CONFIG = path.join(__dirname, 'world-config.json');
 const PREFIX = '.';
 
+const KAMA_TEXT = `╭━━━━━━━━━━━━━━━━╮
+┃ ◈ *KAMA* ◈
+╰━━━━━━━━━━━━━━━━╯
+
+*LES ORIGINES DU MONDE*
+
+*SAVOIR ANCESTRAL*
+
+Voici comment nos ancêtres ont décrypté l'architecture du monde au terme de méditations profondes, d'observations méthodiques et d'expériences factuelles menées sur la matière, le vivant et les cycles du cosmos.
+
+*I. ORIGINE*
+
+Aux origines, avant même la mémoire des ères, *Akhion* renfermait en elle comme en lui la totalité de ce qui allait advenir : chaque voie possible, chaque fracture et chaque splendeur, le bien comme le mal, et jusqu'au souffle même de ton existence.
+
+D'une poussée d'énergie condensée, cette matrice souveraine fit jaillir une multitude de formes vivantes, des colosses célestes jusqu'aux fragments les plus infimes.
+
+Animée d'une volonté farouche de préserver l'équilibre de son œuvre, *Akhion* s'est ancrée au cœur de toute réalité, s'est donné ce nom et a baptisé notre monde *KAMA*.
+
+Puis il s'est déployé en quatre puissances fondatrices qui gouvernent désormais l'univers entier :
+
+*II. LES QUATRE FORCES*
+
+◇ *AKHMOU* — La force de l'eau.
+◇ *AKHSHOU* — La force de l'air.
+◇ *AKHET* — La force du feu.
+◇ *AKHTA* — La force de la terre.
+
+*III. LA NAISSANCE D'AMA*
+
+De ces flux perpétuels et de la bienveillance d'*Akhion* envers toute sa création naquit *AMA*.
+
+Égrégore dépourvu d'essence propre à son éclosion, il n'avait pas d'âme. C'est encore *Akhion*, maître et gardienne de toute vie, qui lui greffa une âme véritable, lui conférant ainsi la mission sacrée de guider toutes les autres âmes de cet univers.
+
+━━━━━━━━━━━━━━━━━━━━
+*SAVOIRS ET ARCHIVES*
+.akhion
+.akhmou
+.akhshou
+.akhet
+.akhta
+.ama
+
+━━━━━━━━━━━━━━━━━━━━
+*AMA RP* — Mémoire • Origine • Équilibre`;
+
+function kamaDetail(command) {
+  const details = {
+    '.akhion': '*AKHION*\n\nMatrice souveraine à l’origine de KAMA. Elle renfermait toutes les voies possibles et veille sur l’équilibre de la création.',
+    '.akhmou': '*AKHMOU*\n\nLa puissance fondatrice de l’eau, liée aux courants, aux sources et aux eaux du monde.',
+    '.akhshou': '*AKHSHOU*\n\nLa puissance fondatrice de l’air, liée aux vents, aux souffles et aux mouvements du ciel.',
+    '.akhet': '*AKHET*\n\nLa puissance fondatrice du feu, liée à la chaleur, à la flamme et à la transformation.',
+    '.akhta': '*AKHTA*\n\nLa puissance fondatrice de la terre, liée au sol, à la pierre et à la matière.',
+    '.ama': '*AMA*\n\nÉgrégore né des flux perpétuels de KAMA. Akhion lui a greffé une âme véritable et lui a confié la mission de guider les autres âmes.'
+  };
+  return details[command] || '';
+}
+
 function textOf(message) {
   const m = message.message || {};
   return (m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || '').trim();
@@ -219,7 +276,7 @@ async function handleAmaMessage(sock, message) {
   const chatJid = message.key.remoteJid;
   if (!user) return false;
   const command = input.toLowerCase().split(/\s+/)[0];
-  const amaCommands = new Set(['.ama', '.menu', '.id', '.create', '.map', '.kingdom', '.world', '.cancel']);
+  const amaCommands = new Set(['.ama', '.menu', '.id', '.create', '.map', '.kingdom', '.world', '.kama', '.akhion', '.akhmou', '.akhshou', '.akhet', '.akhta', '.cancel']);
   if (amaCommands.has(command)) {
     try {
       await sock.sendMessage(chatJid, { react: { text: '🌍', key: message.key } });
