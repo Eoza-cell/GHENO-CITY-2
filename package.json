@@ -5,8 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node skype-bot.js",
-    "test": "echo \"No tests specified\" && exit 0",
-    "postinstall": "node scripts/patch-baileys.js"
+    "test": "echo \"No tests specified\" && exit 0"
   },
   "repository": {
     "type": "git",
@@ -22,7 +21,7 @@
   "dependencies": {
     "@langchain/core": "^0.3.0",
     "@mlc-ai/web-llm": "^0.2.84",
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "7.2.4",
     "axios": "^1.19.0",
     "dotenv": "^16.4.7",
     "jsdom": "^29.1.1",
