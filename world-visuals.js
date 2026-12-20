@@ -140,62 +140,73 @@ function sceneHudSvg(width, height, player, npc) {
 
 async function buildSceneVisual({ player, npcs = [] }) {
   const background = findBackground(player);
-  const featuredNpc = chooseFeaturedNpc(npcs);
-  if (!background && !featuredNpc) return null;
+  const visibleNpcs = (Array.isArray(npcs) ? npcs : []).filter(n => n && (n.imageUrl || getNpcPortrait(n)));
+  if (!background && !visibleNpcs.length) return null;
 
-  const npcKey = featuredNpc ? 'npc:' + (featuredNpc.id || featuredNpc.name) : 'no-npc';
   const outfitName = player.equippedOutfit || 'base-outfit';
-  const visualKey = (background ? background.key : 'no-bg') + '|' + npcKey + '|outfit:' + outfitName;
+  const npcKey = visibleNpcs.map(n => n.id || n.name).join(',');
+  const visualKey = (background ? background.key : 'no-bg') + '|npcs:' + npcKey + '|outfit:' + outfitName;
 
   try {
     const backgroundBuffer = background ? await fs.promises.readFile(background.file) : null;
-    let npcBuffer = null;
-    if (featuredNpc) {
-      const portraitSources = [featuredNpc.imageUrl, getNpcPortrait(featuredNpc)].filter(Boolean);
-      for (const source of [...new Set(portraitSources)]) {
-        npcBuffer = await readVisual(source);
-        if (npcBuffer) break;
+    const layers = [];
+    const labels = [];
+
+    // Only use assets with a real alpha channel as character cut-outs.
+    // Opaque portraits are deliberately not pasted as rectangles over the scene.
+    for (const npc of visibleNpcs.slice(0, 6)) {
+      const sources = [npc.imageUrl, getNpcPortrait(npc), getAtrV2Asset('npcs', normalize(npc.name).replace(/ /g, '-'))].filter(Boolean);
+      let sprite = null;
+      for (const source of [...new Set(sources)]) {
+        try {
+          const raw = await readVisual(source);
+          if (!raw) continue;
+          const meta = await sharp(raw).metadata();
+          if (!meta.hasAlpha) continue;
+          sprite = await sharp(raw).resize({
+            width: Math.round((backgroundBuffer ? 1280 : 900) * 0.24),
+            height: Math.round((backgroundBuffer ? 720 : 900) * 0.62),
+            fit: 'contain',
+            withoutEnlargement: true
+          }).png().toBuffer();
+          break;
+        } catch (assetError) {
+          console.warn('[WORLD VISUAL] Sprite ignoré:', assetError.message);
+        }
+      }
+      if (sprite) {
+        const width = backgroundBuffer ? 1280 : 900;
+        const height = backgroundBuffer ? 720 : 900;
+        const count = Math.max(1, Math.min(6, visibleNpcs.length));
+        const slot = layers.length;
+        const x = Math.round((width / (count + 1)) * (slot + 1) - width * 0.12);
+        layers.push({ input: sprite, left: Math.max(0, Math.min(width - 1, x)), top: Math.max(0, height - Math.round(height * 0.64)) });
+        labels.push(npc.name);
       }
     }
 
-    if (backgroundBuffer && npcBuffer) {
-      const meta = await sharp(backgroundBuffer).metadata();
-      const width = meta.width || 1280;
-      const height = meta.height || 720;
-      const portrait = await sharp(npcBuffer)
-        .resize({ width: Math.round(width * 0.52), height: Math.round(height * 0.88), fit: 'contain', withoutEnlargement: true })
-        .png().toBuffer();
-
-      const composed = await sharp(backgroundBuffer)
-        .resize(width, height, { fit: 'cover' })
-        .composite([
-          { input: portrait, gravity: 'southeast' },
-          { input: sceneHudSvg(width, height, player, featuredNpc), top: 0, left: 0 }
-        ])
-        .jpeg({ quality: 88 }).toBuffer();
-
-      return {
-        buffer: composed,
-        key: visualKey,
-        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n👤 *' + featuredNpc.name + '* est présent dans cette scène.\n👗 *Style de ' + player.name + ' :* ' + outfitName
-      };
-    }
-
     if (backgroundBuffer) {
+      const width = 1280, height = 720;
+      const overlays = [
+        ...layers,
+        { input: sceneHudSvg(width, height, player, labels.length ? { name: labels.join(', ') } : null), top: 0, left: 0 }
+      ];
       return {
-        buffer: await sharp(backgroundBuffer).resize(1280, 720, { fit: 'cover' })
-          .composite([{ input: sceneHudSvg(1280, 720, player, null), top: 0, left: 0 }])
-          .jpeg({ quality: 88 }).toBuffer(),
+        buffer: await sharp(backgroundBuffer).resize(width, height, { fit: 'cover' }).composite(overlays).jpeg({ quality: 90 }).toBuffer(),
         key: visualKey,
-        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n👗 *Style :* ' + outfitName
+        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n' +
+          (labels.length ? '👥 *Présences :* ' + labels.join(', ') + '\n' : '') +
+          '👗 *Style de ' + player.name + ' :* ' + outfitName
       };
     }
 
-    if (npcBuffer) {
+    if (layers.length) {
+      const width = 900, height = 900;
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#101827"/></svg>';
       return {
-        buffer: npcBuffer,
+        buffer: await sharp(Buffer.from(svg)).composite(layers).png().toBuffer(),
         key: visualKey,
-        caption: '👤 *' + featuredNpc.name + '* — ' + (featuredNpc.role || 'PNJ')
+        caption: '👥 *Présences :* ' + labels.join(', ')
       };
     }
   } catch (error) {
