@@ -197,11 +197,26 @@ const server = http.createServer(async (req, res) => {
         }));
     }
 
-    if (req.url === '/health' || req.url === '/') {
-        // Render doit pouvoir vérifier le processus même avant le premier pairage WhatsApp.
+    if (req.url === '/health') {
+        // Render ne doit valider un déploiement que lorsque WhatsApp est réellement connecté.
+        const ready = isWhatsAppConnected;
+        res.writeHead(ready ? 200 : 503, {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            'Retry-After': ready ? '0' : '10'
+        });
+        res.end(JSON.stringify({
+            status: ready ? 'healthy' : 'waiting_for_whatsapp_pairing',
+            whatsapp: ready ? 'connected' : 'awaiting_pairing'
+        }));
+        return;
+    }
+
+    if (req.url === '/') {
+        // La racine reste accessible pendant le pairage pour permettre d'ouvrir /pairing.
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({
-            status: 'healthy',
+            status: isWhatsAppConnected ? 'healthy' : 'awaiting_pairing',
             whatsapp: isWhatsAppConnected ? 'connected' : 'awaiting_pairing'
         }));
         return;
