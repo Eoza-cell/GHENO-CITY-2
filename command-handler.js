@@ -46,7 +46,39 @@ function getJid(message) {
 }
 
 
+const { rollAndApplyFamily } = require('./family-system');
+
 const commands = new Map();
+
+
+// Tirage de lignée : une seule attribution par personnage, avec bonus persistants.
+commands.set('famille', async (sock, message) => {
+  const jid = getJid(message);
+  const replyJid = message.key.remoteJid;
+  const player = await Player.findOne({ where: { whatsappId: jid } });
+  if (!player) return sock.sendMessage(replyJid, { text: "Commence d'abord avec /start." });
+
+  if (player.family && player.family !== 'Aucune') {
+    const { FAMILIES } = require('./family-system');
+    const existing = FAMILIES.find(f => f.name === player.family);
+    const detail = existing
+      ? `\n\n✦ Héritage : ${existing.gift}\n✦ Effet : ${existing.effect}\n✦ Rareté : ${existing.rarity}`
+      : '';
+    return sock.sendMessage(replyJid, { text: `👪 *LIGNÉE : ${player.family}*${detail}\n\nCette lignée est déjà attribuée à ton personnage. Elle ne peut pas être relancée.` });
+  }
+
+  const result = await rollAndApplyFamily(player);
+  if (result.alreadyAssigned) return sock.sendMessage(replyJid, { text: 'Une lignée est déjà enregistrée.' });
+  const { family } = result;
+  const bonusText = Object.entries(family.bonus)
+    .map(([stat, amount]) => `• ${stat === 'health' ? 'PV max' : stat === 'mana' ? 'PM max' : stat.toUpperCase()} +${amount}`)
+    .join('\n');
+  await sock.sendMessage(replyJid, {
+    image: result.wheel,
+    caption: `🎡 *LA ROUE DES LIGNÉES D'AETHERIS*\n\nLa roue s'arrête sur…\n✨ *${family.name.toUpperCase()}* ✨\nRareté : *${family.rarity}*\n\n✦ Don : *${family.gift}*\n✦ Héritage : ${family.effect}\n\n*Bonus permanents*\n${bonusText}\n\n🍀 Ta chance initiale a légèrement influencé les probabilités. Le tirage est aléatoire et définitif.`
+  });
+});
+commands.set('lineage', commands.get('famille'));
 
 // Catalogue des créatures connues.
 
