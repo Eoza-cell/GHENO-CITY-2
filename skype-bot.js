@@ -331,11 +331,14 @@ async function connectToWhatsApp() {
     let pairingRetryCount = 0;
     let socketClosedDuringPairing = false;
 
-    const schedulePairingRequest = (waitMs = 1000) => {
+    const schedulePairingRequest = (waitMs = 4000) => {
         if (pairingCheckScheduled || pairingRequested || socketClosedDuringPairing) return;
         pairingCheckScheduled = true;
         setTimeout(() => {
             pairingCheckScheduled = false;
+            // Le handshake WhatsApp doit être stabilisé avant la demande du code.
+            // Si le socket s'est fermé entre-temps, ne pas envoyer une requête obsolète.
+            if (socketClosedDuringPairing || isWhatsAppConnected || sock.authState.creds.registered) return;
             requestAndShowCode();
         }, waitMs);
     };
@@ -390,8 +393,9 @@ async function connectToWhatsApp() {
         }
         if (update.connection === 'connecting' && !sock.authState.creds.registered) {
             console.log('[AUTH] Socket en cours de connexion. Demande du code après le délai de stabilisation Baileys.');
-            // En mode pairing-code, l'événement QR n'est pas garanti : attendre le handshake initial.
-            schedulePairingRequest(1500);
+            // En mode pairing-code, l'événement QR n'est pas garanti.
+            // Laisser 4 secondes au handshake avant de demander le code.
+            schedulePairingRequest(4000);
         }
         if (update.connection === 'open') {
             if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
