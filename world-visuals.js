@@ -140,64 +140,106 @@ function sceneHudSvg(width, height, player, npc) {
 
 async function buildSceneVisual({ player, npcs = [] }) {
   const background = findBackground(player);
-  const featuredNpc = chooseFeaturedNpc(npcs);
+  const candidates = npcs.filter(n => n && (n.imageUrl || getNpcPortrait(n))).slice(0, 3);
+  const featuredNpc = candidates[0] || chooseFeaturedNpc(npcs);
   if (!background && !featuredNpc) return null;
 
-  const npcKey = featuredNpc ? 'npc:' + (featuredNpc.id || featuredNpc.name) : 'no-npc';
+  const npcKey = candidates.map(n => n.id || n.name).join(',') || (featuredNpc ? String(featuredNpc.id || featuredNpc.name) : 'none');
   const outfitName = player.equippedOutfit || 'base-outfit';
-  const visualKey = (background ? background.key : 'no-bg') + '|' + npcKey + '|outfit:' + outfitName;
+  const visualKey = (background ? background.key : 'no-bg') + '|npcs:' + npcKey + '|outfit:' + outfitName;
 
   try {
     const backgroundBuffer = background ? await fs.promises.readFile(background.file) : null;
-    let npcBuffer = null;
-    if (featuredNpc) {
-      const portraitSources = [featuredNpc.imageUrl, getNpcPortrait(featuredNpc)].filter(Boolean);
-      for (const source of [...new Set(portraitSources)]) {
-        npcBuffer = await readVisual(source);
-        if (npcBuffer) break;
+    const base = backgroundBuffer || await readVisual(featuredNpc.imageUrl || getNpcPortrait(featuredNpc));
+    if (!base) return null;
+    const meta = await sharp(base).metadata();
+    const width = meta.width || 1280;
+    const height = meta.height || 720;
+    const overlays = [];
+
+    // Les PNG avec canal alpha sont traités comme des sprites : on conserve
+    // leur transparence, leur silhouette et leur ratio, puis on les ancre au sol.
+    const spriteCandidates = candidates.length ? candidates : (featuredNpc ? [featuredNpc] : []);
+    const sprites = [];
+    for (const npc of spriteCandidates) {
+      const sources = [npc.imageUrl, getNpcPortrait(npc)].filter(Boolean);
+      let buffer = null;
+      for (const source of [...new Set(sources)]) {
+        buffer = await readVisual(source);
+        if (buffer) break;
       }
+      if (!buffer) continue;
+      const spriteMeta = await sharp(buffer).metadata();
+      if (!spriteMeta.hasAlpha) {
+        if (!sprites.length) sprites.push({ buffer, transparent: false, npc });
+        continue;
+      }
+      sprites.push({ buffer, transparent: true, npc });
     }
 
-    if (backgroundBuffer && npcBuffer) {
-      const meta = await sharp(backgroundBuffer).metadata();
-      const width = meta.width || 1280;
-      const height = meta.height || 720;
-      const portrait = await sharp(npcBuffer)
-        .resize({ width: Math.round(width * 0.52), height: Math.round(height * 0.88), fit: 'contain', withoutEnlargement: true })
-        .png().toBuffer();
-
-      const composed = await sharp(backgroundBuffer)
-        .resize(width, height, { fit: 'cover' })
-        .composite([
-          { input: portrait, gravity: 'southeast' },
-          { input: sceneHudSvg(width, height, player, featuredNpc), top: 0, left: 0 }
-        ])
-        .jpeg({ quality: 88 }).toBuffer();
-
-      return {
-        buffer: composed,
-        key: visualKey,
-        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n👤 *' + featuredNpc.name + '* est présent dans cette scène.\n👗 *Style de ' + player.name + ' :* ' + outfitName
-      };
+    const transparentSprites = sprites.filter(s => s.transparent).slice(0, 3);
+    if (transparentSprites.length) {
+      const slotWidth = Math.round(width * 0.29);
+      const slotHeight = Math.round(height * 0.78);
+      const gap = Math.round(width * 0.025);
+      const totalWidth = transparentSprites.length * slotWidth + (transparentSprites.length - 1) * gap;
+      const startLeft = Math.max(0, Math.round((width - totalWidth) / 2));
+      for (let i = 0; i < transparentSprites.length; i++) {
+        const sprite = await sharp(transparentSprites[i].buffer)
+          .ensureAlpha()
+          .resize({
+            width: slotWidth,
+            height: slotHeight,
+            fit: 'contain',
+            background: { r: 0, g: 0, b: 0, alpha: 0 },
+            withoutEnlargement: true
+          })
+          .png()
+          .toBuffer();
+        overlays.push({
+          input: sprite,
+          left: startLeft + i * (slotWidth + gap),
+          top: height - slotHeight
+        });
+      }
+    } else if (sprites.length) {
+      // Repli prudent pour les portraits opaques : un seul portrait, sans
+      // prétendre détourer artificiellement un fond qui n'est pas transparent.
+      const portrait = await sharp(sprites[0].buffer)
+        .resize({
+          width: Math.round(width * 0.42),
+          height: Math.round(height * 0.82),
+          fit: 'contain',
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+          withoutEnlargement: true
+        })
+        .png()
+        .toBuffer();
+      overlays.push({ input: portrait, gravity: 'southeast' });
     }
 
     if (backgroundBuffer) {
+      overlays.push({ input: sceneHudSvg(width, height, player, featuredNpc), top: 0, left: 0 });
+      const composed = await sharp(backgroundBuffer)
+        .resize(width, height, { fit: 'cover' })
+        .composite(overlays)
+        .jpeg({ quality: 90 })
+        .toBuffer();
       return {
-        buffer: await sharp(backgroundBuffer).resize(1280, 720, { fit: 'cover' })
-          .composite([{ input: sceneHudSvg(1280, 720, player, null), top: 0, left: 0 }])
-          .jpeg({ quality: 88 }).toBuffer(),
+        buffer: composed,
         key: visualKey,
-        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n👗 *Style :* ' + outfitName
+        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n' +
+          (sprites.length ? '👥 *Présences dans la scène :* ' + sprites.map(s => s.npc.name).join(', ') + '\n' : '') +
+          '👗 *Style de ' + player.name + ' :* ' + outfitName
       };
     }
 
-    if (npcBuffer) {
-      return {
-        buffer: npcBuffer,
-        key: visualKey,
-        caption: '👤 *' + featuredNpc.name + '* — ' + (featuredNpc.role || 'PNJ')
-      };
-    }
+    return {
+      buffer: await sharp(base).resize(1280, 720, { fit: 'contain' }).jpeg({ quality: 88 }).toBuffer(),
+      key: visualKey,
+      caption: '👤 *' + (featuredNpc?.name || 'Scène') + '* — ' + (featuredNpc?.role || 'Présence') +
+        '\n📍 *' + player.location + ' — ' + player.subLocation + '*'
+    };
   } catch (error) {
     console.error('[WORLD VISUAL] Impossible de construire le visuel:', error.message);
   }
