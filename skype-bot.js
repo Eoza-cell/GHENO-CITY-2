@@ -361,7 +361,7 @@ async function connectToWhatsApp() {
             const code = await sock.requestPairingCode(phoneNumber);
             const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
             currentPairingCode = formattedCode;
-            console.log(`[PAIRING_CODE] ${formattedCode}`);
+            console.error(`[PAIRING_CODE][RENDER-IMPORTANT] ${formattedCode}`);
             console.log('[AUTH] WhatsApp > Appareils connectés > Lier avec un numéro de téléphone.');
         } catch (err) {
             pairingRequested = false;
