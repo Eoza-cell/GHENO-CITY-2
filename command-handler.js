@@ -26,6 +26,7 @@ const { sendWithImage, shouldNotifyPlayer } = require('./message-handler');
 const referee = require('./referee-logic');
 const { generateRegistrationPanel, generateTacticalStatus, generateMenuPanel, generateArchivePanel } = require('./atr-interface');
 const { pickFamily, renderWheel } = require('./family-wheel');
+const civilization = require('./civilization-systems');
 
 /**
  * Determines the correct JID (Jabber ID) for the sender of a message.
@@ -145,6 +146,56 @@ commands.set('famille', async (sock, message) => {
   await sock.sendMessage(replyJid, { image: wheel, caption });
 });
 commands.set('roue', commands.get('famille'));
+
+commands.set('societe', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const citizen = await civilization.getCitizen(player);
+  const realm = await civilization.realmSummary(citizen.realm);
+  await sock.sendMessage(message.key.remoteJid, { text: '🌐 *SOCIÉTÉ ET CIVILISATION*\n\n' + realm + '\n\n' + civilization.socialSummary(citizen) + '\n\nCommandes : /economie, /noblesse, /politique, /royaume_demon, /puissance, /temps.' });
+});
+commands.set('economie', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.economicSummary(player) + '\n\n/entreprise <nom> — créer une activité\n/travailler — effectuer un service rémunéré\n/bank — consulter ta banque.' });
+});
+commands.set('entreprise', async (sock, message, args) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.registerBusiness(player, (args || []).join(' ')) });
+});
+commands.set('travailler', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.workShift(player) });
+});
+commands.set('noblesse', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.nobilitySummary(player) });
+});
+commands.set('politique', async (sock, message, args) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const result = await civilization.changePolicy(player, (args || []).join(' '));
+  await sock.sendMessage(message.key.remoteJid, { text: '🏛️ *ASSEMBLÉE DU ROYAUME*\n' + result });
+});
+commands.set('royaume_demon', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.demonSummary(player) });
+});
+commands.set('puissance', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const citizen = await civilization.getCitizen(player);
+  await citizen.update({ powerTier: civilization.powerTier(player) });
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.powerSummary(player) });
+});
+commands.set('temps', async (sock, message) => {
+  await sock.sendMessage(message.key.remoteJid, { text: await civilization.timeSummary() });
+});
+commands.set('royaume', commands.get('societe'));
 
 commands.set('world', async (sock, message) => {
   const data = await require('./world-engine').snapshot();
