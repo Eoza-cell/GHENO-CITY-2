@@ -293,36 +293,35 @@ async function connectToWhatsApp() {
     }
   });
 
-  if (!sock.authState.creds.registered) {
-    // QR-only pairing: avoid requestPairingCode(), which repeatedly expires
-    // with "QR refs attempts ended" on this deployment.
-    if (pairingLogInterval) {
-      clearInterval(pairingLogInterval);
-      pairingLogInterval = null;
-    }
-    currentPairingCode = null;
-    currentQrCode = null;
-
-    sock.ev.on('connection.update', (update) => {
-      if (update.connection === 'close') {
-        currentQrCode = null;
-        console.warn('[AUTH-QR] Connexion interrompue ; QR précédent invalidé.');
-      }
-
-      if (update.qr) {
-        currentQrCode = update.qr;
-        console.error('[AUTH-QR] QR WhatsApp généré. Ouvre /pairing et scanne-le rapidement.');
-      }
-
-      if (update.connection === 'open') {
-        currentQrCode = null;
-        currentPairingCode = null;
-        console.log('[AUTH-QR] Pairage terminé ; session WhatsApp ouverte.');
-      }
-    });
-
-    console.log('[AUTH-QR] Mode QR activé : attente du QR WhatsApp. Aucun code numérique ne sera demandé.');
+  // Toujours écouter les QR, même si le snapshot indique registered=true.
+  // Une session peut conserver ce marqueur alors que WhatsApp redemande un pairage.
+  // Le listener conditionnel précédent ignorait alors update.qr et la page restait vide.
+  if (pairingLogInterval) {
+    clearInterval(pairingLogInterval);
+    pairingLogInterval = null;
   }
+  currentPairingCode = null;
+  currentQrCode = null;
+
+  sock.ev.on('connection.update', (update) => {
+    if (update.connection === 'close') {
+      currentQrCode = null;
+      console.warn('[AUTH-QR] Connexion interrompue ; QR précédent invalidé.');
+    }
+
+    if (update.qr) {
+      currentQrCode = update.qr;
+      console.error('[AUTH-QR] QR WhatsApp généré et mémorisé pour /pairing.');
+    }
+
+    if (update.connection === 'open') {
+      currentQrCode = null;
+      currentPairingCode = null;
+      console.log('[AUTH-QR] Session WhatsApp ouverte.');
+    }
+  });
+
+  console.log(`[AUTH-QR] Écouteur QR actif (credentials.registered=${Boolean(sock.authState.creds.registered)}).`);
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect } = update;
