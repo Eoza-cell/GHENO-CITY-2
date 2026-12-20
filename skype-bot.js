@@ -9,7 +9,7 @@ require('./rag-preload');
 
 const http = require('http');
 const crypto = require('crypto');
-const { jidNormalizedUser, delay, downloadMediaMessage, makeWASocket, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
+// Baileys v7 is ESM-only; its API is loaded asynchronously inside connectToWhatsApp().
 const pino = require('pino');
 const QRCode = require('qrcode');
 const fs = require('fs');
@@ -239,6 +239,7 @@ server.listen(PORT, () => {
 const messageQueue = new PQueue({ concurrency: 5 });
 
 async function connectToWhatsApp() {
+  const { jidNormalizedUser, downloadMediaMessage, makeWASocket, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = await import('@whiskeysockets/baileys');
   const socketState = activeSocket?.ws?.readyState;
   // WebSocket CONNECTING (0) et OPEN (1) : ne jamais créer un second socket.
   if (isWhatsAppConnected || connectionStarting || socketState === 0 || socketState === 1) {
