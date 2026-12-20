@@ -179,8 +179,8 @@ const server = http.createServer(async (req, res) => {
                         </div>
                     ` : `
                         <div style="padding: 20px;">
-                            <p style="font-size: 20px;">⏳ Génération du code en cours...</p>
-                            <p style="color: #aebac1;">Si rien n'apparaît après 1 minute, vérifiez le numéro de téléphone dans vos variables d'environnement.</p>
+                            <p style="font-size: 20px;">⏳ Génération du QR WhatsApp en cours...</p>
+                            <p style="color: #aebac1;">Si le QR n'apparaît pas, consulte les logs Render pour le diagnostic.</p>
                         </div>
                     `}
                     ${qrMarkup}
@@ -320,100 +320,34 @@ async function connectToWhatsApp() {
   });
 
   if (!sock.authState.creds.registered) {
-    const phoneNumber = process.env.PHONE_NUMBER?.replace(/[^0-9]/g, '');
-    console.log(`[AUTH] État de registration : non-enregistré. Numéro cible : ${phoneNumber}`);
-
-    if (!phoneNumber) {
-      console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-      console.error("!!! ERREUR : Le numéro de téléphone n'est pas configuré.   !!!");
-      console.error("!!! Définissez la variable d'environnement PHONE_NUMBER.   !!!");
-      console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-      process.exit(1);
+    // QR-only pairing: avoid requestPairingCode(), which repeatedly expires
+    // with "QR refs attempts ended" on this deployment.
+    if (pairingLogInterval) {
+      clearInterval(pairingLogInterval);
+      pairingLogInterval = null;
     }
+    currentPairingCode = null;
+    currentQrCode = null;
 
-    let pairingRequested = false;
-    let pairingCheckScheduled = false;
-    let pairingRetryCount = 0;
-    let socketClosedDuringPairing = false;
+    sock.ev.on('connection.update', (update) => {
+      if (update.connection === 'close') {
+        currentQrCode = null;
+        console.warn('[AUTH-QR] Connexion interrompue ; QR précédent invalidé.');
+      }
 
-    const schedulePairingRequest = (waitMs = 4000) => {
-        if (pairingCheckScheduled || pairingRequested || socketClosedDuringPairing) return;
-        pairingCheckScheduled = true;
-        setTimeout(() => {
-            pairingCheckScheduled = false;
-            // Le handshake WhatsApp doit être stabilisé avant la demande du code.
-            // Si le socket s'est fermé entre-temps, ne pas envoyer une requête obsolète.
-            if (socketClosedDuringPairing || isWhatsAppConnected || sock.authState.creds.registered) return;
-            requestAndShowCode();
-        }, waitMs);
-    };
+      if (update.qr) {
+        currentQrCode = update.qr;
+        console.error('[AUTH-QR] QR WhatsApp généré. Ouvre /pairing et scanne-le rapidement.');
+      }
 
-    const requestAndShowCode = async () => {
-        if (pairingRequested || isWhatsAppConnected || sock.authState.creds.registered || socketClosedDuringPairing) return;
-
-        // Baileys 6.7.24 ne publie pas toujours sock.ws :
-        // readyState peut rester indisponible même après le handshake.
-        // La demande est déclenchée depuis connection.update, sans dépendre
-        // d'une propriété interne du socket.
-        pairingRequested = true;
-        try {
-            console.log(`[AUTH] WebSocket prêt. Demande du code de pairage pour ${phoneNumber} (tentative ${pairingRetryCount + 1}).`);
-            const code = await sock.requestPairingCode(phoneNumber);
-            const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
-            currentPairingCode = formattedCode;
-            console.error(`[PAIRING_CODE][RENDER-IMPORTANT] ${formattedCode}`);
-            console.log('[AUTH] WhatsApp > Appareils connectés > Lier avec un numéro de téléphone.');
-        } catch (err) {
-            pairingRequested = false;
-            pairingRetryCount++;
-            console.error('[AUTH] Échec demande code pairing:', err?.message || err);
-
-            if (pairingRetryCount < 4 && !socketClosedDuringPairing) {
-                console.log('[AUTH] Nouvelle tentative automatique dans 5 secondes...');
-                schedulePairingRequest(5000);
-            }
-        }
-    };
-
-    if (pairingLogInterval) clearInterval(pairingLogInterval);
-    pairingLogInterval = setInterval(() => {
-        if (currentPairingCode) {
-            console.log(`[PAIRING_CODE] ${currentPairingCode}`);
-        } else if (!isWhatsAppConnected) {
-            console.warn('[AUTH] En attente de génération du code pairing...');
-        }
-    }, 20000);
-
-    sock.ev.on('connection.update', async (update) => {
-        if (update.connection === 'close') {
-            socketClosedDuringPairing = true;
-            if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
-            currentPairingCode = null;
-            currentQrCode = null;
-            console.warn('[AUTH] Connexion interrompue : ancien code effacé, un nouveau sera demandé après reconnexion.');
-        }
-        if (update.qr) {
-            currentQrCode = update.qr;
-            if (!sock.authState.creds.registered) await requestAndShowCode();
-        }
-        if (update.connection === 'connecting' && !sock.authState.creds.registered) {
-            console.log('[AUTH] Socket en cours de connexion. Demande du code après le délai de stabilisation Baileys.');
-            // En mode pairing-code, l'événement QR n'est pas garanti.
-            // Laisser 4 secondes au handshake avant de demander le code.
-            schedulePairingRequest(4000);
-        }
-        if (update.connection === 'open') {
-            if (pairingLogInterval) { clearInterval(pairingLogInterval); pairingLogInterval = null; }
-            socketClosedDuringPairing = false;
-            currentPairingCode = null;
-            currentQrCode = null;
-        }
+      if (update.connection === 'open') {
+        currentQrCode = null;
+        currentPairingCode = null;
+        console.log('[AUTH-QR] Pairage terminé ; session WhatsApp ouverte.');
+      }
     });
 
-    // La documentation Baileys recommande d'attendre l'événement "qr".
-    // Cet événement confirme que la connexion initiale est prête pour le pairage.
-    // requestAndShowCode() est appelé uniquement depuis le gestionnaire update.qr.
-    console.log('[AUTH] Demande de code armée : attente de l’événement qr.');
+    console.log('[AUTH-QR] Mode QR activé : attente du QR WhatsApp. Aucun code numérique ne sera demandé.');
   }
 
   sock.ev.on('connection.update', async (update) => {
