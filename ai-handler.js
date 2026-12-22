@@ -116,7 +116,7 @@ function normalizeSceneText(value = '') {
 async function resolveExplicitDestination(player, actionText) {
     const raw = String(actionText || '').trim();
     const text = normalizeSceneText(raw);
-    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige dans|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours(?: a vitesse maximale| a toute vitesse| a pleine vitesse| rapidement| vite)? vers|je sprinte vers|je sprint vers|je vais en|je pars en|je me rends en|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
+    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige dans|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours(?: a vitesse maximale| a toute vitesse| a pleine vitesse| rapidement| vite)? vers|je sprinte vers|je sprint vers|je vais en|je pars en|je pars au|je pars aux|je pars a|je pars dans|je me rends en|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
     const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre)\b/.test(text) &&
         /\b(a l interieur|dans|dedans)\b/.test(text);
 
@@ -721,6 +721,10 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   if (!isPassiveTick) {
       try {
           const destination = await resolveExplicitDestination(player, rawActionText);
+          const looksLikeMovement = /\b(je pars|je vais|je me dirige|je me rends|je marche|je cours|je sprinte|je quitte|je rejoins|je prends la direction)\b/.test(normalizedSceneText(rawActionText));
+          if (!destination && looksLikeMovement) {
+              console.warn('[SCENE STATE] Movement intent not resolved; keeping official position:', player.name, player.location, player.zone, player.subLocation, 'action=', rawActionText.slice(0, 180));
+          }
           if (destination && destination.subLocation) {
               const changed = destination.location !== player.location ||
                   destination.zone !== player.zone ||
