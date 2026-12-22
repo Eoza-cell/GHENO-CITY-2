@@ -37,19 +37,22 @@ function shell(title, subtitle, body) {
 }
 
 async function generateRegistrationPanel(step, data={}) {
-  const steps = ['IDENTITÉ','PROFIL','ÂGE','APPARENCE','VALIDATION'];
-  const current = Math.max(0, Math.min(4, Number(step)||0));
+  const steps = ['IDENTITÉ','PROFIL','ÂGE','ORIGINE','RACE','AFFINITÉ','APPARENCE','VALIDATION'];
+  const current = Math.max(0, Math.min(7, Number(step)||0));
   let stepSvg = steps.map((s,i)=>{
-    const x=90+i*220, active=i===current, done=i<current;
-    return `<rect x="${x}" y="168" width="190" height="46" rx="8" fill="${active?'#12344b':done?'#153326':'#0b111a'}" stroke="${active?'#33c7ff':done?'#55e88b':'#243447'}"/><text x="${x+95}" y="198" text-anchor="middle" fill="${active?'#dff7ff':done?'#9ff5bf':'#64748b'}" font-size="16" font-family="Arial" font-weight="700">${i+1}. ${s}</text>`;
+    const x=90+(i%4)*290, y=168+Math.floor(i/4)*62, active=i===current, done=i<current;
+    return `<rect x="${x}" y="${y}" width="250" height="46" rx="8" fill="${active?'#12344b':done?'#153326':'#0b111a'}" stroke="${active?'#33c7ff':done?'#55e88b':'#243447'}"/><text x="${x+125}" y="${y+30}" text-anchor="middle" fill="${active?'#dff7ff':done?'#9ff5bf':'#64748b'}" font-size="16" font-family="Arial" font-weight="700">${i+1}. ${s}</text>`;
   }).join('');
 
   const prompts=[
     ['CHOISIS TON NOM','Entre un nom de 3 à 20 caractères.'],
     ['IDENTITÉ DU PERSONNAGE','Indique le genre/identité que tu souhaites pour ton personnage.'],
-    ['ÂGE DU PERSONNAGE','Entre un âge entre 1 et 149.'],
-    ['APPARENCE & STYLE','Décris les cheveux, yeux, silhouette, style et détails visuels.'],
-    ['PERSONNAGE CRÉÉ','Ton identité est maintenant enregistrée dans la matrice.']
+    ['ÂGE DU PERSONNAGE','Entre un âge entre 13 et 120.'],
+    ['TON ORIGINE','Choisis un royaume, une cité ou une région.'],
+    ['TA RACE','Humain • Elfe • Nain • Homme-bête • Démon • Esprit • Dragon'],
+    ['AFFINITÉ INITIALE','Feu • Eau • Vent • Terre • Foudre • Lumière • Ombre • Nature • Éther'],
+    ['APPARENCE & STYLE','Décris cheveux, yeux, vêtements, signes distinctifs et aura.'],
+    ['PERSONNAGE CRÉÉ','Ton identité est enregistrée dans la Matrice.']
   ];
   const [headline,desc]=prompts[current];
   const body=`
