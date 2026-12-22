@@ -304,7 +304,9 @@ async function tickWorld(){
  for(const f of factions){
    const income=Math.max(5,Math.round(f.influence*.15));
    const treasury=Math.max(0,f.treasury+income-Math.round(f.military*.08));
-   const legitimacy=Math.max(0,Math.min(100,f.legitimacy+(treasury>f.treasury?0.1:-0.1)));
+   // WorldFaction.legitimacy is an INTEGER column in PostgreSQL.
+  // Keep the slow drift but persist only whole numbers to avoid invalid input such as 78.1.
+  const legitimacy=Math.max(0,Math.min(100,Math.round(Number(f.legitimacy||0)+(treasury>f.treasury?0.1:-0.1))));
    await f.update({treasury,legitimacy});
  }
  await Event.update({status:'resolved'},{where:{status:'active',endsAt:{[Op.lt]:now}}});
