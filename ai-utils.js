@@ -85,6 +85,69 @@ function isValidAIResponse(input) {
 
 
 /**
+ * Cohere Chat API v2 — fournisseur principal de narration RP.
+ * Configure COHERE_API_KEY dans les variables d'environnement Render.
+ */
+async function callCohere(system, prompt, options = {}) {
+    const apiKey = process.env.COHERE_API_KEY;
+    if (!apiKey) {
+        console.warn('[AI] COHERE_API_KEY absente ; Cohere désactivé.');
+        return null;
+    }
+
+    const model = options.cohereModel || process.env.COHERE_MODEL || 'command-a-plus-05-2026';
+    const timeoutMs = Math.max(5000, Number.parseInt(process.env.COHERE_TIMEOUT_MS || '10000', 10));
+    const maxTokens = Math.min(4096, Math.max(256, Number.parseInt(
+        options.maxOutputTokens || process.env.COHERE_MAX_TOKENS || '4096', 10
+    )));
+
+    try {
+        console.log('[AI] Cohere Chat v2 → ' + model);
+        const response = await axios.post(
+            'https://api.cohere.com/v2/chat',
+            {
+                model,
+                stream: false,
+                messages: [
+                    { role: 'system', content: String(system || 'Tu es le maître du jeu RP ATR.') },
+                    { role: 'user', content: String(prompt || '') }
+                ],
+                max_tokens: maxTokens,
+                temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.8
+            },
+            {
+                headers: {
+                    'Authorization': 'Bearer ' + apiKey,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Client-Name': 'AFTER-THE-REBIRTH'
+                },
+                timeout: timeoutMs
+            }
+        );
+
+        const blocks = response.data?.message?.content;
+        const content = Array.isArray(blocks)
+            ? blocks.filter(block => block?.type === 'text' && typeof block.text === 'string')
+                .map(block => block.text).join('').trim()
+            : '';
+        if (isValidAIResponse(content)) {
+            console.log('[AI] Réponse reçue via Cohere (' + model + ').');
+            return content;
+        }
+
+        console.warn('[AI] Cohere a renvoyé une réponse vide/invalide.');
+        return null;
+    } catch (error) {
+        const detail = error.response?.data?.message ||
+            error.response?.data?.error?.message ||
+            error.response?.data;
+        console.warn('[AI] Cohere indisponible:', typeof detail === 'string' ? detail : error.message);
+        return null;
+    }
+}
+
+/**
  * NVIDIA NIM — OpenAI-compatible chat completions endpoint.
  * Configure NVIDIA_API_KEY in the hosting provider's environment.
  */
@@ -293,16 +356,20 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
             'chars; continuité de scène préservée:', Boolean(continuityBlock));
     }
 
-    // Gemini 3.8 Flash is the primary narrator for all RP actions.
-    // Flash-Lite is the secondary Gemini model; other providers are fallbacks.
+    // Cohere Command A+ est le narrateur principal ; les autres fournisseurs
+    // restent disponibles en secours sans modifier le contexte RP.
+    const cohereResult = await callCohere(system, prompt, options);
+    if (isValidAIResponse(cohereResult)) return cohereResult;
+
+    console.warn('[AI] Cohere indisponible ; bascule vers Gemini Flash.');
     const geminiResult = await callGemini(system, prompt, options);
     if (isValidAIResponse(geminiResult)) return geminiResult;
 
-    console.warn('[AI] Gemini Flash indisponible ; bascule vers NVIDIA NIM.');
+    console.warn('[AI] Cohere et Gemini indisponibles ; bascule vers NVIDIA NIM.');
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
-    console.warn('[AI] Gemini et NVIDIA indisponibles ; bascule vers Puter.js.');
+    console.warn('[AI] Cohere, Gemini et NVIDIA indisponibles ; bascule vers Puter.js.');
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
@@ -376,6 +443,7 @@ const call9Router = async () => null;
 
 module.exports = {
     callAI,
+    callCohere,
     callNvidia,
     callGemini,
     callPuter,
