@@ -64,7 +64,7 @@ async function generateRegistrationPanel(step, data={}) {
   <rect x="140" y="480" width="900" height="2" fill="#20354a"/>
   <text x="140" y="525" fill="#7f9ab3" font-size="19" font-family="Arial">HÉRITIER : ${esc(data.name || 'NON DÉFINI')}</text>
   `;
-  return render(shell('AFTER THE REBIRTH', 'MATRICE D’INCARNATION • ÉTAPE '+(current+1)+'/5', body));
+  return render(shell('AFTER THE REBIRTH', 'MATRICE D’INCARNATION • ÉTAPE '+(current+1)+'/8', body));
 }
 
 async function generateTacticalStatus(player, equipped={}) {
