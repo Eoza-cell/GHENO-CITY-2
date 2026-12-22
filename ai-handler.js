@@ -1153,6 +1153,21 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
                   '',
                   '❖ ═════════════════════════════════ ❖'
               ].join('\n');
+              // Persist deterministic MJ replies exactly like model-generated scene turns.
+              // Without this boundary, the next player action can be aggregated with
+              // older actions and the narrator may restart the scene from stale context.
+              try {
+                  await RPMessage.create({
+                      senderJid: null,
+                      senderName: 'ATR MJ',
+                      content: directReply,
+                      location: player.location,
+                      subLocation: player.subLocation
+                  });
+                  console.log('[QUEST SCENE] Canonical captain dialogue persisted as the latest MJ scene boundary.');
+              } catch (persistError) {
+                  console.error('[QUEST SCENE] Failed to persist captain dialogue:', persistError.message);
+              }
               console.log('[QUEST SCENE] Deterministic captain dialogue served; AI bypassed for mission entry.');
               await sock.sendMessage(jid, { text: directReply });
               return;
