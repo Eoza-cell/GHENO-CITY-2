@@ -685,7 +685,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     // Execute every quest marker emitted by the narrator. Previously these
     // markers were stripped from the response but never applied to PlayerQuest,
     // which made active missions appear permanently stuck.
-    const questActionRegex = /\\[\\s*(START_MULTIPLAYER_QUEST|START_QUEST|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\\s*:\\s*([^\\]]+)\\]/gi;
+    const questActionRegex = /\[\s*(START_MULTIPLAYER_QUEST|START_QUEST|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\s*:\s*([^\]]+)\]/gi;
     let questActionMatch;
     while ((questActionMatch = questActionRegex.exec(text)) !== null) {
         const type = questActionMatch[1].toUpperCase();
