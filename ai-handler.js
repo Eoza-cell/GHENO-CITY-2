@@ -418,6 +418,13 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
         if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
     }
+    // 3.10) Rest is a persistent, location-validated action.
+    const restRegex = /\[\s*REST\s*\]/gi;
+    while ((match = restRegex.exec(text)) !== null) {
+        const result = await processActions(sock, jid, player, [{ type: 'rest', parameters: {} }], { narrative: '' }, nearbyPlayers);
+        if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
+        if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
+    }
     // 3.9) Training is limited and requires a registered training location.
     const trainRegex = /\[\s*TRAIN_STAT\s*:\s*(strength|agility|intelligence|defense|luck)\s*\]/gi;
     while ((match = trainRegex.exec(text)) !== null) {
@@ -739,19 +746,20 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
 
         if (!skill) {
-            // Dynamically create custom-invented skills/pacts so players actually learn them!
-            skill = await ModelSkill.create({
-                name: skillName,
-                description: `Une technique mystique unique de l'Interstice ou issue d'un pacte légendaire.`,
-                type: 'Unique',
-                manaCost: 15,
-                statBonuses: {}
-            });
+            feedbackList.push(`⚠️ La compétence « ${skillName} » n’existe pas dans le registre. Aucun apprentissage inventé.`);
+            continue;
         }
 
         if (skill) {
             const hasSkill = await targetPlayer.hasSkill(skill);
             if (!hasSkill) {
+                const learningCost = 5;
+                await targetPlayer.reload();
+                if (Number(targetPlayer.skillPoints || 0) < learningCost) {
+                    feedbackList.push(`⚠️ ${targetPlayer.name} doit avoir ${learningCost} points de compétence pour apprendre ${skill.name}.`);
+                    continue;
+                }
+                await targetPlayer.decrement('skillPoints', { by: learningCost });
                 await targetPlayer.addSkill(skill);
                 // Apply stat bonuses immediately
                 const bonuses = skill.statBonuses || {};
@@ -880,6 +888,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*NPC_TRADE\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*USE_ITEM\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*(?:EQUIP_ITEM|UNEQUIP_ITEM|TRAIN_STAT)\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*REST\s*\]/gi, '')
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
         .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
@@ -1939,7 +1948,7 @@ Quêtes Actives : ${questState}
 === COMMERCE ET ACTIONS ÉCONOMIQUES RÉELLES ===
 Catalogue d'objets connus : ${shopState || 'Aucun article disponible.'}
 Marchands réellement présents dans cette scène : ${npcs.filter(n => /marchand|marchande|commerc|vendeur|vendeuse|boutiquier|artisan|forgeron|apothicaire|herboriste/i.test(String(n.role || '') + ' ' + String(n.name || ''))).map(n => n.name + ' (' + n.role + ')').join(', ') || 'Aucun vendeur enregistré dans ce sous-lieu.'}
-Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ] ou [NPC_TRADE: sell | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ]. N'annonce jamais un achat comme réussi sans ce marqueur. Le système vérifie le marchand dans le sous-lieu officiel, l'article du catalogue et les Col disponibles. Aucun achat à distance, aucun objet gratuit et aucune transaction inventée. Pour consommer un objet réellement présent dans l'inventaire, utilise [USE_ITEM: NOM_EXACT_OBJET]. Le système retire l'objet et applique uniquement ses effets enregistrés ; ne prétends pas qu'un objet absent a été utilisé. Pour équiper un objet possédé et répertorié, utilise [EQUIP_ITEM: NOM_OBJET]. Pour retirer l'équipement d'un emplacement, utilise [UNEQUIP_ITEM: NOM_EMPLACEMENT]. Pour progresser par entraînement, utilise [TRAIN_STAT: strength|agility|intelligence|defense|luck] uniquement dans un lieu d'entraînement enregistré. N'invente jamais une réussite si le système refuse.
+Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ] ou [NPC_TRADE: sell | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ]. N'annonce jamais un achat comme réussi sans ce marqueur. Le système vérifie le marchand dans le sous-lieu officiel, l'article du catalogue et les Col disponibles. Aucun achat à distance, aucun objet gratuit et aucune transaction inventée. Pour consommer un objet réellement présent dans l'inventaire, utilise [USE_ITEM: NOM_EXACT_OBJET]. Le système retire l'objet et applique uniquement ses effets enregistrés ; ne prétends pas qu'un objet absent a été utilisé. Pour équiper un objet possédé et répertorié, utilise [EQUIP_ITEM: NOM_OBJET]. Pour retirer l'équipement d'un emplacement, utilise [UNEQUIP_ITEM: NOM_EMPLACEMENT]. Pour progresser par entraînement, utilise [TRAIN_STAT: strength|agility|intelligence|defense|luck] uniquement dans un lieu d'entraînement enregistré. N'invente jamais une réussite si le système refuse. Pour dormir ou te reposer, utilise [REST] seulement dans une chambre, auberge, maison, dortoir, campement ou refuge.
 
 === INDIVIDUALITÉ ET MÉMOIRE DES PNJ PRÉSENTS ===
 ${npcIndividualityBlock || 'Aucun profil individuel disponible.'}
@@ -1947,7 +1956,7 @@ ${npcIndividualityBlock || 'Aucun profil individuel disponible.'}
 === MONDE VIVANT PERSISTANT (RÉGIONS, LIEUX, FACTIONS, LOIS, ÉVÉNEMENTS) ===
 ${livingWorldContext || 'Données du monde momentanément indisponibles.'}
 
-=== MÉMOIRE PERSISTANTE UPSTASH (CONTINUITÉ NARRATIVE) ===
+=== MÉMOIRE PERSISTANTE POSTGRESQL (CONTINUITÉ NARRATIVE) ===
 Cette mémoire contient des événements VALIDÉS et persistants entre les redémarrages.
 - Utilise-la pour te souvenir des relations, promesses, événements et conséquences.
 - Elle ne remplace JAMAIS les statistiques, positions, inventaires ou quêtes fournis par la base officielle.
