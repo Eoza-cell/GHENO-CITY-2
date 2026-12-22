@@ -162,7 +162,7 @@ async function callNvidia(system, prompt, options = {}) {
         return null;
     }
 
-    const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+    const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
     const timeoutMs = Math.max(15000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '95000', 10));
     const maxTokens = Math.min(16384, Math.max(256, Number.parseInt(
         options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10
@@ -181,6 +181,7 @@ async function callNvidia(system, prompt, options = {}) {
                 temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 1,
                 top_p: 0.95,
                 max_tokens: maxTokens,
+                reasoning_budget: Math.min(maxTokens, Math.max(0, Number.parseInt(process.env.NVIDIA_REASONING_BUDGET || '8192', 10))),
                 stream: true,
                 seed: 42,
                 chat_template_kwargs: { enable_thinking: true }
