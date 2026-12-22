@@ -1369,13 +1369,19 @@ async function setupDatabase() {
             defaults: npc
         });
         if (!created) {
+            // Refresh every scene/quest identity field on existing records too.
+            // Older rows were created before Roderic became the canonical quest giver;
+            // leaving questGiver=false made the scene filter silently omit him.
             await npcInstance.update({
                 role: npc.role,
                 description: npc.description,
+                personality: npc.personality || npcInstance.personality,
                 location: npc.location,
+                zone: npc.zone || 'Centre-ville',
                 subLocation: npc.subLocation,
                 powerLevel: npc.powerLevel,
                 specialty: npc.specialty,
+                questGiver: Boolean(npc.questGiver),
                 imageUrl: npc.imageUrl
             });
         }
