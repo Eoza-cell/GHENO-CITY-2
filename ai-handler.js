@@ -901,10 +901,17 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   }
 
   // Scene Logic: Detect players in the same sub-location (Immediate view)
+  // Legacy RPMessage rows created before zone persistence may have zone=NULL.
+  // In ATR, NULL zone means the default zone, so keep those messages in the same
+  // scene history instead of losing the previous MJ turn and restarting the scene.
+  const currentZone = player.zone || 'Centre-ville';
   const sceneFilter = {
       location: player.location,
-      zone: player.zone || 'Centre-ville',
-      subLocation: player.subLocation
+      subLocation: player.subLocation,
+      [Op.or]: [
+          { zone: currentZone },
+          { zone: null }
+      ]
   };
 
   const nearbyPlayers = await Player.findAll({
