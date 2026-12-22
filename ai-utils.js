@@ -149,13 +149,13 @@ async function callNvidia(system, prompt, options = {}) {
 
 /** Google Gemini API free Flash models. Configure Render variable G-API-KEY. */
 async function callGemini(system, prompt, options = {}) {
-    const apiKey = process.env['G-API-KEY'];
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env['G-API-KEY'];
     if (!apiKey) {
         console.warn('[AI] Variable G-API-KEY absente ; Gemini API désactivée.');
         return null;
     }
 
-    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.8-flash')
+    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.7-flash')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : configuredModels;
     const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '12000', 10));
@@ -276,21 +276,22 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
         ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
         : rawPrompt;
 
-    // NVIDIA NIM is the primary narration engine; existing providers remain fallbacks.
+    // Gemini API is the primary RP narrator; Puter.js is the first automatic fallback.
+    const geminiResult = await callGemini(system, prompt, options);
+    if (isValidAIResponse(geminiResult)) return geminiResult;
+
+    console.warn('[AI] Gemini indisponible ; bascule vers Puter.js.');
+    const puterResult = await callPuter(system, prompt, options);
+    if (isValidAIResponse(puterResult)) return puterResult;
+
+    // Secondary emergency providers remain available if both requested AIs fail.
+    console.warn('[AI] Gemini et Puter indisponibles ; bascule vers NVIDIA NIM.');
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
     console.warn('[AI] NVIDIA indisponible ; bascule vers GPT-OSS.');
     const gptossResult = await callGPTOSS(system, prompt, options);
     if (isValidAIResponse(gptossResult)) return gptossResult;
-
-    console.warn('[AI] GPT-OSS indisponible ; bascule vers Gemini.');
-    const geminiResult = await callGemini(system, prompt, options);
-    if (isValidAIResponse(geminiResult)) return geminiResult;
-
-    console.warn('[AI] Gemini indisponible ; bascule vers Puter.');
-    const puterResult = await callPuter(system, prompt, options);
-    if (isValidAIResponse(puterResult)) return puterResult;
 
     // Final provider: the repository's existing Transformers.js runtime.
     try {
