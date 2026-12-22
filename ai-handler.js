@@ -394,6 +394,17 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         playersToUpdate.add(targetPlayer.whatsappId);
     }
 
+    // 3.6) Execute validated merchant transactions requested in natural-language RP.
+    const tradeRegex = /\[\s*NPC_TRADE\s*:\s*(buy|sell)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*(?:\|\s*(\d+)\s*)?\]/gi;
+    while ((match = tradeRegex.exec(text)) !== null) {
+        const tradeAction = match[1].toLowerCase();
+        const npcName = match[2].trim();
+        const itemName = match[3].trim();
+        const quantity = Math.max(1, Math.min(99, parseInt(match[4] || '1', 10) || 1));
+        const result = await processActions(sock, jid, player, [{ type: 'npc_trade', parameters: { action: tradeAction, npc_name: npcName, itemName, quantity } }], { narrative: '' }, nearbyPlayers);
+        if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
+        if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
+    }
     // Count one training session per player per RP turn, even if several attributes improve.
     const todayStr = new Date().toISOString().substring(0, 10);
     const trainingStateByPlayer = new Map();
@@ -838,6 +849,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     const cleanedText = String(text || '')
         .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*NPC_TRADE\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
         .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
@@ -1894,6 +1906,11 @@ Environnement : ${player.location} - ${player.zone || 'Centre-ville'} - ${player
 Événements / Conflits : ${worldConflicts || "Aucun conflit majeur immédiat."}
 Quêtes Actives : ${questState}
 
+=== COMMERCE ET ACTIONS ÉCONOMIQUES RÉELLES ===
+Catalogue d'objets connus : ${shopState || 'Aucun article disponible.'}
+Marchands réellement présents dans cette scène : ${npcs.filter(n => /marchand|marchande|commerc|vendeur|vendeuse|boutiquier|artisan|forgeron|apothicaire|herboriste/i.test(String(n.role || '') + ' ' + String(n.name || ''))).map(n => n.name + ' (' + n.role + ')').join(', ') || 'Aucun vendeur enregistré dans ce sous-lieu.'}
+Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ] ou [NPC_TRADE: sell | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ]. N'annonce jamais un achat comme réussi sans ce marqueur. Le système vérifie le marchand dans le sous-lieu officiel, l'article du catalogue et les Col disponibles. Aucun achat à distance, aucun objet gratuit et aucune transaction inventée.
+
 === INDIVIDUALITÉ ET MÉMOIRE DES PNJ PRÉSENTS ===
 ${npcIndividualityBlock || 'Aucun profil individuel disponible.'}
 
@@ -1918,6 +1935,8 @@ ${persistentMemoryText}
 ${infiniteRPState}
 
 === RÈGLES IMPÉRATIVES DU MJ ===
+0. ACTIONS MÉCANIQUES : pour toute modification réelle d'argent ou d'inventaire, utilise exclusivement les marqueurs documentés et les données du contexte. Une narration seule ne valide jamais une transaction.
+
 1. Une ancienne réponse du MJ IA ne constitue JAMAIS une vérité officielle si elle n'est pas inscrite en Base de Données.
 2. TRAITE LE TOUR COLLECTIF : résous chronologiquement toutes les actions réelles listées dans TOUR COLLECTIF SYNCHRONISÉ. Les personnages sans action restent spectateurs ; n'invente aucune décision, parole ou mouvement pour eux. Les conséquences des actions peuvent toutefois les affecter.
 3. Respecte à 100% la POSITION OFFICIELLE (${player.location} > ${player.subLocation}). N'invente aucun réveil, aucun bâtiment non répertorié ni aucune téléportation. Une action sans destination explicite (ex. « je remplis », « je parle », « j'attends », « je prends le formulaire ») se déroule STRICTEMENT dans le sous-lieu officiel actuel ; ne change jamais de lieu, ne saute jamais vers une scène précédente et ne remplace jamais le décor par un autre endroit. Seule une destination explicitement demandée et validée par l'état officiel peut déplacer le joueur.
