@@ -434,7 +434,7 @@ async function handleTutorialAction(sock, message, player, actionText) {
         await player.reload();
 
         try {
-            let contentRaw = await callAI(systemPrompt, fullPrompt);
+            let contentRaw = await callAI(systemPrompt, fullPrompt, { playerAction: true, maxOutputTokens: 350 });
             if (!contentRaw) {
                 contentRaw = JSON.stringify({ narrative: "Instructeur : 'Debout ! Ne t'endors pas pendant l'entraînement !'", tutorial_complete: false });
             }
