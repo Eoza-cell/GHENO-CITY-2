@@ -96,7 +96,7 @@ async function callNvidia(system, prompt, options = {}) {
     }
 
     const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '120000', 10));
+    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '15000', 10));
     const maxTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10));
 
     try {
@@ -158,7 +158,7 @@ async function callGemini(system, prompt, options = {}) {
     const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.8-flash')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : configuredModels;
-    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '60000', 10));
+    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '12000', 10));
     const maxOutputTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10));
 
     for (const model of models) {
@@ -205,7 +205,7 @@ async function callPuter(system, prompt, options = {}) {
     if (!puter) return null;
 
     const model = options.model || process.env.PUTER_MODEL || 'google/gemini-3.8-flash';
-    const timeoutMs = Number.parseInt(process.env.PUTER_TIMEOUT_MS || '90000', 10);
+    const timeoutMs = Number.parseInt(process.env.PUTER_TIMEOUT_MS || '12000', 10);
     const messages = [
         { role: 'system', content: system },
         { role: 'user', content: prompt }
@@ -239,7 +239,7 @@ const GPTOSS_BASE_URL = (
 
 async function callGPTOSS(system, prompt, options = {}) {
     const model = options.fallbackModel || process.env.GPTOSS_MODEL || 'gpt-oss-120b';
-    const timeoutMs = Number.parseInt(process.env.GPTOSS_TIMEOUT_MS || '90000', 10);
+    const timeoutMs = Number.parseInt(process.env.GPTOSS_TIMEOUT_MS || '12000', 10);
     const maxTokens = Number.parseInt(options.maxOutputTokens || process.env.GPTOSS_MAX_OUTPUT_TOKENS || '8192', 10);
 
     try {
@@ -268,7 +268,7 @@ async function callGPTOSS(system, prompt, options = {}) {
     }
 }
 
-async function callAI(systemPrompt, userPrompt, options = {}) {
+async function callAIProviders(systemPrompt, userPrompt, options = {}) {
     const maxLength = 12000;
     const system = String(systemPrompt || '').slice(0, maxLength);
     const rawPrompt = String(userPrompt || '');
@@ -296,7 +296,7 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
     try {
         console.warn('[AI] Fournisseurs distants indisponibles ; tentative Transformers.js local.');
         const { callTransformersJS } = require('./transformers-js-handler');
-        const timeoutMs = Math.max(5000, Number.parseInt(process.env.TRANSFORMERS_RP_TIMEOUT_MS || '25000', 10));
+        const timeoutMs = Math.max(5000, Number.parseInt(process.env.TRANSFORMERS_RP_TIMEOUT_MS || '15000', 10));
         let timeout;
         const localResult = await Promise.race([
             callTransformersJS(system, prompt, options),
@@ -319,6 +319,25 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
 
     console.error('[AI] Aucun fournisseur n’a produit de narration valide.');
     return null;
+}
+
+// A single RP action must never wait through every provider's full timeout chain.
+async function callAI(systemPrompt, userPrompt, options = {}) {
+    const timeoutMs = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '45000', 10));
+    let timer;
+    try {
+        return await Promise.race([
+            callAIProviders(systemPrompt, userPrompt, options),
+            new Promise(resolve => {
+                timer = setTimeout(() => {
+                    console.error('[AI] Délai global dépassé après ' + timeoutMs + ' ms ; le moteur local de narration prendra le relais.');
+                    resolve(null);
+                }, timeoutMs);
+            })
+        ]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
 }
 
 const callEmpero = callGPTOSS;
