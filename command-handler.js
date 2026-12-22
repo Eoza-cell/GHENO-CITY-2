@@ -3795,7 +3795,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
       return;
   }
 
-  if (player && Number.isFinite(tutorialStep) && tutorialStep >= 0.1 && tutorialStep <= 2) {
+  if (player && Number.isFinite(tutorialStep) && tutorialStep >= 0.1 && tutorialStep <= 2 && !messageText.startsWith('/')) {
       try {
           await handleTutorialAction(sock, message, player, messageText);
           await player.update({ lastActivity: new Date() });
