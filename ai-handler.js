@@ -482,12 +482,12 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         return result;
     };
 
-    const startQuestRegex = /\\[\\s*START_QUEST\\s*:\\s*([^\\]]+?)\\s*\\]/gi;
+    const startQuestRegex = /\[\s*START_QUEST\s*:\s*([^\]]+?)\s*\]/gi;
     while ((match = startQuestRegex.exec(text)) !== null) {
         await runQuestFunction('start_quest', { questTitle: match[1].trim() });
     }
 
-    const updateQuestRegex = /\\[\\s*UPDATE_QUEST\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*([^|\\]]*?)\\s*\\|\\s*([^\\]]*?)\\s*\\]/gi;
+    const updateQuestRegex = /\[\s*UPDATE_QUEST\s*:\s*([^|\]]+?)\s*\|\s*([^|\]]*?)\s*\|\s*([^\]]*?)\s*\]/gi;
     while ((match = updateQuestRegex.exec(text)) !== null) {
         await runQuestFunction('modify_quest', {
             questTitle: match[1].trim(),
@@ -496,7 +496,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
     }
 
-    const progressQuestRegex = /\\[\\s*PROGRESS_QUEST\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*(\\d{1,3})(?:\\s*\\|\\s*([^\\]]*?))?\\s*\\]/gi;
+    const progressQuestRegex = /\[\s*PROGRESS_QUEST\s*:\s*([^|\]]+?)\s*\|\s*(\d{1,3})(?:\s*\|\s*([^\]]*?))?\s*\]/gi;
     while ((match = progressQuestRegex.exec(text)) !== null) {
         const requestedProgress = Math.max(0, Math.min(100, Number(match[2])));
         await runQuestFunction('advance_quest', {
@@ -506,7 +506,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
     }
 
-    const completeQuestRegex = /\\[\\s*COMPLETED_QUEST\\s*:\\s*([^\\]]+?)\\s*\\]/gi;
+    const completeQuestRegex = /\[\s*COMPLETED_QUEST\s*:\s*([^\]]+?)\s*\]/gi;
     while ((match = completeQuestRegex.exec(text)) !== null) {
         const title = match[1].trim();
         const quest = await questUtils.findQuest(title);
@@ -515,7 +515,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (playerQuest && playerQuest.status !== 'completed' && Number(playerQuest.progress) >= 100) {
             await runQuestFunction('complete_quest', { questTitle: quest.title });
         } else if (quest && playerQuest && playerQuest.status !== 'completed') {
-            feedbackList.push(`⏳ Quête « ${quest.title} » : la validation finale attend encore les objectifs restants (progression enregistrée : ${playerQuest.progress || 0}%).`);
+            feedbackList.push(\`⏳ Quête « \${quest.title} » : la validation finale attend encore les objectifs restants (progression enregistrée : \${playerQuest.progress || 0}%).\`);
         }
     }
 
