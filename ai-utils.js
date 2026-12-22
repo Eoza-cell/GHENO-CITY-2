@@ -1,7 +1,7 @@
 const axios = require('axios');
 
 /**
- * ATR AI — Puter.js / Gemini primary, GPT-OSS proxy fallback.
+ * ATR AI — Gemini Flash primary, NVIDIA / Puter.js fallbacks, GPT-OSS emergency fallback.
  *
  * Puter Node.js authentication:
  *   PUTER_AUTH_TOKEN (or legacy PUTER_TOKEN)
@@ -155,7 +155,7 @@ async function callGemini(system, prompt, options = {}) {
         return null;
     }
 
-    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.7-flash')
+    const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : (options.playerAction ? configuredModels.slice(0, 1) : configuredModels);
     const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || (options.playerAction ? '7000' : '8000'), 10));
@@ -276,16 +276,16 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
         ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
         : rawPrompt;
 
-    // NVIDIA Nemotron is the primary RP narrator for the model-change test.
-    // Gemini and Puter remain automatic fallbacks; Claude is not used.
-    const nvidiaResult = await callNvidia(system, prompt, options);
-    if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
-
-    console.warn('[AI] NVIDIA indisponible ; bascule vers Google Gemini.');
+    // Gemini 3.8 Flash is the primary narrator for all RP actions.
+    // Flash-Lite is the secondary Gemini model; other providers are fallbacks.
     const geminiResult = await callGemini(system, prompt, options);
     if (isValidAIResponse(geminiResult)) return geminiResult;
 
-    console.warn('[AI] NVIDIA et Gemini indisponibles ; bascule vers Puter.js.');
+    console.warn('[AI] Gemini Flash indisponible ; bascule vers NVIDIA NIM.');
+    const nvidiaResult = await callNvidia(system, prompt, options);
+    if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
+
+    console.warn('[AI] Gemini et NVIDIA indisponibles ; bascule vers Puter.js.');
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
