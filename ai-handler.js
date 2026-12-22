@@ -778,7 +778,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       return;
   }
   // Deterministic mission-board intent: explicit requests must not be left to narrator improvisation.
-  if (/\\b(je veux|je cherche|je voudrais|donne moi|propose moi|accepter)\\b.{0,35}\\b(mission|quete)\\b|\\b(mission|quete)\\b.{0,25}\\b(disponible|proposer|donner)\\b/.test(normalizedActionForGuard)) {
+  if (/\b(je veux|je cherche|je voudrais|donne moi|propose moi|accepter)\b.{0,35}\b(mission|quete)\b|\b(mission|quete)\b.{0,25}\b(disponible|proposer|donner)\b/.test(normalizedActionForGuard)) {
       try {
           const { quest, playerQuest } = await require('./quest-system').getOrAssignMandatoryMainQuest(player);
           const sideQuests = await Quest.findAll({ where: { type: { [Op.not]: 'main_mandatory' } }, limit: 30 });
@@ -1209,7 +1209,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const inventoryState = inventory.length > 0 ? "Inv: " + inventory.map(i => i.name).join(',') : "Inv: vide";
 
   const playerQuests = await player.getQuests();
-  const activeQuests = playerQuests.filter(q => q.PlayerQuest.status === 'in_progress');
+  const activeQuests = playerQuests.filter(q => ['in_progress', 'active'].includes(q.PlayerQuest.status));
   const questState = activeQuests.length > 0 ? "Quêtes: " + activeQuests.map(q => `${q.title}(Objectif:${q.objective}, Progrès:${q.PlayerQuest.progress}%, Récompenses:${q.reward_col}Col/${q.reward_xp}XP)`).join(',') : "Pas de quête";
 
   const availableQuestState = "Quêtes Dispo: " + availableQuests.map(q => `${q.title} (Rang ${q.rank_required} | Coop: ${q.isMultiplayer ? "oui" : "non"} | Lieu: ${q.subLocation || "non précisé"})`).join(', ');
@@ -1927,7 +1927,7 @@ Chaque établissement garde sa spécialité, son royaume, son campus et son règ
 === ENVIRONNEMENT & ÉVÉNEMENTS OFFICIELS ===
 Environnement : ${player.location} - ${player.zone || 'Centre-ville'} - ${player.subLocation} (${kingdom?.description || "Secteur actif."})
 Événements / Conflits : ${worldConflicts || "Aucun conflit majeur immédiat."}
-Quêtes Actives : \${questState}
+Quêtes Actives : ${questState}
 
 === MOTEUR DE PROGRESSION DES QUÊTES — PRIORITÉ ABSOLUE ===
 - La quête active est le fil directeur de la scène. Avant de répondre, identifie son objectif, son pourcentage et la dernière action réellement accomplie.
