@@ -1133,7 +1133,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // whether the canonical quest giver exists or whether he answers.
           // The model has repeatedly replaced him with invented guards despite
           // receiving the correct NPC context.
-          const directCaptainIntent = /\\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|commencer|classe)\\b/.test(normalizedActionForGuard);
+          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|commencer|classe)\b/.test(normalizedActionForGuard);
           if (directCaptainIntent) {
               const progress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
               const directReply = [
@@ -1152,7 +1152,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
                   '📊 *Progression enregistrée :* ' + progress + '%',
                   '',
                   '❖ ═════════════════════════════════ ❖'
-              ].join('\\n');
+              ].join('\n');
               console.log('[QUEST SCENE] Deterministic captain dialogue served; AI bypassed for mission entry.');
               await sock.sendMessage(jid, { text: directReply });
               return;
