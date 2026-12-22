@@ -1158,10 +1158,11 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
               // older actions and the narrator may restart the scene from stale context.
               try {
                   await RPMessage.create({
-                      senderJid: null,
+                      senderJid: 'MJ_AETHERYS',
                       senderName: 'ATR MJ',
                       content: directReply,
                       location: player.location,
+                      zone: player.zone || 'Centre-ville',
                       subLocation: player.subLocation
                   });
                   console.log('[QUEST SCENE] Canonical captain dialogue persisted as the latest MJ scene boundary.');
@@ -1179,7 +1180,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
   const hints = [];
 
-  if (canonicalQuestGiver) hints.push("🚨 INTERLOCUTEUR DE QUÊTE OBLIGATOIRE : Capitaine Roderic Valen est physiquement présent devant le joueur. S'il veut parler, se présenter, demander la mission ou prouver sa classe, fais répondre Roderic directement à cette demande. Ne redécris pas le poste, ne remplace pas le capitaine par un garde et ne demande pas de répéter. Donne une consigne ou une épreuve concrète qui fait avancer l'objectif.");
+  if (canonicalQuestGiver) hints.push("CONTINUITÉ DE L'ÉPREUVE : Capitaine Roderic Valen est le responsable déjà établi de cette évaluation. Ne recommence jamais son introduction et ne redonne pas la consigne si elle a déjà été donnée. Lis l'action actuelle du joueur comme une tentative de réaliser l'épreuve en cours lorsqu'elle vise le mannequin ou utilise une technique. Décris et évalue cette tentative selon la technique réellement connue, les compétences, les statistiques, le contrôle et les conséquences. Si l'action est imprécise ou impossible, explique ce qui se passe et laisse l'épreuve en cours ; ne réinitialise pas la scène. Roderic ne parle que si une réaction de sa part est pertinente.");
   if (hasMovement) hints.push("⚠️ UN JOUEUR SOUHAITE SE DÉPLACER. Priorise la description du nouveau lieu.");
   if (hasInteraction) {
       hints.push("⚠️ UNE INTERACTION ENTRE JOUEURS EST EN COURS. Ne l'interromps pas avec des PNJ.");
