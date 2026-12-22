@@ -998,7 +998,11 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   });
 
   const isGroupChat = typeof jid === 'string' && jid.endsWith('@g.us');
-  const isCoopTurn = isGroupChat && !isSolo;
+  // In a WhatsApp group, `next` must be able to resolve pending actions even
+  // when only one registered character is currently active in this location.
+  // The old `!isSolo` gate made the resolver reject the very action it was
+  // supposed to resolve in small/quiet groups.
+  const isCoopTurn = isGroupChat && (!isSolo || isTriggerWord);
 
   // In a shared WhatsApp scene, collect actions before the MJ resolves the group turn.
   if (isCoopTurn && !isTriggerWord) {
