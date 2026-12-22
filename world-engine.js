@@ -182,11 +182,17 @@ async function initializeWorld(){
  const knownNPCs=await NPC.findAll();
  for(const npc of knownNPCs){
    if(!npc.subLocation) continue;
+   const npcZone=npc.zone||'Centre-ville';
+   const kingdomKey='kingdom_'+key(npc.location||'');
+   const zoneKey='zone_'+key([npc.location,npcZone].join('_'));
+   await registerWorldPlace({key:zoneKey,name:npcZone,aliases:[npcZone],
+     kingdom:npc.location||'',zone:npcZone,subLocation:npcZone,parentKey:kingdomKey,
+     kind:'zone',description:'Zone de '+(npc.location||'la région')+'.'});
    await registerWorldPlace({
      key:'scene_'+key([npc.location,npc.zone,npc.subLocation].join('_')),
      name:npc.subLocation,aliases:[npc.subLocation],
-     kingdom:npc.location,zone:npc.zone||'Centre-ville',subLocation:npc.subLocation,
-     kind:'npc_location',description:'Lieu de présence enregistré pour '+(npc.name||'un PNJ')+'.'
+     kingdom:npc.location,zone:npcZone,subLocation:npc.subLocation,
+     parentKey:zoneKey,kind:'npc_location',description:'Lieu de présence enregistré pour '+(npc.name||'un PNJ')+'.'
    });
  }
  const knownSchools=await School.findAll();
