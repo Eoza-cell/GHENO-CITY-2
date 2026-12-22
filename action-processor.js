@@ -856,11 +856,19 @@ async function handleEquipItem(target, params, questFeedback, playersToUpdate) {
     const slot = String(item.slot).toLowerCase();
     const equipped = target.equippedClothing && typeof target.equippedClothing === 'object' ? { ...target.equippedClothing } : {};
     const previous = equipped[slot];
-    if (previous) { const oldIdx = inv.findIndex(i => String(i.name || '').toLowerCase() === String(previous).toLowerCase()); if (oldIdx >= 0) inv[oldIdx].quantity = Number(inv[oldIdx].quantity || 0) + 1; else inv.push({ name: previous, quantity: 1 }); }
+    const statKeys = ['strength', 'agility', 'intelligence', 'luck', 'defense'];
+    if (previous) {
+        const oldIdx = inv.findIndex(i => String(i.name || '').toLowerCase() === String(previous).toLowerCase());
+        if (oldIdx >= 0) inv[oldIdx].quantity = Number(inv[oldIdx].quantity || 0) + 1; else inv.push({ name: previous, quantity: 1 });
+        const oldItem = await Item.findOne({ where: { name: previous } });
+        for (const stat of statKeys) { const bonus = Number(oldItem?.statBonuses?.[stat] || 0); if (Number.isFinite(bonus) && bonus) await target.decrement(stat, { by: bonus }); }
+    }
     inv[idx].quantity = Number(inv[idx].quantity || 0) - 1;
     if (inv[idx].quantity <= 0) inv.splice(idx, 1);
     equipped[slot] = item.name;
     await target.update({ inventory: inv, equippedClothing: equipped });
+    for (const stat of statKeys) { const bonus = Number(item.statBonuses?.[stat] || 0); if (Number.isFinite(bonus) && bonus) await target.increment(stat, { by: bonus }); }
+    await target.reload();
     questFeedback.push(`🛡️ *ÉQUIPEMENT* : ${item.name} équipé (${slot}).${previous ? ` ${previous} rangé dans l’inventaire.` : ''}`);
     playersToUpdate.add(target.whatsappId);
 }
@@ -876,7 +884,10 @@ async function handleUnequipItem(target, params, questFeedback, playersToUpdate)
     const existing = inv.find(i => String(i.name || '').toLowerCase() === String(name).toLowerCase());
     if (existing) existing.quantity = Number(existing.quantity || 0) + 1; else inv.push({ name, quantity: 1 });
     await target.update({ inventory: inv, equippedClothing: equipped });
-    questFeedback.push(`🎒 *DÉSÉQUIPEMENT* : ${name} rangé dans ton inventaire.`);
+    const item = await Item.findOne({ where: { name } });
+    for (const stat of ['strength', 'agility', 'intelligence', 'luck', 'defense']) { const bonus = Number(item?.statBonuses?.[stat] || 0); if (Number.isFinite(bonus) && bonus) await target.decrement(stat, { by: bonus }); }
+    await target.reload();
+    questFeedback.push(`🎒 *DÉSÉQUIPEMENT* : ${name} rangé dans ton inventaire, bonus retirés.`);
     playersToUpdate.add(target.whatsappId);
 }
 
