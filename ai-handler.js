@@ -945,31 +945,51 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
     }).join('\n')
     : "(Aucune action récente des joueurs. Le MJ doit prendre l'initiative pour faire avancer le monde.)";
 
-  // Query NPCs strictly located in the exact same location and subLocation
+  // Load only NPCs physically present in this exact room. Older seeded NPCs
+  // may have a NULL zone; that means the default zone, not another place.
   const npcs = await NPC.findAll({
     where: {
         location: player.location,
-        zone: player.zone || 'Centre-ville',
+        [Op.or]: [
+            { zone: player.zone || 'Centre-ville' },
+            { zone: null }
+        ],
         subLocation: player.subLocation
     },
     order: [['name', 'ASC']],
-    limit: 40
+    limit: 60
   });
 
-  // Named NPCs are surfaced to the narrator only when this action actually
-  // addresses them. Other NPCs remain in the simulation, but are not forced
-  // into every scene as random cameos.
+  // Retain the NPC referred to in recent player turns, including short follow-ups
+  // such as "I look", "I answer", or "I want to prove my class".
+  const recentPlayerActionsForNpc = await RPMessage.findAll({
+    where: { senderJid: player.whatsappId },
+    order: [['id', 'DESC']],
+    limit: 10
+  }).catch(() => []);
+  const recentNpcReferenceText = normalizeSceneText([
+    rawActionText,
+    ...recentPlayerActionsForNpc.map(message => message.content || '')
+  ].join(' '));
   const normalizedNpcTargetText = normalizeSceneText(rawActionText);
-  const npcsForNarration = npcs.filter(npc => {
+  const npcsForNarration = npcs.map(npc => {
       const npcName = normalizeSceneText(npc.name);
-      if (npcName.length >= 3 && normalizedNpcTargetText.includes(npcName)) return true;
       const role = normalizeSceneText(npc.role);
       const roleIsSpecific = role.length >= 6 && !/^(citoyen|habitant|marchand|garde|soldat|eleve|etudiant|pnj)$/.test(role);
-      // Quest-giver NPCs remain available across turns in their exact scene.
-      // This preserves an ongoing evaluation/dialogue when the next action
-      // says only "the target", "I continue", or "I answer".
-      return (roleIsSpecific && normalizedNpcTargetText.includes(role)) || npc.questGiver === true;
-  }).slice(0, 5);
+      const mentionedRecently =
+          (npcName.length >= 3 && recentNpcReferenceText.includes(npcName)) ||
+          (roleIsSpecific && recentNpcReferenceText.includes(role));
+      const mentionedNow =
+          (npcName.length >= 3 && normalizedNpcTargetText.includes(npcName)) ||
+          (roleIsSpecific && normalizedNpcTargetText.includes(role));
+      return { npc, mentionedRecently, mentionedNow };
+  }).filter(entry =>
+      entry.mentionedRecently || entry.mentionedNow || entry.npc.questGiver === true
+  ).sort((a, b) =>
+      Number(b.mentionedNow) - Number(a.mentionedNow) ||
+      Number(b.mentionedRecently) - Number(a.mentionedRecently) ||
+      Number(Boolean(b.npc.questGiver)) - Number(Boolean(a.npc.questGiver))
+  ).slice(0, 5).map(entry => entry.npc);
 
   const hints = [];
 
@@ -2244,10 +2264,16 @@ ${infiniteRPState}
     // Preserve full narrative content cleanly for the player
     let playerSection = content;
 
-    // Check if the response already contains a time header, if not, prepend it
+    // The persistent PostgreSQL clock computed for this turn is authoritative.
+    // Never fall back to the process-local legacy clock or trust a model-generated time.
     let finalMsg = playerSection;
-    if (!playerSection.includes(' An ') && !playerSection.includes('📅')) {
-        finalMsg = `${getWorldHeader()}\n\n${finalMsg}`;
+    const authoritativeDateLine = '📅 ' + rpYearString;
+    if (finalMsg.includes('📅')) {
+        finalMsg = finalMsg.replace(/📅\s*An\s+\d+[^\r\n]*/i, authoritativeDateLine);
+    } else {
+        const authoritativeHeader = '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖\n   ' +
+            authoritativeDateLine + '\n❖ ═════════════════════════════════ ❖';
+        finalMsg = authoritativeHeader + '\n\n' + finalMsg;
     }
 
     // Filter feedback list to only show status updates for this specific active player
