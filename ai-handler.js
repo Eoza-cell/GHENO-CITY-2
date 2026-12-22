@@ -959,11 +959,10 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   // supposed to resolve in small/quiet groups.
   const isCoopTurn = isGroupChat && (!isSolo || isTriggerWord);
 
-  // In a shared WhatsApp scene, collect actions before the MJ resolves the group turn.
-  if (isCoopTurn && !isTriggerWord) {
-      await sock.sendMessage(jid, { text: `⏳ *Action de ${player.name} enregistrée.*\nLes autres joueurs présents peuvent envoyer leur action. Quand le groupe est prêt, un joueur tape *next* pour résoudre le tour collectif.` });
-      return;
-  }
+  // Player actions are resolved immediately, including in group chats.
+  // The old early return silently queued every action whenever another player
+  // was active, making the MJ appear to ignore the acting player's message.
+  // Keep the collective resolver optional, but never block a clear action.
   if (isTriggerWord && !isCoopTurn) {
       await sock.sendMessage(jid, { text: isGroupChat ? '⏳ Aucun tour collectif en attente dans cette scène. Envoie directement ton action.' : '⏳ La commande *next* sert uniquement à résoudre un tour collectif dans un groupe.' });
       return;
