@@ -1,9 +1,7 @@
 // Charger les variables d'environnement au tout début
 require('dotenv').config();
 
-// Ensure semantic RAG is attached even when Render starts `node skype-bot.js` directly.
-// Must run after dotenv and before modules that import ai-utils.
-require('./rag-preload');
+// Semantic RAG preload désactivé sur le chemin critique : la mémoire narrative PostgreSQL reste active.
 
 // Le bot utilise maintenant exclusivement Transformers.js local pour le moteur IA.
 
