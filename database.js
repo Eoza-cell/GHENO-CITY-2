@@ -1361,6 +1361,7 @@ async function setupDatabase() {
         { name: 'Orpheon', role: 'Juge des Âmes', description: 'Gardien de Nécropolis, calme et impartial.', location: 'Nécropolis', subLocation: 'Trône du Jugement', powerLevel: 99, specialty: 'Balance de l\'Existence', imageUrl: null },
         { name: 'Directeur Magnus', role: 'Directeur de l\'Académie', description: 'Cherche désespérément un moyen de sceller les Béhérits.', location: 'Académie Impériale', subLocation: 'Bureau du Directeur', powerLevel: 98, specialty: 'Sceaux Interdits', imageUrl: null },
         { name: 'Empereur Valerius II', role: 'Souverain d\'Elion', description: 'Un monarque sévère et puissant, gardien du Code.', location: 'Empire Impérial d\'Elion', subLocation: "Château d'Eldoria", powerLevel: 100, specialty: 'Autorité Impériale', imageUrl: null },
+        { name: 'Capitaine Roderic Valen', role: 'Capitaine de la Milice d’Eldoria', description: 'Officier responsable de l’évaluation initiale des nouveaux éveillés à Eldoria. Il exige discipline, maîtrise technique et respect des consignes avant de recommander un combattant.', personality: 'Exigeant, méthodique, ferme mais juste. Il observe les gestes avant de juger et ne confond pas une maladresse avec une agression.', location: "Empire Impérial d'Elion", zone: 'Centre-ville', subLocation: 'Poste de la Milice', powerLevel: 32, specialty: 'Formation des éveillés et tactique militaire', questGiver: true, imageUrl: null },
     ];
     for (const npc of npcsToSeed) {
         const [npcInstance, created] = await safeFindOrCreate(NPC, {
@@ -1375,6 +1376,9 @@ async function setupDatabase() {
                 subLocation: npc.subLocation,
                 powerLevel: npc.powerLevel,
                 specialty: npc.specialty,
+                zone: npc.zone || 'Centre-ville',
+                personality: npc.personality || null,
+                questGiver: Boolean(npc.questGiver),
                 imageUrl: npc.imageUrl
             });
         }
