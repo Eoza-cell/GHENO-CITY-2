@@ -276,27 +276,27 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
         ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
         : rawPrompt;
 
-    // Gemini API is the primary RP narrator; Puter.js is the first automatic fallback.
-    const geminiResult = await callGemini(system, prompt, options);
-    if (isValidAIResponse(geminiResult)) return geminiResult;
-
-    console.warn('[AI] Gemini indisponible ; bascule vers Puter.js.');
-    const puterResult = await callPuter(system, prompt, options);
-    if (isValidAIResponse(puterResult)) return puterResult;
-
-    // For interactive RP actions, do not wait through unrelated emergency providers.
-    // The local narration fallback in ai-handler keeps the game responsive.
-    if (options.playerAction) {
-        console.warn('[AI] Gemini et Puter indisponibles pour cette action ; retour rapide au moteur narratif local.');
-        return null;
-    }
-
-    // Secondary emergency providers remain available for non-interactive AI tasks.
-    console.warn('[AI] Gemini et Puter indisponibles ; bascule vers NVIDIA NIM.');
+    // NVIDIA Nemotron is the primary RP narrator for the model-change test.
+    // Gemini and Puter remain automatic fallbacks; Claude is not used.
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
-    console.warn('[AI] NVIDIA indisponible ; bascule vers GPT-OSS.');
+    console.warn('[AI] NVIDIA indisponible ; bascule vers Google Gemini.');
+    const geminiResult = await callGemini(system, prompt, options);
+    if (isValidAIResponse(geminiResult)) return geminiResult;
+
+    console.warn('[AI] NVIDIA et Gemini indisponibles ; bascule vers Puter.js.');
+    const puterResult = await callPuter(system, prompt, options);
+    if (isValidAIResponse(puterResult)) return puterResult;
+
+    // For interactive RP actions, avoid waiting through the unrelated GPT-OSS
+    // and Transformers emergency providers; use the local narration fallback.
+    if (options.playerAction) {
+        console.warn('[AI] NVIDIA, Gemini et Puter indisponibles pour cette action ; retour au moteur narratif local.');
+        return null;
+    }
+
+    console.warn('[AI] Fournisseurs principaux indisponibles ; bascule vers GPT-OSS.');
     const gptossResult = await callGPTOSS(system, prompt, options);
     if (isValidAIResponse(gptossResult)) return gptossResult;
 
