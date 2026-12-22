@@ -421,7 +421,8 @@ async function resolveWorldPlace(query, currentPlayer={}){
    }
  }
  if(!best||bestScore<70) return null;
- return {location:best.kingdom||currentPlayer.location,zone:best.zone||currentPlayer.zone||'Centre-ville',
+ const sameRealmName=normalizePlaceText(best.kingdom).includes('elion')&&normalizePlaceText(currentPlayer.location).includes('elion');
+ return {location:sameRealmName?currentPlayer.location:(best.kingdom||currentPlayer.location),zone:best.zone||currentPlayer.zone||'Centre-ville',
    subLocation:best.subLocation||best.name,anchor:best.name,source:'world-place-catalogue',matchScore:bestScore};
 }
 module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,WorldPlace,resolveWorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution};
