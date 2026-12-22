@@ -398,106 +398,86 @@ async function handleTutorialAction(sock, message, player, actionText) {
     }
 
     if (player.tutorialStep === 2) {
-        // Combat training logic powered by AI
-        const turnsSoFar = player.tutorialTurns || 0;
-        const MAX_TUTORIAL_TURNS = 2; // force completion after this many combat exchanges
-        const mustFinish = turnsSoFar >= MAX_TUTORIAL_TURNS;
-
+        // The tutorial is a persisted three-exchange lesson, not an open-ended
+        // freeform fight. One instructor, one arena, and no surprise opponents.
+        const turnsSoFar = Math.max(0, Number(player.tutorialTurns) || 0);
+        const nextExchange = turnsSoFar + 1;
         const systemPrompt = `
-            Tu es l'Instructeur dans la simulation de GHENO CITY. Ton but est de tester les réflexes d'une personne ordinaire.
-            Le joueur est un ${player.class} (${player.derivative}), métier: ${player.occupation}.
-            Stats: FOR: ${player.strength}, AGI: ${player.agility}, INT: ${player.intelligence}.
-
-            STYLE: Français technique, sec et direct. Style "Hardboiled" / Berserk. Pas de métaphores. Pas de poésie.
-            LONGUEUR: CONCISION EXTRÊME. Max 100 mots.
-            PRÉCISION TECHNIQUE: Mentionne la distance exacte en METRES (m) et les membres impliqués (Membre attaquant -> Membre cible).
-
-            RÈGLES DU TUTORIEL (PERSONNE ORDINAIRE) :
-            1. PAS UN HÉROS : Le joueur n'est personne. Ne sois pas indulgent.
-            2. RÉACTIVITÉ ABSOLUE (RÈGLE D'OR) : Ne décris JAMAIS les pensées, paroles ou actions d'un joueur. Commence par les conséquences directes.
-            3. IMPACTS PHYSIQUES : Sois précis sur les os brisés, les ecchymoses et le recul physique en mètres.
-            4. ADHÉRENCE STRICTE : Le joueur est faible. Logique > Fantaisie.
-            5. PNJ : L'Instructeur est impitoyable et technique.
-            6. LIBERTÉ : Décris l'attaque ennemie et laisse le joueur réagir.
-            7. COMBAT (1/3 vs 2/3) :
-               - Si défense médiocre :
-                 - 1/3 : Touche directe. Impact violent. -20 PV.
-                 - 2/3 : Menace imminente. Le joueur doit réagir.
-            5. FIN: Le tutoriel est COURT. Dès que le joueur tente une attaque ou une action de combat déterminée, mets tutorial_complete à true et félicite-le de manière grandiose.
-            ${mustFinish ? "6. IMPÉRATIF: Le joueur s'est assez entraîné. Tu DOIS conclure le tutoriel MAINTENANT : tutorial_complete = true, OBLIGATOIRE." : ""}
-            7. JSON STRICT: {"narrative": "...", "tutorial_complete": boolean, "health_change": number}
-        `;
-
-        const fullPrompt = `ACTION DU JOUEUR: ${actionText}`;
-
-        await player.increment('tutorialTurns', { by: 1 });
-        await player.reload();
+Tu es l'Instructeur officiel de la simulation de GHENO CITY.
+PERSONNAGES ET LIEU FIXES : le seul adversaire est l'Instructeur déjà présenté. Le combat se déroule dans la même arène d'entraînement. N'introduis jamais de colosse, cartel, garde, deuxième adversaire ou nouveau lieu. Ne change jamais l'identité de l'Instructeur.
+Le joueur est un ${player.class} (${player.derivative}), métier : ${player.occupation}.
+Statistiques réelles : FOR ${player.strength}, AGI ${player.agility}, INT ${player.intelligence}, DEF ${player.defense}, PV ${player.health}/${player.maxHealth}.
+ÉTAPE PERSISTANTE : échange ${nextExchange}/3. Le nombre d'échanges validés est enregistré entre les messages.
+CONTINUITÉ : conserve la distance, la posture, l'équilibre et la dernière action établis. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
+ARBITRAGE : distingue une intention, une tentative et son résultat. Compare les statistiques, la portée, le mouvement et le temps de réaction. Une action impossible ou incompréhensible doit recevoir action_valid=false et une seule question courte de clarification ; dans ce cas, aucun dégât et aucune progression de tutoriel.
+COMBAT : une seule action et une réaction crédible par échange. L'Instructeur cherche à enseigner, pas à tuer. Pas d'attaque mortelle, pas de menace de mort, pas de blessure graphique, pas de fracture décrite. Les conséquences restent modérées et cohérentes.
+PROGRESSION : n'annonce jamais la fin du tutoriel avant le troisième échange valide. Sur les échanges 1 et 2, laisse une ouverture concrète pour apprendre. Sur l'échange 3, conclus uniquement après avoir arbitré une action valide du joueur.
+FORMAT : réponds uniquement avec ce JSON :
+{"narrative":"...","action_valid":true,"health_change":0}
+health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédible n'a eu lieu. Ne modifie jamais les PV par narration seule.
+`;
+        const fullPrompt = `ÉCHANGE ${nextExchange}/3. PV actuels : ${player.health}/${player.maxHealth}. Action du joueur : ${actionText}`;
 
         try {
-            let contentRaw = await callAI(systemPrompt, fullPrompt, { playerAction: true, maxOutputTokens: 350 });
-            if (!contentRaw) {
-                contentRaw = JSON.stringify({ narrative: "Instructeur : 'Debout ! Ne t'endors pas pendant l'entraînement !'", tutorial_complete: false });
-            }
-            let content = contentRaw;
-            let aiResponse = { narrative: "", tutorial_complete: false };
-
-            if (typeof content === 'object') {
-                aiResponse = content;
+            const contentRaw = await callAI(systemPrompt, fullPrompt, { playerAction: true, maxOutputTokens: 350 });
+            let aiResponse = { narrative: "", action_valid: true, health_change: 0 };
+            const raw = typeof contentRaw === 'string' ? contentRaw : JSON.stringify(contentRaw || {});
+            const firstBrace = raw.indexOf('{');
+            const lastBrace = raw.lastIndexOf('}');
+            if (firstBrace >= 0 && lastBrace > firstBrace) {
+                try { aiResponse = { ...aiResponse, ...JSON.parse(raw.slice(firstBrace, lastBrace + 1)) }; }
+                catch (error) { console.warn('[TUTORIAL] JSON parse failed:', error.message); }
+            } else if (typeof contentRaw === 'object' && contentRaw) {
+                aiResponse = { ...aiResponse, ...contentRaw };
             } else {
-                const firstBrace = content.indexOf('{');
-                const lastBrace = content.lastIndexOf('}');
-
-                if (firstBrace !== -1 && lastBrace !== -1) {
-                    const potentialJson = content.substring(firstBrace, lastBrace + 1);
-                    try {
-                        aiResponse = JSON.parse(potentialJson);
-                    } catch (e) {}
-                }
-
-                if (!aiResponse.narrative || aiResponse.narrative.length < 5) {
-                    let textBefore = firstBrace !== -1 ? content.substring(0, firstBrace).trim() : "";
-                    let textAfter = lastBrace !== -1 ? content.substring(lastBrace + 1).trim() : "";
-
-                    const cleanup = (t) => t.replace(/```json/gi, '').replace(/```/g, '').replace(/^(json|JSON)/g, '').trim();
-                    textBefore = cleanup(textBefore);
-                    textAfter = cleanup(textAfter);
-
-                    if (textBefore.length > 5) aiResponse.narrative = textBefore;
-                    else if (textAfter.length > 5) aiResponse.narrative = textAfter;
-                    else aiResponse.narrative = cleanup(content);
-                }
+                aiResponse.narrative = raw.trim();
             }
 
-            if (aiResponse.narrative) {
-                aiResponse.narrative = aiResponse.narrative
-                    .replace(/\{[\s\S]*\}/g, '')
-                    .replace(/```[\s\S]*?```/g, '')
-                    .replace(/^(Narrative|Narrateur|MJ|Systeme|Arise|json|JSON)\s*:\s*/i, '')
-                    .trim();
+            const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\\s\\S]*?\x60{3}/g, '').trim();
+            if (!narrative) {
+                await sock.sendMessage(jid, { text: "L'Instructeur garde sa position. Reformule ton mouvement en précisant ce que tu essaies de faire et la cible." });
+                return;
             }
 
-            if (!aiResponse.narrative || aiResponse.narrative.length < 5) {
-                aiResponse.narrative = "Instructeur : 'Impressionnant ! Tu apprends vite.'";
+            const actionValid = aiResponse.action_valid !== false;
+            let nextTurns = turnsSoFar;
+            if (actionValid) nextTurns += 1;
+
+            const healthChange = actionValid ? Math.max(-10, Math.min(0, Number(aiResponse.health_change) || 0)) : 0;
+            const nextHealth = Math.max(1, Math.min(Number(player.maxHealth) || 100, Number(player.health) + healthChange));
+            const tutorialComplete = actionValid && nextTurns >= 3;
+
+            await player.update({
+                tutorialTurns: nextTurns,
+                ...(healthChange !== 0 ? { health: nextHealth } : {}),
+                ...(tutorialComplete ? { tutorialStep: 3, mode: 'normal' } : {})
+            });
+
+            let finalNarrative = narrative;
+            if (healthChange !== 0) {
+                finalNarrative += `\\n\\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
             }
-
-            if (aiResponse.tutorial_complete || mustFinish) {
-                await player.update({ tutorialStep: 3, mode: 'normal' });
-                aiResponse.narrative += "\n\n*FÉLICITATIONS ! Tu as terminé le tutoriel. Utilise /menu pour commencer.*";
-
-                // Show final profile card
+            if (tutorialComplete) {
+                finalNarrative += "\\n\\n*FÉLICITATIONS ! Tu as terminé les trois exercices. Utilise /menu pour commencer.*";
                 try {
                     const finalProfile = await generateProfileCard(player);
                     await sock.sendMessage(jid, { image: finalProfile, caption: "🏆 *AVENTURE COMMENCÉE ! Voici ton profil final.*" });
-                } catch (e) {}
+                } catch (error) {
+                    console.warn('[TUTORIAL] Final profile image unavailable:', error.message);
+                }
+            } else if (!actionValid) {
+                finalNarrative += "\\n\\n*L'exercice reste en cours : précise ton mouvement pour continuer.*";
+            } else {
+                finalNarrative += `\\n\\n*Exercice ${nextTurns}/3 terminé.*`;
             }
 
-            await sendWithImage(sock, jid, aiResponse);
+            await sendWithImage(sock, jid, { narrative: finalNarrative });
+            console.log(`[TUTORIAL] player=${player.name} exchange=${nextTurns}/3 valid=${actionValid} completed=${tutorialComplete} hp=${nextHealth}`);
         } catch (error) {
-            console.error("Erreur AI tutoriel:", error);
-            // Fallback to avoid blocking the user
-            await sock.sendMessage(jid, { text: "Instructeur : 'Pas mal ! C'est suffisant pour aujourd'hui. Bienvenue dans Skype.'\n\n*Utilise /menu pour commencer.*" });
-            await player.update({ tutorialStep: 3, mode: 'normal' });
+            console.error("[TUTORIAL] Combat exchange failed:", error);
+            await sock.sendMessage(jid, { text: "L'exercice est momentanément indisponible. Ton progrès et tes PV sont conservés. Réessaie avec une action simple ; l'Instructeur et l'arène ne changent pas." });
         }
+        return;
     }
 }
 
