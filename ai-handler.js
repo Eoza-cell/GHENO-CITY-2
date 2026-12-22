@@ -1166,8 +1166,11 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       if (npcName.length >= 3 && normalizedNpcTargetText.includes(npcName)) return true;
       const role = normalizeSceneText(npc.role);
       const roleIsSpecific = role.length >= 6 && !/^(citoyen|habitant|marchand|garde|soldat|eleve|etudiant|pnj)$/.test(role);
-      return roleIsSpecific && normalizedNpcTargetText.includes(role);
-  }).slice(0, 3);
+      // Quest-giver NPCs remain available across turns in their exact scene.
+      // This preserves an ongoing evaluation/dialogue when the next action
+      // says only "the target", "I continue", or "I answer".
+      return (roleIsSpecific && normalizedNpcTargetText.includes(role)) || npc.questGiver === true;
+  }).slice(0, 5);
 
   const hints = [];
 
@@ -1598,6 +1601,13 @@ Le joueur peut explorer librement les lieux enregistrés ; ne réclame pas une c
 CONTINUITÉ ABSOLUE DE LA SCÈNE
 ══════════════════════════════════════
 La position officielle fournie dans le contexte est la scène actuelle.
+
+CONTINUITÉ DES INTERACTIONS AVEC LES PNJ
+- Un PNJ officiel présent qui a commencé une conversation, une évaluation, un entraînement, une transaction ou une mission reste le même interlocuteur tant que l'échange n'est pas terminé, qu'il ne quitte pas réellement la scène ou qu'un événement crédible ne l'interrompt pas.
+- Une action de suivi (« je frappe la cible », « je réponds », « je continue », « je remplis », « je recommence ») se rapporte d'abord à l'interaction et aux objets déjà établis dans la scène immédiate.
+- Ne remplace jamais le capitaine, professeur, marchand ou donneur de quête par un autre garde ou PNJ inventé. Ne change pas son grade, son identité, son apparence, son emplacement ou son rôle d'un tour au suivant.
+- N'ajoute pas un nouveau PNJ pour réagir à une action déjà encadrée par l'interlocuteur présent. Un autre personnage ne peut intervenir que si sa présence et son intervention ont une cause concrète.
+- Lorsqu'un PNJ a donné un exercice ou un objectif, il observe son exécution et en évalue le résultat avant de proposer une autre mission ou de changer de sujet.
 
 INTERDICTION ABSOLUE :
 - ne jamais renvoyer le joueur au centre-ville ou à un ancien lieu sans cause ;
