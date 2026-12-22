@@ -1128,6 +1128,35 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           canonicalQuestGiver = captain;
           if (!npcsForNarration.some(n => n.id === captain.id)) npcsForNarration.unshift(captain);
           console.log('[QUEST SCENE] Canonical quest giver loaded:', captain.name, 'at', player.location, player.subLocation, 'quest=', activeMilitiaQuest.title);
+
+          // Deterministic dialogue entry: do not ask a language model to decide
+          // whether the canonical quest giver exists or whether he answers.
+          // The model has repeatedly replaced him with invented guards despite
+          // receiving the correct NPC context.
+          const directCaptainIntent = /\\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|commencer|classe)\\b/.test(normalizedActionForGuard);
+          if (directCaptainIntent) {
+              const progress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
+              const directReply = [
+                  '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
+                  '',
+                  '*Capitaine Roderic Valen* lève les yeux de son registre et referme calmement le dossier devant lui.',
+                  '',
+                  '« Eoza, c’est bien cela ? J’ai reçu l’ordre de vérifier les nouveaux éveillés. Tu es ici pour démontrer la maîtrise de ta classe. Très bien, nous allons commencer tout de suite. »',
+                  '',
+                  'Il désigne un mannequin d’entraînement renforcé installé dans la cour intérieure.',
+                  '',
+                  '« Première épreuve : montre-moi une technique que tu maîtrises réellement. Je veux voir son contrôle, sa précision et ta capacité à arrêter ton mouvement au bon moment. Utilise une technique que tu connais déjà ; n’en invente pas une. Quand tu seras prêt, exécute-la sur le mannequin. Je jugerai le résultat. »',
+                  '',
+                  '📜 *Mission :* ' + activeMilitiaQuest.title,
+                  '🎯 *Objectif :* ' + (activeMilitiaQuest.objective || activeMilitiaQuest.description || 'Démontrer la maîtrise de ta classe.'),
+                  '📊 *Progression enregistrée :* ' + progress + '%',
+                  '',
+                  '❖ ═════════════════════════════════ ❖'
+              ].join('\\n');
+              console.log('[QUEST SCENE] Deterministic captain dialogue served; AI bypassed for mission entry.');
+              await sock.sendMessage(jid, { text: directReply });
+              return;
+          }
       }
   } catch (questNpcError) {
       console.error('[QUEST SCENE] Quest giver recovery failed:', questNpcError.message);
