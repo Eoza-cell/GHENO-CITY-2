@@ -163,7 +163,7 @@ async function callNvidia(system, prompt, options = {}) {
     }
 
     const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '20000', 10));
+    const timeoutMs = Math.max(15000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '95000', 10));
     const maxTokens = Math.min(16384, Math.max(256, Number.parseInt(
         options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10
     )));
@@ -496,9 +496,10 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
 
 // A single RP action must never wait through every provider's full timeout chain.
 async function callAI(systemPrompt, userPrompt, options = {}) {
-    const configuredTimeout = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '19000', 10));
-    // Interactive actions need enough room for one Gemini attempt and the Puter fallback.
-    const timeoutMs = options.playerAction ? Math.max(25000, configuredTimeout) : configuredTimeout;
+    const configuredTimeout = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '105000', 10));
+    // NVIDIA Nemotron can take over a minute on a cold/loaded free endpoint.
+    // Do not cancel the request at 25 seconds before its completed stream arrives.
+    const timeoutMs = options.playerAction ? Math.max(105000, configuredTimeout) : configuredTimeout;
     let timer;
     try {
         return await Promise.race([
