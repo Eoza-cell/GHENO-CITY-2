@@ -157,8 +157,8 @@ async function callGemini(system, prompt, options = {}) {
 
     const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.7-flash')
         .split(',').map(model => model.trim()).filter(Boolean);
-    const models = options.model ? [options.model] : configuredModels;
-    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '8000', 10));
+    const models = options.model ? [options.model] : (options.playerAction ? configuredModels.slice(0, 1) : configuredModels);
+    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || (options.playerAction ? '7000' : '8000'), 10));
     const maxOutputTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10));
 
     for (const model of models) {
@@ -204,8 +204,8 @@ async function callPuter(system, prompt, options = {}) {
     const puter = getPuterClient();
     if (!puter) return null;
 
-    const model = options.model || process.env.PUTER_MODEL || 'google/gemini-3.8-flash';
-    const timeoutMs = Number.parseInt(process.env.PUTER_TIMEOUT_MS || '8000', 10);
+    const model = options.model || process.env.PUTER_MODEL || (options.playerAction ? 'google/gemini-3.1-flash-lite' : 'google/gemini-3.8-flash');
+    const timeoutMs = Math.max(10000, Number.parseInt(process.env.PUTER_TIMEOUT_MS || (options.playerAction ? '14000' : '10000'), 10));
     const messages = [
         { role: 'system', content: system },
         { role: 'user', content: prompt }
@@ -331,7 +331,9 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
 
 // A single RP action must never wait through every provider's full timeout chain.
 async function callAI(systemPrompt, userPrompt, options = {}) {
-    const timeoutMs = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '19000', 10));
+    const configuredTimeout = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '19000', 10));
+    // Interactive actions need enough room for one Gemini attempt and the Puter fallback.
+    const timeoutMs = options.playerAction ? Math.max(25000, configuredTimeout) : configuredTimeout;
     let timer;
     try {
         return await Promise.race([
