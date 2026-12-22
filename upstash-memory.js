@@ -147,24 +147,18 @@ async function getNarrativeContext({ player, location, subLocation, query = '', 
 }
 
 function formatMemoryContext(memory) {
-  if (!memory?.enabled) return 'Mémoire narrative locale indisponible pour cette requête.';
-  const fmt = event => {
-    const impact = event.impacts?.length ? ` | Conséquences: ${event.impacts.join('; ')}` : '';
-    return `- [${event.at || 'ancien'}] ${event.playerName || 'Monde'} @ ${event.location || '?'} > ${event.subLocation || '?'} : ${event.summary || event.action || ''}${impact}`;
-  };
+  if (!memory?.enabled) return '';
+  const events = Array.isArray(memory.retrieved) ? memory.retrieved.slice(0, 8) : [];
+  if (!events.length) return 'Aucun souvenir pertinent retrouvé pour cette action.';
   return [
-    'RÉSUMÉ PERSISTANT DU JOUEUR:',
-    memory.summary || 'Aucun résumé compact encore enregistré.',
-    '',
-    'SOUVENIRS PERSISTANTS DU JOUEUR:',
-    ...(memory.playerMemory.length ? memory.playerMemory.map(fmt) : ['- Aucun événement enregistré.']),
-    '',
-    'SOUVENIRS DE LA SCÈNE:',
-    ...(memory.localMemory.length ? memory.localMemory.map(fmt) : ['- Aucun événement local récent.']),
-    '',
-    'CONTEXTE DU ROYAUME:',
-    ...(memory.worldMemory.length ? memory.worldMemory.map(fmt) : ['- Aucun événement régional récent.'])
-  ].join('\n').slice(0, 5000);
+    'Souvenirs retrouvés pour comprendre la situation (contexte narratif, pas état mécanique) :',
+    ...events.map(event => {
+      const where = [event.location, event.subLocation].filter(Boolean).join(' / ');
+      const details = [event.summary, event.action].filter(Boolean).join(' — ');
+      const impacts = event.impacts?.length ? ' Conséquences déjà notées : ' + event.impacts.join('; ') + '.' : '';
+      return '- ' + (event.at || 'date inconnue') + ' | ' + (where || 'lieu non précisé') + ' | ' + details + impacts;
+    })
+  ].join('\\n').slice(0, 3000);
 }
 
 module.exports = {
