@@ -2076,6 +2076,17 @@ Cette scène est le point de reprise immédiat. Lis-la avant de répondre.
 - Si l'action actuelle est une nouvelle étape, fais avancer la situation depuis l'état décrit ci-dessus.
 - N'efface pas un événement simplement parce qu'il n'est pas dans la base de données ; la base reste autoritaire pour les statistiques, positions et quêtes, mais cette narration est le contexte immédiat de la conversation.
 
+=== PRIORITÉ ABSOLUE — ACTION DU TOUR ACTUEL ===
+L'action à résoudre est UNIQUEMENT celle qui suit dans ACTION / DÉCLENCHEUR.
+La DERNIÈRE SCÈNE EFFECTIVEMENT JOUÉE est un CONTEXTE HISTORIQUE : elle décrit ce qui s'est déjà passé, pas une action à rejouer.
+- Ne résous jamais une seconde fois une attaque, un déplacement, une discussion ou un événement déjà raconté dans cette scène.
+- Ne commence jamais ta réponse par « RÉSOLUTION DE L'ACTION PRÉCÉDENTE » ni par un résumé de l'action précédente.
+- Commence directement par les conséquences de l'action actuelle, même si elle est simple.
+- Si l'action actuelle est un déplacement, traite ce déplacement et la destination demandée. Ne raconte aucun combat antérieur.
+- Si l'action actuelle ne concerne pas le combat, ne réintroduis pas les calculs, adversaires ou résultats du combat précédent.
+- Si l'action actuelle est ambiguë, pose une seule question courte ; ne remplace jamais cette action par une ancienne.
+- Le décor, l'heure et les personnages présents doivent rester cohérents avec l'état persistant et la dernière scène. Ne change pas arbitrairement le moment de la journée.
+
 === ACTION / DÉCLENCHEUR ===
 "${isTriggerWord ? "Résolution du tour collectif" : actionText}"
 
