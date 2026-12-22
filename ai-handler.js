@@ -1411,11 +1411,13 @@ Description de la trame : ${mandatoryQuest.description}
 OBJECTIF OBLIGATOIRE EN COURS : "${mandatoryQuest.objective}"
 Rang Requis : ${mandatoryQuest.rank_required} | Récompense : +${mandatoryQuest.reward_xp} XP / +${mandatoryQuest.reward_col} COL
 
-RÈGLES D'HISTOIRE STRUCTURÉE ET CANALISATION NARRATIVE OBLIGATOIRE :
-- Le jeu d'ATR N'EST PAS un bac à sable sans fin : C'EST UNE HISTOIRE DENSE ET STRUCTURÉE GUIDÉE PAR LA QUÊTE PRINCIPALE OBLIGATOIRE.
-- Bien que le joueur soit libre dans la forme de ses actions RP, TOUS LES ÉVÉNEMENTS, PNJ ET RÉACTIONS DU MONDE DOIVENT IMPÉRATIVEMENT CANALISER, ORIENTER ET GUIDER ${player.name} VERS L'ACCOMPLISSEMENT DE SON OBJECTIF OBLIGATOIRE : "${mandatoryQuest.objective}".
-- Ne laisse pas le joueur errer sans but dans une liberté totale sans conséquences. Rappelle-lui constamment le poids de son destin et la nécessité d'accomplir son chapitre principal.
-- Si le joueur réalise l'Objectif Obligatoire dans sa scène, valide la quête avec le tag : [${player.name}: COMPLETED_QUEST: ${mandatoryQuest.title}] et accorde les récompenses !
+RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRAINTE :
+- Cette quête est un fil narratif important disponible dans le monde, pas une obligation qui dirige chacune des actions du joueur.
+- Le joueur reste libre de l'ignorer, de la retarder, de s'en éloigner, de poursuivre ses propres projets ou de créer une autre histoire par ses décisions.
+- Ne détourne jamais une action claire pour ramener artificiellement le joueur vers cette quête. Ne fais pas intervenir systématiquement ses PNJ, objectifs ou rappels.
+- Le monde continue d'évoluer indépendamment : les occasions peuvent rester disponibles, changer ou disparaître selon le temps et les événements, sans punition artificielle.
+- Fais progresser cette quête uniquement lorsque les actions du joueur accomplissent réellement une étape de son objectif : "${mandatoryQuest.objective}".
+- Si l'objectif est réellement accompli, valide-le avec le tag : [${player.name}: COMPLETED_QUEST: ${mandatoryQuest.title}] et accorde les récompenses prévues.
 `;
 
   const storyHooks = await Promise.all(scenePlayersData.map(async p => {
