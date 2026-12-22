@@ -527,7 +527,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         } else if (s === 'HP' || s === 'PV') {
             // A character at 0 HP is dead; ordinary healing markers cannot bypass resurrection.
             if (Number(p.health) <= 0 && val > 0) {
-                feedbackList.push(\`☠️ *\${p.name}* est mort. Une résurrection explicite est nécessaire.\`);
+                feedbackList.push(`☠️ *${p.name}* est mort. Une résurrection explicite est nécessaire.`);
                 continue;
             }
             let newH = p.health + val;
