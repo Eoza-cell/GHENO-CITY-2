@@ -195,6 +195,20 @@ async function resolveExplicitDestination(player, actionText) {
         };
     }
 
+    // Canonical aliases for Eldoria docks, which are described in quest briefs.
+    // Persist this transition so later actions cannot reload the player at the militia post.
+    const isElion = /elion|eldoria/i.test(String(player.location || ''));
+    if (isElion && /\b(quais|quai|port|entrepots?|entrepot)\b/.test(target)) {
+        const isWarehouse = /\b(entrepots?|entrepot)\b/.test(target);
+        return {
+            location: player.location,
+            zone: 'Quartier des Quais',
+            subLocation: isWarehouse ? 'Entrepôts du Quartier des Quais' : 'Quais d’Eldoria',
+            anchor: isWarehouse ? 'Entrepôts du Quartier des Quais' : 'Quais d’Eldoria',
+            source: 'eldoria-docks-alias'
+        };
+    }
+
     // 3) Registered cities, landmarks and destinations from the persistent world atlas.
     try {
         const { Location } = require('./world-engine');
@@ -584,309 +598,78 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         }
     }
 
-    // Persist AI-created quests, then assign them to the player or cooperative group.
-    const createQuestRegex = /\[\s*CREATE_QUEST_JSON\s*:\s*(\{[\s\S]*?\})\s*\]/gi;
-    while ((match = createQuestRegex.exec(text)) !== null) {
+    // Persist AI-created quests. Accept the canonical bracket marker and
+    // the JSON wrapper sometimes emitted by the model inside a fenced code block.
+    const questPayloads = [];
+    const markerQuestRegex = /\[\s*CREATE_QUEST_JSON\s*:\s*(\{[\s\S]*?\})\s*\]/gi;
+    while ((match = markerQuestRegex.exec(text)) !== null) {
+        try { questPayloads.push(JSON.parse(match[1])); }
+        catch (error) { console.warn('[QUEST] Invalid marker JSON:', error.message); }
+    }
+
+    const wrapperRegex = /["']CREATE_QUEST_JSON["']\s*:\s*\{/gi;
+    while ((match = wrapperRegex.exec(text)) !== null) {
+        const objectStart = text.indexOf('{', match.index + match[0].length - 1);
+        let depth = 0, inString = false, escaped = false, objectEnd = -1;
+        for (let i = objectStart; i < text.length; i++) {
+            const ch = text[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch === '\\') escaped = true;
+                else if (ch === '"') inString = false;
+                continue;
+            }
+            if (ch === '"') inString = true;
+            else if (ch === '{') depth++;
+            else if (ch === '}' && --depth === 0) { objectEnd = i + 1; break; }
+        }
+        if (objectEnd > objectStart) {
+            try { questPayloads.push(JSON.parse(text.slice(objectStart, objectEnd))); }
+            catch (error) { console.warn('[QUEST] Invalid wrapped JSON:', error.message); }
+        }
+    }
+
+    const seenQuestTitles = new Set();
+    for (const rawData of questPayloads) {
         try {
-            const data = JSON.parse(match[1]);
-            const title = String(data.title || '').trim();
-            if (!title) continue;
-            const questGiver = data.questGiverName
-                ? await NPC.findOne({ where: { name: data.questGiverName, location: player.location, subLocation: player.subLocation } })
+            const data = rawData.CREATE_QUEST_JSON || rawData;
+            const title = String(data.title || data.nom || '').trim();
+            if (!title || seenQuestTitles.has(title.toLowerCase())) continue;
+            seenQuestTitles.add(title.toLowerCase());
+            const questGiverName = String(data.questGiverName || data.donneur || '').trim();
+            const questGiver = questGiverName
+                ? await NPC.findOne({ where: { name: questGiverName, location: player.location, subLocation: player.subLocation } })
                 : null;
+            const objective = String(data.objective || data.objetif || data.description || 'Accomplir la mission confiée.');
+            const constraints = String(data.constraints || data.contraintes || '').trim();
+            const description = [String(data.description || objective), constraints ? 'Contraintes : ' + constraints : ''].filter(Boolean).join('\n');
+            const rewardText = String(data.reward || data.recompense || '');
+            const rewardCol = Number(data.reward_col) || Number((rewardText.match(/(\d+)\s*(?:pieces?|pieces? d.?or|col)/i) || [])[1]) || 0;
             const [quest, created] = await Quest.findOrCreate({
-                where: { title: title },
+                where: { title },
                 defaults: {
-                    title: title,
-                    description: String(data.description || data.objective || 'Mission confiée en jeu.'),
-                    objective: String(data.objective || data.description || 'Accomplir la mission confiée.'),
+                    title, description, objective,
                     type: String(data.type || 'SIDE').toUpperCase(),
                     rank_required: String(data.rank_required || player.rank || '∆'),
-                    reward_col: Math.max(0, Number(data.reward_col) || 0),
+                    reward_col: Math.max(0, rewardCol),
                     reward_xp: Math.max(0, Number(data.reward_xp) || 0),
                     chain: data.chain || null,
                     step: Math.max(1, Number(data.step) || 1),
                     nextQuestTitle: data.nextQuestTitle || null,
                     isMultiplayer: Boolean(data.isMultiplayer),
                     questGiverId: questGiver ? questGiver.id : null,
-                    questGiverName: data.questGiverName || (questGiver ? questGiver.name : null),
+                    questGiverName: questGiverName || (questGiver ? questGiver.name : null),
                     location: player.location,
                     zone: player.zone || 'Centre-ville',
                     subLocation: player.subLocation
                 }
             });
             if (created) feedbackList.push('📜 *Mission créée* : ' + quest.title);
-            if (quest.isMultiplayer) {
-                const result = await questUtils.startMultiplayerQuest(player, quest.title);
-                if (result) {
-                    feedbackList.push(result.narrative);
-                    for (const notice of result.notified) {
-                        await sock.sendMessage(notice.player.whatsappId, {
-                            text: '🤝 *Quête coopérative !*\n' + player.name + ' t’invite à participer à : *' + quest.title + '*\n\n' + notice.line
-                        });
-                    }
-                }
-            } else {
-                const line = await questUtils.startQuest(player, quest.title);
-                if (line) feedbackList.push(line);
-            }
+            const line = await questUtils.startQuest(player, quest.title);
+            if (line) feedbackList.push(line);
         } catch (questCreateError) {
             console.warn('[QUEST] Création IA ignorée :', questCreateError.message);
         }
-    }
-
-    const multiplayerQuestRegex = /\[\s*START_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\]/gi;
-    while ((match = multiplayerQuestRegex.exec(text)) !== null) {
-        const title = match[1].trim();
-        const result = await questUtils.startMultiplayerQuest(player, title);
-        if (result) {
-            feedbackList.push(result.narrative);
-            for (const notice of result.notified) {
-                await sock.sendMessage(notice.player.whatsappId, {
-                    text: '🤝 *Quête coopérative !*\n' + player.name + ' t’invite à participer à : *' + result.quest.title + '*\n\n' + notice.line
-                });
-            }
-        } else {
-            feedbackList.push('⚠️ La quête « ' + title + ' » est introuvable ou n’est pas configurée en coopératif.');
-        }
-    }
-
-    const multiplayerProgressRegex = /\[\s*PROGRESS_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\|\s*(\d+)\s*\]/gi;
-    while ((match = multiplayerProgressRegex.exec(text)) !== null) {
-        const line = await questUtils.advanceMultiplayerQuest(player, match[1].trim(), parseInt(match[2], 10));
-        if (line) feedbackList.push('🤝 *Progression collective* :\n' + line);
-    }
-
-    const multiplayerCompleteRegex = /\[\s*COMPLETE_MULTIPLAYER_QUEST\s*:\s*(.+?)\s*\]/gi;
-    while ((match = multiplayerCompleteRegex.exec(text)) !== null) {
-        const line = await questUtils.completeMultiplayerQuest(player, match[1].trim(), sock);
-        if (line) feedbackList.push('🏆 *Quête coopérative terminée* :\n' + line);
-    }
-
-    // 4) Quest Starts: [START_QUEST: Quest Title] or [DEBUT_QUETE: Quest Title]
-    const questStartRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:START_QUEST|DEBUT_QUETE)\s*:\s*(.+?)\s*\]/gi;
-    while ((match = questStartRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const questTitle = match[2].trim();
-
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        const logMsg = await questUtils.startQuest(targetPlayer, questTitle);
-        if (logMsg) {
-            feedbackList.push(logMsg);
-            playersToUpdate.add(targetPlayer.whatsappId);
-
-            // Send stunning quest starter poster
-            try {
-                const questData = await questUtils.findQuest(questTitle);
-                if (questData) {
-                    const { generateQuestStartCard } = require('./additional-visuals');
-                    const cardBuf = await generateQuestStartCard(targetPlayer.name, questData.title, questData.description, questData.reward_col, questData.reward_xp);
-                    await sock.sendMessage(jid, { image: cardBuf, caption: `📜 *NOUVELLE MISSION ÉVEILLÉE POUR ${targetPlayer.name.toUpperCase()} !*` });
-                }
-            } catch (vErr) {
-                console.error("[Quest Card Error]", vErr);
-            }
-        }
-    }
-
-    // 5) Quest Progress: [PROGRESS_QUEST: Quest Title | 50] or [PROGRES_QUETE: Quest Title | 50]
-    const questProgressRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:PROGRESS_QUEST|PROGRES_QUETE)\s*:\s*(.+?)\s*\|\s*(\d+)\s*\]/gi;
-    while ((match = questProgressRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const questTitle = match[2].trim();
-        const progressVal = parseInt(match[3]);
-
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        const logMsg = await questUtils.advanceQuest(targetPlayer, questTitle, progressVal);
-        if (logMsg) {
-            feedbackList.push(logMsg);
-            playersToUpdate.add(targetPlayer.whatsappId);
-        }
-    }
-
-    // 6) Quest Completion: [COMPLETED_QUEST: Quest Title] or [FIN_QUETE: Quest Title]
-    const questCompleteRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:COMPLETED_QUEST|FIN_QUETE)\s*:\s*(.+?)\s*\]/gi;
-    while ((match = questCompleteRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const questTitle = match[2].trim();
-
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        const logMsg = await questUtils.completeQuest(targetPlayer, questTitle, sock);
-        if (logMsg) {
-            feedbackList.push(logMsg);
-            playersToUpdate.add(targetPlayer.whatsappId);
-        }
-    }
-
-    // Redirect an active quest branch while preserving its recorded progress.
-    const updateQuestRegex = /\[\s*UPDATE_QUEST\s*:\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\]/gi;
-    while ((match = updateQuestRegex.exec(text)) !== null) {
-        const line = await questUtils.modifyQuest(player, match[1].trim(), match[2].trim(), match[3].trim());
-        if (line) feedbackList.push(line);
-    }
-
-    // 7) Learn/Unlock Skills: [LEARN_SKILL: Skill Name] or [APPRENDRE_COMPETENCE: Skill Name] or [TECHNIQUE: Skill Name]
-    const skillLearnRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?(?:LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE)\s*:\s*(.+?)\s*\]/gi;
-    while ((match = skillLearnRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const skillName = match[2].trim();
-
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        // Query skill from database
-        const { Skill: ModelSkill } = require('./database');
-        const { Op } = require('sequelize');
-        let skill = await ModelSkill.findOne({
-            where: {
-                [Op.or]: [
-                    { name: skillName },
-                    { name: { [Op.like]: `%${skillName}%` } }
-                ]
-            }
-        });
-
-        if (!skill) {
-            feedbackList.push(`⚠️ La compétence « ${skillName} » n’existe pas dans le registre. Aucun apprentissage inventé.`);
-            continue;
-        }
-
-        if (skill) {
-            const hasSkill = await targetPlayer.hasSkill(skill);
-            if (!hasSkill) {
-                const learningCost = 5;
-                await targetPlayer.reload();
-                if (Number(targetPlayer.skillPoints || 0) < learningCost) {
-                    feedbackList.push(`⚠️ ${targetPlayer.name} doit avoir ${learningCost} points de compétence pour apprendre ${skill.name}.`);
-                    continue;
-                }
-                await targetPlayer.decrement('skillPoints', { by: learningCost });
-                await targetPlayer.addSkill(skill);
-                // Apply stat bonuses immediately
-                const bonuses = skill.statBonuses || {};
-                for (const [stat, val] of Object.entries(bonuses)) {
-                    if (['strength', 'agility', 'intelligence', 'luck', 'defense'].includes(stat)) {
-                        await targetPlayer.increment(stat, { by: val });
-                    }
-                }
-                feedbackList.push(`📖 *${targetPlayer.name}* a appris la technique : *${skill.name.toUpperCase()}* !`);
-                playersToUpdate.add(targetPlayer.whatsappId);
-
-                // Send stunning skill scroll card
-                try {
-                    const { generateSkillScrollCard } = require('./additional-visuals');
-                    const cardBuf = await generateSkillScrollCard(targetPlayer.name, skill.name, skill.type, skill.description);
-                    await sock.sendMessage(jid, { image: cardBuf, caption: `📖 *NOUVELLE TECHNIQUE MAÎTRISÉE PAR ${targetPlayer.name.toUpperCase()} !*` });
-                } catch (vErr) {
-                    console.error("[Skill Scroll Card Error]", vErr);
-                }
-            }
-        }
-    }
-
-    // 8) Support subLocation and location updates in brackets
-    // e.g. [new_sub_location: la Forêt des Gobelins] or [new_location: Empire d'Elion]
-    const subLocationRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?new_sub_location\s*:\s*(.+?)\s*\]/gi;
-    while ((match = subLocationRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const newSub = match[2].trim();
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        await targetPlayer.update({ subLocation: newSub });
-        feedbackList.push(`📍 *${targetPlayer.name}* s'est déplacé à : *${newSub}*`);
-        playersToUpdate.add(targetPlayer.whatsappId);
-    }
-
-    const locationRegex = /\[\s*(?:([A-Za-z0-9\s\-_]+?)\s*:\s*)?new_location\s*:\s*(.+?)\s*\]/gi;
-    while ((match = locationRegex.exec(text)) !== null) {
-        const targetName = match[1] ? match[1].trim() : null;
-        const newLoc = match[2].trim();
-        let targetPlayer = targetName ? findMatchingPlayer(targetName, player, nearbyPlayers) : player;
-        if (!targetPlayer) continue;
-
-        await targetPlayer.update({ location: newLoc });
-        feedbackList.push(`🌍 *${targetPlayer.name}* a voyagé à : *${newLoc}*`);
-        playersToUpdate.add(targetPlayer.whatsappId);
-    }
-
-    // 9) Proactive Consciousness Spawners
-    // [SPAWN_NPC: Name | Role | Specialty | Description]
-    const spawnNpcRegex = /\[\s*SPAWN_NPC\s*:\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\]/gi;
-    while ((match = spawnNpcRegex.exec(text)) !== null) {
-        const name = match[1].trim();
-        const role = match[2].trim();
-        const specialty = match[3].trim();
-        const description = match[4].trim();
-
-        // Create NPC in DB
-        const [npc, created] = await safeFindOrCreate(NPC,{
-            where: { name },
-            defaults: {
-                role,
-                specialty,
-                description,
-                location: player.location,
-                subLocation: player.subLocation,
-                powerLevel: 50
-            }
-        });
-        if (created) {
-            feedbackList.push(`👤 *PNJ apparu* : *${name}* (${role} | Spécialité: ${specialty})`);
-        }
-    }
-
-    // [SPAWN_MONSTER: Name | Rank | HP | Strength | Defense | Agility]
-    const spawnMonsterRegex = /\[\s*SPAWN_MONSTER\s*:\s*(.+?)\s*\|\s*([A-S])\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\]/gi;
-    while ((match = spawnMonsterRegex.exec(text)) !== null) {
-        const name = match[1].trim();
-        const rank = match[2].trim();
-        const health = parseInt(match[3]);
-        const strength = parseInt(match[4]);
-        const defense = parseInt(match[5]);
-        const agility = parseInt(match[6]);
-
-        const [monster, created] = await safeFindOrCreate(Monster,{
-            where: { name },
-            defaults: {
-                rank,
-                health,
-                strength,
-                defense,
-                agility,
-                location: player.location,
-                subLocation: player.subLocation,
-                xp_reward: health * 2,
-                col_reward: health
-            }
-        });
-        if (created) {
-            feedbackList.push(`👾 *Monstre apparu* : *${name}* (Rang ${rank} | PV: ${health})`);
-        }
-    }
-
-    // [ANNONCE: Message]
-    const annonceRegex = /\[\s*ANNONCE\s*:\s*(.+?)\s*\]/gi;
-    while ((match = annonceRegex.exec(text)) !== null) {
-        const msg = match[1].trim();
-        // Create a world journal entry for global announcement
-        await WorldJournal.create({
-            entry: `📢 ANNONCE MONDIALE : ${msg}`,
-            importance: 5,
-            category: 'general'
-        });
-        feedbackList.push(`📢 *ANNONCE* : ${msg}`);
-
-        // Broadcast immediately on WhatsApp!
-        try {
-            await sock.sendMessage(jid, { text: `📢 *ANNONCE DE LA CONSCIENCE D'AETHERYS :*\n\n« ${msg} »` });
-        } catch (err) {}
     }
 
     const cleanedText = String(text || '')
@@ -898,6 +681,8 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*REST\s*\]/gi, '')
         .replace(/\[\s*NPC_RELATION\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
+        .replace(/```json[\s\S]*?CREATE_QUEST_JSON[\s\S]*?```/gi, '')
+        .replace(/\{\s*["']CREATE_QUEST_JSON["']\s*:\s*\{[\s\S]*?\}\s*\}/gi, '')
         .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
         .replace(/\n{3,}/g, '\n\n')
