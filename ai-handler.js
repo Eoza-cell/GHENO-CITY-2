@@ -2406,8 +2406,9 @@ ${infiniteRPState}
     await RPMessage.create({
         senderJid: 'MJ_AETHERYS',
         senderName: 'ATR MJ',
-        content: validatedSummary,
+        content: continuitySummary,
         location: player.location,
+        zone: player.zone || 'Centre-ville',
         subLocation: player.subLocation
     }).catch(e => console.error("[DB] MJ RPMessage log error:", e.message));
 
