@@ -777,6 +777,42 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       await sock.sendMessage(jid, { text: "❖ Ton personnage est hors d'état d'agir. Sa position et ses PV restent inchangés jusqu'à une prise en charge, une récupération ou une règle de retour en jeu." });
       return;
   }
+  // Deterministic mission-board intent: explicit requests must not be left to narrator improvisation.
+  if (/\\b(je veux|je cherche|je voudrais|donne moi|propose moi|accepter)\\b.{0,35}\\b(mission|quete)\\b|\\b(mission|quete)\\b.{0,25}\\b(disponible|proposer|donner)\\b/.test(normalizedActionForGuard)) {
+      try {
+          const { quest, playerQuest } = await require('./quest-system').getOrAssignMandatoryMainQuest(player);
+          const sideQuests = await Quest.findAll({ where: { type: { [Op.not]: 'main_mandatory' } }, limit: 30 });
+          const owned = await player.getQuests();
+          const ownedIds = new Set(owned.map(q => q.id));
+          const rankOrder = ['G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
+          const playerRank = rankOrder.indexOf(String(player.rank || 'G').toUpperCase());
+          const localOffers = sideQuests.filter(q => !ownedIds.has(q.id)
+              && (!q.rank_required || rankOrder.indexOf(String(q.rank_required).toUpperCase()) <= Math.max(0, playerRank))
+              && (!q.location || String(q.location).toLowerCase() === String(player.location || '').toLowerCase())
+              && (!q.subLocation || String(q.subLocation).toLowerCase() === String(player.subLocation || '').toLowerCase()))
+              .slice(0, 3);
+          let reply = '❖ ═══ ◈ BUREAU DES MISSIONS ◈ ═══ ❖\\n';
+          reply += '📜 *Mission principale en cours*\\n*' + quest.title + '*\\n' + (quest.objective || quest.description || 'Objectif à confirmer.');
+          reply += '\\nProgression enregistrée : ' + Number(playerQuest?.progress || 0) + '%';
+          reply += '\\nRécompense : ' + Number(quest.reward_col || 0) + ' Col • ' + Number(quest.reward_xp || 0) + ' XP';
+          if (localOffers.length) {
+              reply += '\\n\\n*Autres missions accessibles ici :*';
+              for (const offer of localOffers) reply += '\\n• ' + offer.title + ' — Rang ' + (offer.rank_required || 'non défini') + ' — ' + Number(offer.reward_col || 0) + ' Col / ' + Number(offer.reward_xp || 0) + ' XP';
+              reply += '\\n\\nDis le nom de la mission secondaire pour la prendre.';
+          } else {
+              reply += '\\n\\nAucune mission secondaire enregistrée et accessible à cet endroit pour le moment.';
+          }
+          reply += '\\n❖ ═════════════════════════════ ❖';
+          console.log('[QUEST BOARD] Explicit mission request', player.name, 'main=', quest.title, 'progress=', Number(playerQuest?.progress || 0), 'localOffers=', localOffers.length);
+          await sock.sendMessage(jid, { text: reply });
+          return;
+      } catch (missionBoardError) {
+          console.error('[QUEST BOARD] Failed:', missionBoardError.message);
+          await sock.sendMessage(jid, { text: '❖ Le registre des missions est momentanément indisponible. Aucune quête ni progression n’a été modifiée.' });
+          return;
+      }
+  }
+
   const isPassiveTick = /^[.…。·]+$/.test(rawActionText);
   if (isPassiveTick) {
       actionText = 'Le joueur n’effectue aucune nouvelle action volontaire. Le monde continue exactement depuis la scène actuelle.';
