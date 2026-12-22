@@ -20,6 +20,7 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
         'advance_quest', 'complete_quest', 'update_quest', 'p2p_transfer', 'npc_trade',
         'request_servitude', 'accept_servitude', 'request_fusion', 'accept_fusion', 'dissolve_fusion',
         'trigger_trap', 'apply_status_effect', 'break_equipment', 'social_consequence',
+        'equip_item', 'unequip_item', 'train_stat',
         'create_custom_item', 'manage_house', 'trigger_conflict', 'broadcast', 'notify_player', 'query_database', 'steal_item', 'create_quest'
     ];
 
