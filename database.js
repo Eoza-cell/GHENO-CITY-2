@@ -563,6 +563,7 @@ const RPMessage = sequelize.define('RPMessage', {
     senderName: { type: DataTypes.STRING },
     content: { type: DataTypes.TEXT },
     location: { type: DataTypes.STRING },
+    zone: { type: DataTypes.STRING, defaultValue: 'Centre-ville' },
     subLocation: { type: DataTypes.STRING, defaultValue: 'Entrée' },
     timestamp: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 });
