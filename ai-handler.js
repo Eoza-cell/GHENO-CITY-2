@@ -2006,7 +2006,10 @@ Le combat doit être lisible, dynamique et spectaculaire, mais chaque mouvement 
 ${lastMJMessage?.content ? String(lastMJMessage.content).slice(0, 1800) : "Aucune réponse MJ antérieure enregistrée dans ce sous-lieu."}
 Cette scène est le point de reprise immédiat. Lis-la avant de répondre.
 - Reprends exactement après son dernier événement, geste, résultat ou dialogue.
-- Ne réintroduis pas le décor, le PNJ ou l'épreuve déjà établis.
+- Ne réintroduis jamais le décor, le PNJ, la conversation ou l'épreuve déjà établis. Une réponse MJ ne doit pas recommencer par une nouvelle description d'entrée ou de découverte du lieu.
+- Les réponses courtes comme « oui », « non », « d'accord », « pourquoi ? » ou « comment ? » se rapportent d'abord à la dernière question ou réplique du PNJ dans la scène précédente. Interprète-les dans ce contexte ; ne crée pas une nouvelle scène et ne reformule pas la question.
+- Si le joueur répond « oui » à une question à choix ou à une proposition, valide uniquement ce que la question permet de comprendre. Si la question précédente était ambiguë, demande une précision en une phrase au lieu de réinitialiser la scène.
+- Une action simple comme « je marche » continue le déplacement depuis la position déjà établie. Ne fais pas réapparaître le joueur à l'entrée et ne réintroduis pas les PNJ déjà présents ; si aucune destination n'est indiquée et qu'elle est nécessaire, demande brièvement la direction.
 - Si l'action actuelle répond à une consigne donnée dans cette scène, traite directement cette action et produis son résultat ; ne redonne pas la consigne.
 - Si l'action actuelle est une nouvelle étape, fais avancer la situation depuis l'état décrit ci-dessus.
 - N'efface pas un événement simplement parce qu'il n'est pas dans la base de données ; la base reste autoritaire pour les statistiques, positions et quêtes, mais cette narration est le contexte immédiat de la conversation.
