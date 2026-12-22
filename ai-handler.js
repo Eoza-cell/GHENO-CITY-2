@@ -731,7 +731,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   if (!isPassiveTick) {
       try {
           const destination = await resolveExplicitDestination(player, rawActionText);
-          const looksLikeMovement = /\b(je pars|je vais|je me dirige|je me rends|je marche|je cours|je sprinte|je quitte|je rejoins|je prends la direction)\b/.test(normalizedSceneText(rawActionText));
+          const looksLikeMovement = /\b(je pars|je vais|je me dirige|je me rends|je marche|je cours|je sprinte|je quitte|je rejoins|je prends la direction)\b/.test(normalizeSceneText(rawActionText));
           if (!destination && looksLikeMovement) {
               console.warn('[SCENE STATE] Movement intent not resolved; keeping official position:', player.name, player.location, player.zone, player.subLocation, 'action=', rawActionText.slice(0, 180));
           }
