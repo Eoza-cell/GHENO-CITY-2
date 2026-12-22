@@ -3729,23 +3729,52 @@ async function handleCommand(sock, message, downloadMediaMessage) {
 
       if (player.registrationStep === 'awaiting_age') {
           const age = Number.parseInt(input, 10);
-          if (Number.isInteger(age) && age >= 1 && age <= 149) {
-              await player.update({ age, registrationStep: 'awaiting_description' });
-              await sendRegistration(3, "🎨 *ÉTAPE 4/4 — APPARENCE*\nDécris ton personnage en quelques phrases : cheveux, yeux, vêtements, style et détails distinctifs.");
-          } else await sendRegistration(2, "⚠️ *Âge invalide.* Entre un nombre entre 1 et 149.");
+          if (Number.isInteger(age) && age >= 13 && age <= 120) {
+              await player.update({ age, registrationStep: 'awaiting_origin' });
+              await sendRegistration(3, "🌍 *ÉTAPE 4/8 — ORIGINE*\\nChoisis ton royaume ou milieu d'origine : Elion, Valkyrr, Sylva Lumia, Dominion Noir, Gheno ou une région libre du lore.");
+          } else await sendRegistration(2, "⚠️ Âge invalide. Entre un âge entre 13 et 120.");
+          return;
+      }
+
+      if (player.registrationStep === 'awaiting_origin') {
+          if (input.length < 2 || input.length > 60) return sendRegistration(3, "⚠️ Indique une origine de 2 à 60 caractères.");
+          await player.update({ family: input, registrationStep: 'awaiting_race' });
+          await sendRegistration(4, "🧬 *ÉTAPE 5/8 — RACE*\\nChoisis : Humain, Elfe, Nain, Homme-bête, Démon, Esprit ou Dragon.");
+          return;
+      }
+
+      if (player.registrationStep === 'awaiting_race') {
+          const value = input.toLowerCase();
+          const races = ['Humain','Elfe','Nain','Homme-bête','Démon','Esprit','Dragon'];
+          const race = races.find(item => value.includes(item.toLowerCase()));
+          if (!race) return sendRegistration(4, "⚠️ Race non reconnue. Choisis Humain, Elfe, Nain, Homme-bête, Démon, Esprit ou Dragon.");
+          await player.update({ race, registrationStep: 'awaiting_affinity' });
+          await sendRegistration(5, "✨ *ÉTAPE 6/8 — AFFINITÉ*\\nFeu, Eau, Vent, Terre, Foudre, Lumière, Ombre, Nature, Éther ou Aucune.");
+          return;
+      }
+
+      if (player.registrationStep === 'awaiting_affinity') {
+          const allowed = ['feu','eau','vent','terre','foudre','lumière','lumiere','ombre','nature','éther','ether','aucune'];
+          const affinity = allowed.find(item => input.toLowerCase().includes(item));
+          if (!affinity) return sendRegistration(5, "⚠️ Affinité invalide. Choisis une option affichée.");
+          const labels = { lumiere: 'Lumière', ether: 'Éther', aucune: 'Aucune' };
+          const label = labels[affinity] || affinity[0].toUpperCase()+affinity.slice(1);
+          await player.update({ characterDescription: 'Affinité initiale : '+label, registrationStep: 'awaiting_description' });
+          await sendRegistration(6, "🎨 *ÉTAPE 7/8 — APPARENCE*\\nDécris cheveux, yeux, vêtements, signes distinctifs et aura (5 à 1000 caractères).");
           return;
       }
 
       if (player.registrationStep === 'awaiting_description') {
           const description = input;
           if (description.length >= 5 && description.length <= 1000) {
+              const affinityLine = String(player.characterDescription || '').startsWith('Affinité initiale :') ? player.characterDescription : '';
               await player.update({
-                  characterDescription: description,
+                  characterDescription: affinityLine + (affinityLine ? '\\n' : '') + description,
                   registrationStep: null,
                   awaitingProfilePic: true
               });
-              await sendRegistration(4, `✅ *PERSONNAGE CRÉÉ*\n\n*${player.name}* est maintenant enregistré dans la Matrice.\n📸 Envoie une image de référence pour ton personnage, ou écris *passer* pour utiliser la description comme référence visuelle.`);
-          } else await sendRegistration(3, "⚠️ Description trop courte ou trop longue (5–1000 caractères).");
+              await sendRegistration(7, `✅ *ÉTAPE 8/8 — VALIDATION*\\n\\n*${player.name}* — ${player.race} de ${player.family}.\\n📸 Envoie une image de référence ou écris *passer*.`);
+          } else await sendRegistration(6, "⚠️ Description trop courte ou trop longue (5–1000 caractères).");
           return;
       }
   }
