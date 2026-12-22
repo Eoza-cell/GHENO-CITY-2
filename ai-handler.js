@@ -1964,6 +1964,7 @@ ${otherPlayersBlock}
 
 === PNJ RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES ===
 ${npcsInSceneBlock}
+${canonicalQuestGiver ? `\n=== INTERLOCUTEUR PRINCIPAL DE LA QUÊTE ACTIVE ===\nLe PNJ présent est ${canonicalQuestGiver.name}, ${canonicalQuestGiver.role}. Il est le donneur de la quête principale active. Réponds directement à l'action exacte du joueur en utilisant sa voix et sa personnalité. Si le joueur demande à parler, écoute sa demande et réponds-lui. S'il demande à commencer ou faire la mission, donne immédiatement la première consigne concrète de l'épreuve. Ne recommence pas la description du poste et ne remplace jamais ce PNJ par un autre garde.\n` : ''}
 
 === GÉOGRAPHIE ET ROYAUMES D'AETHERYS ===
 ${worldGeography || 'Aucune fiche de royaume disponible.'}
