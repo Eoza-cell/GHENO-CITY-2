@@ -263,6 +263,33 @@ async function callGemini(system, prompt, options = {}) {
     return null;
 }
 
+/**
+ * NVIDIA Nemotron through Puter.js.
+ * Uses Puter's user-pays gateway and the free-tier model shown in its
+ * official tutorial. Requires the same authenticated Puter client as callPuter.
+ */
+async function callPuterNemotron(system, prompt, options = {}) {
+    const model = options.nemotronModel ||
+        process.env.PUTER_NEMOTRON_MODEL ||
+        'nvidia/nemotron-3-nano-30b-a3b:free';
+    const timeoutMs = Math.max(12000, Number.parseInt(
+        process.env.PUTER_NEMOTRON_TIMEOUT_MS || '20000', 10
+    ));
+
+    console.log('[AI] Secours NVIDIA Nemotron via Puter.js → ' + model);
+    const result = await callPuter(system, prompt, {
+        ...options,
+        model,
+        timeoutMs
+    });
+    if (isValidAIResponse(result)) {
+        console.log('[AI] Réponse reçue via Puter.js / NVIDIA Nemotron.');
+        return result;
+    }
+    console.warn('[AI] NVIDIA Nemotron via Puter.js indisponible.');
+    return null;
+}
+
 async function callPuter(system, prompt, options = {}) {
     const puter = getPuterClient();
     if (!puter) return null;
@@ -369,7 +396,11 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
-    console.warn('[AI] Cohere, Gemini et NVIDIA indisponibles ; bascule vers Puter.js.');
+    console.warn('[AI] NVIDIA NIM indisponible ; bascule vers NVIDIA Nemotron via Puter.js.');
+    const nemotronResult = await callPuterNemotron(system, prompt, options);
+    if (isValidAIResponse(nemotronResult)) return nemotronResult;
+
+    console.warn('[AI] Nemotron via Puter.js indisponible ; tentative Puter.js avec le modèle général configuré.');
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
@@ -447,6 +478,7 @@ module.exports = {
     callNvidia,
     callGemini,
     callPuter,
+    callPuterNemotron,
     callGPTOSS,
     callEmpero,
     callOllama,
