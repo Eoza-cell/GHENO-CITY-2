@@ -1084,8 +1084,58 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       Number(Boolean(b.npc.questGiver)) - Number(Boolean(a.npc.questGiver))
   ).slice(0, 5).map(entry => entry.npc);
 
+  // The active chapter objective outranks stale questGiver flags on legacy NPC rows.
+  // Recover the canonical captain whenever the player is at his assigned militia post.
+  let canonicalQuestGiver = null;
+  try {
+      const questsForScene = await player.getQuests();
+      const activeMilitiaQuest = questsForScene.find(q =>
+          ['active', 'in_progress'].includes(String(q.PlayerQuest?.status || '').toLowerCase()) &&
+          /capitaine/.test(normalizeSceneText(q.objective || q.description || '')) &&
+          /milice/.test(normalizeSceneText(q.objective || q.description || ''))
+      );
+      const atMilitiaPost =
+          /poste de la milice/.test(normalizeSceneText(player.subLocation || '')) &&
+          /elion|eldoria/.test(normalizeSceneText(player.location || ''));
+      if (activeMilitiaQuest && atMilitiaPost) {
+          const [captain] = await NPC.findOrCreate({
+              where: { name: 'Capitaine Roderic Valen' },
+              defaults: {
+                  name: 'Capitaine Roderic Valen',
+                  role: 'Capitaine de la Milice d’Eldoria',
+                  description: 'Officier chargé de l’évaluation initiale des éveillés. Il accueille les candidats, explique les épreuves et juge leur maîtrise avec méthode.',
+                  personality: 'Exigeant, méthodique, ferme mais juste. Il écoute les réponses et donne une consigne concrète avant toute évaluation.',
+                  location: player.location,
+                  zone: player.zone || 'Centre-ville',
+                  subLocation: player.subLocation,
+                  powerLevel: 32,
+                  specialty: 'Formation des éveillés et tactique militaire',
+                  questGiver: true
+              }
+          });
+          if (captain.location !== player.location || captain.subLocation !== player.subLocation || captain.questGiver !== true) {
+              await captain.update({
+                  role: 'Capitaine de la Milice d’Eldoria',
+                  description: 'Officier chargé de l’évaluation initiale des éveillés. Il accueille les candidats, explique les épreuves et juge leur maîtrise avec méthode.',
+                  personality: 'Exigeant, méthodique, ferme mais juste. Il écoute les réponses et donne une consigne concrète avant toute évaluation.',
+                  location: player.location,
+                  zone: player.zone || 'Centre-ville',
+                  subLocation: player.subLocation,
+                  questGiver: true
+              });
+              await captain.reload();
+          }
+          canonicalQuestGiver = captain;
+          if (!npcsForNarration.some(n => n.id === captain.id)) npcsForNarration.unshift(captain);
+          console.log('[QUEST SCENE] Canonical quest giver loaded:', captain.name, 'at', player.location, player.subLocation, 'quest=', activeMilitiaQuest.title);
+      }
+  } catch (questNpcError) {
+      console.error('[QUEST SCENE] Quest giver recovery failed:', questNpcError.message);
+  }
+
   const hints = [];
 
+  if (canonicalQuestGiver) hints.push("🚨 INTERLOCUTEUR DE QUÊTE OBLIGATOIRE : Capitaine Roderic Valen est physiquement présent devant le joueur. S'il veut parler, se présenter, demander la mission ou prouver sa classe, fais répondre Roderic directement à cette demande. Ne redécris pas le poste, ne remplace pas le capitaine par un garde et ne demande pas de répéter. Donne une consigne ou une épreuve concrète qui fait avancer l'objectif.");
   if (hasMovement) hints.push("⚠️ UN JOUEUR SOUHAITE SE DÉPLACER. Priorise la description du nouveau lieu.");
   if (hasInteraction) {
       hints.push("⚠️ UNE INTERACTION ENTRE JOUEURS EST EN COURS. Ne l'interromps pas avec des PNJ.");
