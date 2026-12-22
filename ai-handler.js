@@ -515,7 +515,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (playerQuest && playerQuest.status !== 'completed' && Number(playerQuest.progress) >= 100) {
             await runQuestFunction('complete_quest', { questTitle: quest.title });
         } else if (quest && playerQuest && playerQuest.status !== 'completed') {
-            feedbackList.push(\`⏳ Quête « \${quest.title} » : la validation finale attend encore les objectifs restants (progression enregistrée : \${playerQuest.progress || 0}%).\`);
+            feedbackList.push(`⏳ Quête « ${quest.title} » : la validation finale attend encore les objectifs restants (progression enregistrée : ${playerQuest.progress || 0}%).`);
         }
     }
 
