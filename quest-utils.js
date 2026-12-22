@@ -200,6 +200,7 @@ async function completeMultiplayerQuest(player, title, sock) {
 
 module.exports = {
     findQuest,
+    getPlayerQuest,
     startQuest,
     advanceQuest,
     modifyQuest,
