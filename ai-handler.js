@@ -1817,8 +1817,7 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       console.error('[WORLD] NPC profile context failed:', npcProfileErr.message);
     }
 
-    // Persistent narrative memory survives Render restarts through Upstash Redis.
-    // PostgreSQL remains authoritative for gameplay state.
+    // Persistent narrative memory is stored in PostgreSQL (WorldJournal).
     let persistentMemoryText = '';
     try {
       const persistentMemory = await getNarrativeContext({
@@ -1829,7 +1828,7 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       });
       persistentMemoryText = formatMemoryContext(persistentMemory);
     } catch (memoryErr) {
-      console.error('[UPSTASH MEMORY] Read failed:', memoryErr.message);
+      console.error('[LOCAL MEMORY] PostgreSQL read failed:', memoryErr.message);
       persistentMemoryText = 'Mémoire persistante temporairement indisponible.';
     }
 
@@ -2211,8 +2210,8 @@ ${infiniteRPState}
         console.error('[WORLD] NPC memory write failed:', npcMemoryErr.message);
     }
 
-    // Persist validated narrative continuity in Upstash.
-    // We intentionally save the action + validated impacts, not uncontrolled AI prose.
+    // Persist validated narrative continuity in PostgreSQL.
+    // Save the action + validated impacts, not uncontrolled AI prose.
     try {
         await rememberValidatedAction({
             player,
@@ -2223,7 +2222,7 @@ ${infiniteRPState}
             impacts: feedbackList
         });
     } catch (memoryErr) {
-        console.error('[UPSTASH MEMORY] Write failed:', memoryErr.message);
+        console.error('[LOCAL MEMORY] PostgreSQL write failed:', memoryErr.message);
     }
 
     // Sync ONLY validated actions & official status impacts to Excel/CSV Infinite Memory
