@@ -119,6 +119,15 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                 case 'npc_trade':
                     await handleNPCTrade(player, parameters, questFeedback, playersToUpdate);
                     break;
+                case 'equip_item':
+                    await handleEquipItem(target, parameters, questFeedback, playersToUpdate);
+                    break;
+                case 'unequip_item':
+                    await handleUnequipItem(target, parameters, questFeedback, playersToUpdate);
+                    break;
+                case 'train_stat':
+                    await handleTrainStat(target, parameters, questFeedback, playersToUpdate);
+                    break;
                 case 'start_quest':
                     const sLine = await questUtils.startQuest(target, parameters.questTitle);
                     if (sLine) {
@@ -830,4 +839,60 @@ async function handleNPCTrade(player, params, questFeedback, playersToUpdate) {
     playersToUpdate.add(player.whatsappId);
 }
 
+async function handleEquipItem(target, params, questFeedback, playersToUpdate) {
+    await target.reload();
+    const inv = Array.isArray(target.inventory) ? [...target.inventory] : [];
+    const idx = inv.findIndex(i => String(i.name || '').toLowerCase() === String(params.itemName || '').trim().toLowerCase());
+    if (idx < 0 || Number(inv[idx].quantity || 0) < 1) { questFeedback.push(`⚠️ Tu ne possèdes pas ${params.itemName}. Aucun équipement modifié.`); return; }
+    const item = await Item.findOne({ where: { name: inv[idx].name } });
+    if (!item || !item.slot || item.slot === 'none') { questFeedback.push('⚠️ Cet objet ne possède aucun emplacement d’équipement.'); return; }
+    const slot = String(item.slot).toLowerCase();
+    const equipped = target.equippedClothing && typeof target.equippedClothing === 'object' ? { ...target.equippedClothing } : {};
+    const previous = equipped[slot];
+    if (previous) { const oldIdx = inv.findIndex(i => String(i.name || '').toLowerCase() === String(previous).toLowerCase()); if (oldIdx >= 0) inv[oldIdx].quantity = Number(inv[oldIdx].quantity || 0) + 1; else inv.push({ name: previous, quantity: 1 }); }
+    inv[idx].quantity = Number(inv[idx].quantity || 0) - 1;
+    if (inv[idx].quantity <= 0) inv.splice(idx, 1);
+    equipped[slot] = item.name;
+    await target.update({ inventory: inv, equippedClothing: equipped });
+    questFeedback.push(`🛡️ *ÉQUIPEMENT* : ${item.name} équipé (${slot}).${previous ? ` ${previous} rangé dans l’inventaire.` : ''}`);
+    playersToUpdate.add(target.whatsappId);
+}
+
+async function handleUnequipItem(target, params, questFeedback, playersToUpdate) {
+    await target.reload();
+    const slot = String(params.slot || '').trim().toLowerCase();
+    const equipped = target.equippedClothing && typeof target.equippedClothing === 'object' ? { ...target.equippedClothing } : {};
+    const key = Object.keys(equipped).find(k => k.toLowerCase() === slot);
+    if (!key || !equipped[key]) { questFeedback.push(`⚠️ Aucun objet équipé dans l’emplacement ${params.slot}.`); return; }
+    const name = equipped[key]; delete equipped[key];
+    const inv = Array.isArray(target.inventory) ? [...target.inventory] : [];
+    const existing = inv.find(i => String(i.name || '').toLowerCase() === String(name).toLowerCase());
+    if (existing) existing.quantity = Number(existing.quantity || 0) + 1; else inv.push({ name, quantity: 1 });
+    await target.update({ inventory: inv, equippedClothing: equipped });
+    questFeedback.push(`🎒 *DÉSÉQUIPEMENT* : ${name} rangé dans ton inventaire.`);
+    playersToUpdate.add(target.whatsappId);
+}
+
+async function handleTrainStat(target, params, questFeedback, playersToUpdate) {
+    const stat = String(params.stat || '').toLowerCase();
+    const allowed = ['strength', 'agility', 'intelligence', 'defense', 'luck'];
+    if (!allowed.includes(stat)) return;
+    const place = `${target.subLocation || ''} ${target.zone || ''}`.toLowerCase();
+    if (!/entraînement|entrainement|dojo|gymnase|académie|academie|arène|arene|terrain d'entraînement|terrain d entrainement|camp d'entraînement/.test(place)) {
+        questFeedback.push('⚠️ Il faut être dans un lieu d’entraînement (dojo, académie, gymnase, arène ou terrain adapté) pour progresser.'); return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const count = target.lastTrainingDate === today ? Number(target.dailyTrainingsCount || 0) : 0;
+    if (count >= 3) { questFeedback.push('⏳ Tu as déjà atteint ta limite de trois séances aujourd’hui. Repose-toi avant de reprendre.'); return; }
+    await target.reload();
+    if (Number(target.sleep || 0) < 15 || Number(target.hunger || 0) < 10) { questFeedback.push('⚠️ Tu es trop fatigué ou affamé pour t’entraîner efficacement. Repose-toi et mange d’abord.'); return; }
+    const current = Number(target[stat] || 0);
+    const rankCaps = { G: 15, F: 30, E: 50, D: 80, C: 120, B: 180, A: 250, S: 400 };
+    const cap = rankCaps[target.rank] || 30;
+    if (current >= cap) { questFeedback.push(`⚠️ ${stat} a atteint le plafond actuel de ton rang (${cap}).`); return; }
+    const newCount = count + 1;
+    await target.update({ [stat]: Math.min(cap, current + 1), sleep: Math.max(0, Number(target.sleep || 0) - 15), hunger: Math.max(0, Number(target.hunger || 0) - 10), dailyTrainingsCount: newCount, lastTrainingDate: today });
+    questFeedback.push(`🏋️ *ENTRAÎNEMENT VALIDÉ* : ${stat} +1 (${Math.min(cap, current + 1)}/${cap}). Fatigue et faim augmentent. Séance ${newCount}/3 aujourd’hui.`);
+    playersToUpdate.add(target.whatsappId);
+}
 module.exports = { processActions };
