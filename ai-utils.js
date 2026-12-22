@@ -158,7 +158,7 @@ async function callGemini(system, prompt, options = {}) {
     const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.7-flash')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : configuredModels;
-    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '12000', 10));
+    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '8000', 10));
     const maxOutputTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10));
 
     for (const model of models) {
@@ -205,7 +205,7 @@ async function callPuter(system, prompt, options = {}) {
     if (!puter) return null;
 
     const model = options.model || process.env.PUTER_MODEL || 'google/gemini-3.8-flash';
-    const timeoutMs = Number.parseInt(process.env.PUTER_TIMEOUT_MS || '12000', 10);
+    const timeoutMs = Number.parseInt(process.env.PUTER_TIMEOUT_MS || '8000', 10);
     const messages = [
         { role: 'system', content: system },
         { role: 'user', content: prompt }
@@ -284,7 +284,14 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
     const puterResult = await callPuter(system, prompt, options);
     if (isValidAIResponse(puterResult)) return puterResult;
 
-    // Secondary emergency providers remain available if both requested AIs fail.
+    // For interactive RP actions, do not wait through unrelated emergency providers.
+    // The local narration fallback in ai-handler keeps the game responsive.
+    if (options.playerAction) {
+        console.warn('[AI] Gemini et Puter indisponibles pour cette action ; retour rapide au moteur narratif local.');
+        return null;
+    }
+
+    // Secondary emergency providers remain available for non-interactive AI tasks.
     console.warn('[AI] Gemini et Puter indisponibles ; bascule vers NVIDIA NIM.');
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
@@ -324,7 +331,7 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
 
 // A single RP action must never wait through every provider's full timeout chain.
 async function callAI(systemPrompt, userPrompt, options = {}) {
-    const timeoutMs = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '45000', 10));
+    const timeoutMs = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '19000', 10));
     let timer;
     try {
         return await Promise.race([
