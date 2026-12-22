@@ -20,7 +20,7 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
         'advance_quest', 'complete_quest', 'update_quest', 'p2p_transfer', 'npc_trade',
         'request_servitude', 'accept_servitude', 'request_fusion', 'accept_fusion', 'dissolve_fusion',
         'trigger_trap', 'apply_status_effect', 'break_equipment', 'social_consequence',
-        'equip_item', 'unequip_item', 'train_stat',
+        'equip_item', 'unequip_item', 'train_stat', 'rest',
         'create_custom_item', 'manage_house', 'trigger_conflict', 'broadcast', 'notify_player', 'query_database', 'steal_item', 'create_quest'
     ];
 
@@ -128,6 +128,9 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                     break;
                 case 'train_stat':
                     await handleTrainStat(target, parameters, questFeedback, playersToUpdate);
+                    break;
+                case 'rest':
+                    await handleRest(target, questFeedback, playersToUpdate);
                     break;
                 case 'start_quest':
                     const sLine = await questUtils.startQuest(target, parameters.questTitle);
@@ -884,7 +887,7 @@ async function handleTrainStat(target, params, questFeedback, playersToUpdate) {
     }
     const today = new Date().toISOString().slice(0, 10);
     const count = target.lastTrainingDate === today ? Number(target.dailyTrainingsCount || 0) : 0;
-    if (count >= 3) { questFeedback.push('⏳ Tu as déjà atteint ta limite de trois séances aujourd’hui. Repose-toi avant de reprendre.'); return; }
+    if (count >= 2) { questFeedback.push('⏳ Tu as déjà atteint ta limite de deux séances aujourd’hui. Repose-toi avant de reprendre.'); return; }
     await target.reload();
     if (Number(target.sleep || 0) < 15 || Number(target.hunger || 0) < 10) { questFeedback.push('⚠️ Tu es trop fatigué ou affamé pour t’entraîner efficacement. Repose-toi et mange d’abord.'); return; }
     const current = Number(target[stat] || 0);
@@ -893,7 +896,20 @@ async function handleTrainStat(target, params, questFeedback, playersToUpdate) {
     if (current >= cap) { questFeedback.push(`⚠️ ${stat} a atteint le plafond actuel de ton rang (${cap}).`); return; }
     const newCount = count + 1;
     await target.update({ [stat]: Math.min(cap, current + 1), sleep: Math.max(0, Number(target.sleep || 0) - 15), hunger: Math.max(0, Number(target.hunger || 0) - 10), dailyTrainingsCount: newCount, lastTrainingDate: today });
-    questFeedback.push(`🏋️ *ENTRAÎNEMENT VALIDÉ* : ${stat} +1 (${Math.min(cap, current + 1)}/${cap}). Fatigue et faim augmentent. Séance ${newCount}/3 aujourd’hui.`);
+    questFeedback.push(`🏋️ *ENTRAÎNEMENT VALIDÉ* : ${stat} +1 (${Math.min(cap, current + 1)}/${cap}). Fatigue et faim augmentent. Séance ${newCount}/2 aujourd’hui.`);
+    playersToUpdate.add(target.whatsappId);
+}
+async function handleRest(target, questFeedback, playersToUpdate) {
+    await target.reload();
+    const place = `${target.subLocation || ''} ${target.zone || ''}`.toLowerCase();
+    if (!/chambre|auberge|maison|dortoir|campement|camp |refuge|infirmerie/.test(place)) {
+        questFeedback.push('⚠️ Tu as besoin d’un endroit adapté et sûr pour te reposer : chambre, auberge, maison, dortoir, campement ou refuge.'); return;
+    }
+    const healthBefore = Number(target.health || 0), sleepBefore = Number(target.sleep || 0);
+    const healthAfter = Math.min(Number(target.maxHealth || 100), healthBefore + 10);
+    const sleepAfter = Math.min(100, sleepBefore + 35);
+    await target.update({ health: healthAfter, sleep: sleepAfter, state: 'sleeping' });
+    questFeedback.push(`🛏️ *REPOS* : PV ${healthBefore} → ${healthAfter} ; énergie ${sleepBefore} → ${sleepAfter}.`);
     playersToUpdate.add(target.whatsappId);
 }
 module.exports = { processActions };
