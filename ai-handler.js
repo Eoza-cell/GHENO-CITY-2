@@ -471,6 +471,54 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
         if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
     }
+    // QUEST_FUNCTIONS_DIRECT_V1
+    // Quest markers are executed through quest-utils (PostgreSQL), not merely narrated.
+    const runQuestFunction = async (type, parameters) => {
+        const result = await processActions(sock, jid, player, [{ type, parameters }], { narrative: '' }, nearbyPlayers);
+        if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
+        if (result?.playersToUpdate?.size) {
+            for (const id of result.playersToUpdate) playersToUpdate.add(id);
+        }
+        return result;
+    };
+
+    const startQuestRegex = /\\[\\s*START_QUEST\\s*:\\s*([^\\]]+?)\\s*\\]/gi;
+    while ((match = startQuestRegex.exec(text)) !== null) {
+        await runQuestFunction('start_quest', { questTitle: match[1].trim() });
+    }
+
+    const updateQuestRegex = /\\[\\s*UPDATE_QUEST\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*([^|\\]]*?)\\s*\\|\\s*([^\\]]*?)\\s*\\]/gi;
+    while ((match = updateQuestRegex.exec(text)) !== null) {
+        await runQuestFunction('modify_quest', {
+            questTitle: match[1].trim(),
+            branch: match[2].trim(),
+            notes: match[3].trim()
+        });
+    }
+
+    const progressQuestRegex = /\\[\\s*PROGRESS_QUEST\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*(\\d{1,3})(?:\\s*\\|\\s*([^\\]]*?))?\\s*\\]/gi;
+    while ((match = progressQuestRegex.exec(text)) !== null) {
+        const requestedProgress = Math.max(0, Math.min(100, Number(match[2])));
+        await runQuestFunction('advance_quest', {
+            questTitle: match[1].trim(),
+            progress: requestedProgress,
+            note: (match[3] || '').trim() || undefined
+        });
+    }
+
+    const completeQuestRegex = /\\[\\s*COMPLETED_QUEST\\s*:\\s*([^\\]]+?)\\s*\\]/gi;
+    while ((match = completeQuestRegex.exec(text)) !== null) {
+        const title = match[1].trim();
+        const quest = await questUtils.findQuest(title);
+        const playerQuest = quest ? await questUtils.getPlayerQuest(player, quest) : null;
+        // Completion is only paid out after the persisted progress reaches 100%.
+        if (playerQuest && playerQuest.status !== 'completed' && Number(playerQuest.progress) >= 100) {
+            await runQuestFunction('complete_quest', { questTitle: quest.title });
+        } else if (quest && playerQuest && playerQuest.status !== 'completed') {
+            feedbackList.push(`⏳ Quête « ${quest.title} » : la validation finale attend encore les objectifs restants (progression enregistrée : ${playerQuest.progress || 0}%).`);
+        }
+    }
+
     // Count one training session per player per RP turn, even if several attributes improve.
     const todayStr = new Date().toISOString().substring(0, 10);
     const trainingStateByPlayer = new Map();
