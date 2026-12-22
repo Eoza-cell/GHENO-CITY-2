@@ -405,6 +405,14 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
         if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
     }
+    // 3.7) Use an item that is actually present in the player's inventory.
+    const useItemRegex = /\[\s*USE_ITEM\s*:\s*([^\]]+?)\s*\]/gi;
+    while ((match = useItemRegex.exec(text)) !== null) {
+        const itemName = match[1].trim();
+        const result = await processActions(sock, jid, player, [{ type: 'use_item', parameters: { itemName } }], { narrative: '' }, nearbyPlayers);
+        if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
+        if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
+    }
     // Count one training session per player per RP turn, even if several attributes improve.
     const todayStr = new Date().toISOString().substring(0, 10);
     const trainingStateByPlayer = new Map();
@@ -850,6 +858,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*NPC_TRADE\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*USE_ITEM\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
         .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
@@ -1909,7 +1918,7 @@ Quêtes Actives : ${questState}
 === COMMERCE ET ACTIONS ÉCONOMIQUES RÉELLES ===
 Catalogue d'objets connus : ${shopState || 'Aucun article disponible.'}
 Marchands réellement présents dans cette scène : ${npcs.filter(n => /marchand|marchande|commerc|vendeur|vendeuse|boutiquier|artisan|forgeron|apothicaire|herboriste/i.test(String(n.role || '') + ' ' + String(n.name || ''))).map(n => n.name + ' (' + n.role + ')').join(', ') || 'Aucun vendeur enregistré dans ce sous-lieu.'}
-Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ] ou [NPC_TRADE: sell | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ]. N'annonce jamais un achat comme réussi sans ce marqueur. Le système vérifie le marchand dans le sous-lieu officiel, l'article du catalogue et les Col disponibles. Aucun achat à distance, aucun objet gratuit et aucune transaction inventée.
+Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ] ou [NPC_TRADE: sell | NOM_DU_MARCHAND | NOM_OBJET | QUANTITÉ]. N'annonce jamais un achat comme réussi sans ce marqueur. Le système vérifie le marchand dans le sous-lieu officiel, l'article du catalogue et les Col disponibles. Aucun achat à distance, aucun objet gratuit et aucune transaction inventée. Pour consommer un objet réellement présent dans l'inventaire, utilise [USE_ITEM: NOM_EXACT_OBJET]. Le système retire l'objet et applique uniquement ses effets enregistrés ; ne prétends pas qu'un objet absent a été utilisé.
 
 === INDIVIDUALITÉ ET MÉMOIRE DES PNJ PRÉSENTS ===
 ${npcIndividualityBlock || 'Aucun profil individuel disponible.'}
