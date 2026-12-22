@@ -682,6 +682,57 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         }
     }
 
+    // Execute every quest marker emitted by the narrator. Previously these
+    // markers were stripped from the response but never applied to PlayerQuest,
+    // which made active missions appear permanently stuck.
+    const questActionRegex = /\\[\\s*(START_MULTIPLAYER_QUEST|START_QUEST|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\\s*:\\s*([^\\]]+)\\]/gi;
+    let questActionMatch;
+    while ((questActionMatch = questActionRegex.exec(text)) !== null) {
+        const type = questActionMatch[1].toUpperCase();
+        const args = questActionMatch[2].split('|').map(value => value.trim());
+        const title = args[0];
+        if (!title) continue;
+        try {
+            let line = null;
+            if (type === 'START_QUEST' || type === 'START_MULTIPLAYER_QUEST') {
+                if (type === 'START_MULTIPLAYER_QUEST') {
+                    const result = await questUtils.startMultiplayerQuest(player, title);
+                    line = result?.narrative || null;
+                    if (result?.notified?.length) {
+                        for (const entry of result.notified) {
+                            await sock.sendMessage(entry.player.whatsappId, { text: entry.line });
+                        }
+                    }
+                } else {
+                    line = await questUtils.startQuest(player, title);
+                }
+            } else if (type === 'PROGRESS_QUEST' || type === 'PROGRES_QUETE' || type === 'PROGRESS_MULTIPLAYER_QUEST') {
+                const progress = args[1] || '0';
+                if (type === 'PROGRESS_MULTIPLAYER_QUEST') {
+                    line = await questUtils.advanceMultiplayerQuest(player, title, progress, args.slice(2).join(' | '));
+                } else {
+                    line = await questUtils.advanceQuest(player, title, progress, args.slice(2).join(' | '));
+                }
+            } else if (type === 'COMPLETED_QUEST' || type === 'FIN_QUETE' || type === 'COMPLETE_MULTIPLAYER_QUEST') {
+                if (type === 'COMPLETE_MULTIPLAYER_QUEST') {
+                    line = await questUtils.completeMultiplayerQuest(player, title, sock);
+                } else {
+                    line = await questUtils.completeQuest(player, title, sock);
+                }
+            } else if (type === 'UPDATE_QUEST') {
+                line = await questUtils.modifyQuest(player, title, args[1], args.slice(2).join(' | '));
+            }
+            if (line) {
+                feedbackList.push(line);
+                console.log('[QUEST ACTION] Applied', type, 'for', title);
+            } else {
+                console.log('[QUEST ACTION] No state change', type, 'for', title, '(missing quest, inactive quest, or already resolved)');
+            }
+        } catch (questActionError) {
+            console.error('[QUEST ACTION] Failed', type, title, questActionError.message);
+        }
+    }
+
     const cleanedText = String(text || '')
         .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
