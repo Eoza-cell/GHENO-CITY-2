@@ -1995,6 +1995,15 @@ Le combat doit être lisible, dynamique et spectaculaire, mais chaque mouvement 
 - Un adversaire beaucoup plus rapide ne doit pas être artificiellement ralenti pour laisser le joueur répondre. Inversement, la vitesse seule ne permet pas de traverser toute défense, ignorer toute distance ou toucher sans condition.
 
 
+=== DERNIÈRE SCÈNE EFFECTIVEMENT JOUÉE DANS CE SOUS-LIEU ===
+${lastMJMessage?.content ? String(lastMJMessage.content).slice(0, 1800) : "Aucune réponse MJ antérieure enregistrée dans ce sous-lieu."}
+Cette scène est le point de reprise immédiat. Lis-la avant de répondre.
+- Reprends exactement après son dernier événement, geste, résultat ou dialogue.
+- Ne réintroduis pas le décor, le PNJ ou l'épreuve déjà établis.
+- Si l'action actuelle répond à une consigne donnée dans cette scène, traite directement cette action et produis son résultat ; ne redonne pas la consigne.
+- Si l'action actuelle est une nouvelle étape, fais avancer la situation depuis l'état décrit ci-dessus.
+- N'efface pas un événement simplement parce qu'il n'est pas dans la base de données ; la base reste autoritaire pour les statistiques, positions et quêtes, mais cette narration est le contexte immédiat de la conversation.
+
 === ACTION / DÉCLENCHEUR ===
 "${isTriggerWord ? "Résolution du tour collectif" : actionText}"
 
