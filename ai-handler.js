@@ -116,7 +116,7 @@ function normalizeSceneText(value = '') {
 async function resolveExplicitDestination(player, actionText) {
     const raw = String(actionText || '').trim();
     const text = normalizeSceneText(raw);
-    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours(?: a vitesse maximale| a toute vitesse| a pleine vitesse| rapidement| vite)? vers|je sprinte vers|je sprint vers|je vais en|je pars en|je me rends en|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
+    const movementMatch = text.match(/\b(?:je me dirige vers|je me dirige dans|je me dirige a|je marche jusqu a|je vais jusqu a|je me rends jusqu a|je pars en direction de|je prends la direction de|je continue vers|je vais vers|je vais voir|je me rends vers|je marche vers|je pars vers|je cours(?: a vitesse maximale| a toute vitesse| a pleine vitesse| rapidement| vite)? vers|je sprinte vers|je sprint vers|je vais en|je pars en|je me rends en|je vais a|je vais au|je vais aux|je vais dans|je vais chez|je pars pour|je voyage vers|je voyage a|je me teleporte vers|je me teleporte a|je rejoins|je retrouve|je rentre dans|je penetre dans|je me rends a|je me rends au|je me rends aux|je me rends dans|je prends la route vers|je quitte .{1,70}? pour|on va a|on va au|on va aux|on part pour|on se rend a|on se rend au|direction)\b/);
     const entersCurrentPlace = /\b(je rentre|je entre|j entre|je vais a l interieur|je penetre)\b/.test(text) &&
         /\b(a l interieur|dans|dedans)\b/.test(text);
 
@@ -247,6 +247,10 @@ async function resolveExplicitDestination(player, actionText) {
 
     // 5) Legacy common destinations remain supported for worlds without an atlas entry.
     const aliases = [
+        // Common guild destinations used in ATR's capital scenes.
+        { keys: ['guilde', 'aventuriers'], subLocation: 'Guilde des Aventuriers' },
+        { keys: ['guilde', 'marchands'], subLocation: 'Guilde des Marchands' },
+        { keys: ['guilde'], subLocation: 'Guilde des Aventuriers' },
         { keys: ['capitaine', 'milice'], subLocation: 'Poste de la Milice' },
         { keys: ['poste', 'milice'], subLocation: 'Poste de la Milice' },
         { keys: ['caserne'], subLocation: 'Poste de la Milice' },
@@ -1916,7 +1920,7 @@ ${infiniteRPState}
 === RÈGLES IMPÉRATIVES DU MJ ===
 1. Une ancienne réponse du MJ IA ne constitue JAMAIS une vérité officielle si elle n'est pas inscrite en Base de Données.
 2. TRAITE LE TOUR COLLECTIF : résous chronologiquement toutes les actions réelles listées dans TOUR COLLECTIF SYNCHRONISÉ. Les personnages sans action restent spectateurs ; n'invente aucune décision, parole ou mouvement pour eux. Les conséquences des actions peuvent toutefois les affecter.
-3. Respecte à 100% la POSITION OFFICIELLE (${player.location} > ${player.subLocation}). N'invente aucun réveil, aucun bâtiment non répertorié ni aucune téléportation.
+3. Respecte à 100% la POSITION OFFICIELLE (${player.location} > ${player.subLocation}). N'invente aucun réveil, aucun bâtiment non répertorié ni aucune téléportation. Une action sans destination explicite (ex. « je remplis », « je parle », « j'attends », « je prends le formulaire ») se déroule STRICTEMENT dans le sous-lieu officiel actuel ; ne change jamais de lieu, ne saute jamais vers une scène précédente et ne remplace jamais le décor par un autre endroit. Seule une destination explicitement demandée et validée par l'état officiel peut déplacer le joueur.
 4. N'invente jamais un PNJ IMPORTANT nommé absent des données officielles, mais une ambiance générique cohérente (passants anonymes, étudiants anonymes, foule, gardes anonymes) est autorisée.
 5. Les joueurs silencieux restent non-contrôlables et ne doivent pas être mentionnés inutilement.
 6. Une action simple ("Je marche") doit produire une conséquence simple, naturelle et proportionnelle.
