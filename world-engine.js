@@ -12,6 +12,20 @@ const Location = sequelize.define('WorldLocation', {
  population:{type:DataTypes.INTEGER,defaultValue:100}, prosperity:{type:DataTypes.INTEGER,defaultValue:50},
  security:{type:DataTypes.INTEGER,defaultValue:50}, discoveryLevel:{type:DataTypes.INTEGER,defaultValue:0}
 });
+
+// Canonical, persistent place catalogue used by movement resolution and scene context.
+// A place stores its full hierarchy; aliases are normalized at lookup time.
+const WorldPlace = sequelize.define('WorldPlace', {
+ key:{type:DataTypes.STRING,primaryKey:true},
+ name:{type:DataTypes.STRING,allowNull:false},
+ aliases:{type:DataTypes.TEXT,defaultValue:'[]'},
+ kingdom:{type:DataTypes.STRING},
+ zone:{type:DataTypes.STRING},
+ subLocation:{type:DataTypes.STRING},
+ parentKey:{type:DataTypes.STRING},
+ kind:{type:DataTypes.STRING,defaultValue:'place'},
+ description:{type:DataTypes.TEXT}
+});
 const Faction = sequelize.define('WorldFaction', {
  key:{type:DataTypes.STRING,primaryKey:true}, name:DataTypes.STRING, ideology:DataTypes.TEXT,
  leader:DataTypes.STRING, treasury:{type:DataTypes.INTEGER,defaultValue:10000},
@@ -74,7 +88,7 @@ const FEATURES = [
 ];
 
 async function initializeWorld(){
- for(const m of [Region,Location,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution]) await m.sync();
+ for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution]) await m.sync();
  // Les continents et royaumes proviennent du catalogue historique du bot.
  const kingdoms = await Kingdom.findAll({order:[['continent','ASC'],['name','ASC']]});
  const byContinent = new Map();
@@ -118,6 +132,69 @@ async function initializeWorld(){
  ['abysse','caelum','Abysse Inférieur','dungeon','Faille océanique instable.',['exploration','recherche']]
  ];
  for(const [k,r,n,t,d,s] of places) await safeFindOrCreate(Location,{where:{key:k},defaults:{key:k,regionKey:r,name:n,kind:t,description:d,services:JSON.stringify(s)}});
+
+ // Seed canonical navigable places from the existing world catalogue without deleting or
+ // overwriting player/world data. Every record keeps kingdom -> zone -> sub-location.
+ const registerWorldPlace = async (entry) => {
+   const placeKey=entry.key || key([entry.kingdom,entry.zone,entry.subLocation||entry.name].filter(Boolean).join('_'));
+   const aliases=[...new Set([entry.name,...(entry.aliases||[])].map(v=>String(v||'').trim()).filter(Boolean))];
+   const [row,created]=await safeFindOrCreate(WorldPlace,{where:{key:placeKey},defaults:{
+     key:placeKey,name:entry.name,aliases:JSON.stringify(aliases),kingdom:entry.kingdom||null,
+     zone:entry.zone||null,subLocation:entry.subLocation||entry.name,parentKey:entry.parentKey||null,
+     kind:entry.kind||'place',description:entry.description||''
+   }});
+   if(!created){
+     const oldAliases=(()=>{try{return JSON.parse(row.aliases||'[]')}catch{return []}})();
+     await row.update({
+       aliases:JSON.stringify([...new Set([...oldAliases,...aliases])]),
+       kingdom:row.kingdom||entry.kingdom||null,zone:row.zone||entry.zone||null,
+       subLocation:row.subLocation||entry.subLocation||entry.name,
+       parentKey:row.parentKey||entry.parentKey||null,
+       description:row.description||entry.description||''
+     });
+   }
+   return row;
+ };
+ const knownLocations=await Location.findAll();
+ for(const place of knownLocations){
+   const realm=place.ownerFaction||'';
+   await registerWorldPlace({
+     key:'atlas_'+place.key,name:place.name,aliases:[place.name],
+     kingdom:realm,zone:place.kind==='city'?place.name:(realm||null),
+     subLocation:place.kind==='city'?'Centre-ville':place.name,
+     kind:place.kind||'place',description:place.description||''
+   });
+ }
+ const knownNPCs=await NPC.findAll();
+ for(const npc of knownNPCs){
+   if(!npc.subLocation) continue;
+   await registerWorldPlace({
+     key:'scene_'+key([npc.location,npc.zone,npc.subLocation].join('_')),
+     name:npc.subLocation,aliases:[npc.subLocation],
+     kingdom:npc.location,zone:npc.zone||'Centre-ville',subLocation:npc.subLocation,
+     kind:'npc_location',description:'Lieu de présence enregistré pour '+(npc.name||'un PNJ')+'.'
+   });
+ }
+ const knownSchools=await School.findAll();
+ for(const school of knownSchools){
+   const schoolName=school.name;
+   await registerWorldPlace({
+     key:'school_'+key([school.kingdomName,schoolName].join('_')),
+     name:schoolName,aliases:[schoolName],
+     kingdom:school.kingdomName||'',zone:schoolName,subLocation:school.subLocation||schoolName,
+     kind:'institution',description:school.description||''
+   });
+ }
+ const capitalPlaces=[
+   {name:'Poste de la Milice',aliases:['poste de milice','caserne','milice','poste militaire'],kingdom:'Empire Impérial d\'Elion',zone:'Centre-ville',subLocation:'Poste de la Milice',kind:'military'},
+   {name:'Quais d’Eldoria',aliases:['quais','quai','port','zone portuaire','quais eldoria'],kingdom:'Empire Impérial d\'Elion',zone:'Quartier des Quais',subLocation:'Quais d’Eldoria',kind:'port'},
+   {name:'Entrepôts du Quartier des Quais',aliases:['entrepots','entrepot','entrepots du port','entrepots des quais'],kingdom:'Empire Impérial d\'Elion',zone:'Quartier des Quais',subLocation:'Entrepôts du Quartier des Quais',kind:'warehouse'},
+   {name:'Guilde des Aventuriers',aliases:['guilde','guilde des aventuriers'],kingdom:'Empire Impérial d\'Elion',zone:'Centre-ville',subLocation:'Guilde des Aventuriers',kind:'guild'},
+   {name:'Guilde des Marchands',aliases:['guilde marchande','guilde des marchands'],kingdom:'Empire Impérial d\'Elion',zone:'Centre-ville',subLocation:'Guilde des Marchands',kind:'guild'},
+   {name:'Marché Central',aliases:['marche','marche central','place du marche'],kingdom:'Empire Impérial d\'Elion',zone:'Centre-ville',subLocation:'Marché Central',kind:'market'},
+   {name:'Hôpital',aliases:['hopital','infirmerie'],kingdom:'Empire Impérial d\'Elion',zone:'Centre-ville',subLocation:'Hôpital',kind:'hospital'}
+ ];
+ for(const place of capitalPlaces) await registerWorldPlace(place);
  const factions=[
  ['couronne','Couronne d’Elion','Ordre impérial et centralisation.','Impératrice',85000,85,90,78,'Maintenir la stabilité et contenir les maisons.'],
  ['maisons','Grandes Maisons','Autonomie nobiliaire et patrimoine.','Conseil des Maisons',62000,72,55,48,'Étendre leur influence à la Cour.'],
@@ -313,4 +390,38 @@ async function tickWorld(){
  if(Math.random()<.1){const places=await Location.findAll({limit:30});if(places.length){const p=places[Math.floor(Math.random()*places.length)];const title='Incident local à '+p.name;const eventKey=key(title)+'_'+Date.now();await Event.create({eventKey,title,category:'local',locationKey:p.key,description:'Un événement perturbe temporairement la vie quotidienne de '+p.name+'.',severity:2,consequences:JSON.stringify([{location:p.name}])});await WorldJournal.create({entry:title,importance:2,category:'world_event'});}}
 }
 async function marketQuote(name){const item=await Item.findOne({where:{name:{[Op.like]:'%'+name+'%'}}});if(!item)return null;const [m]=await safeFindOrCreate(Market,{where:{itemName:item.name},defaults:{itemName:item.name,basePrice:item.price||10,currentPrice:item.price||10}});return {name:item.name,price:m.currentPrice,supply:m.supply,demand:m.demand};}
-module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution};
+
+function normalizePlaceText(value=''){
+ return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+}
+async function resolveWorldPlace(query, currentPlayer={}){
+ const target=normalizePlaceText(query);
+ if(!target) return null;
+ const rows=await WorldPlace.findAll();
+ let best=null,bestScore=0;
+ for(const row of rows){
+   const aliases=(()=>{try{return JSON.parse(row.aliases||'[]')}catch{return []}})();
+   for(const alias of [row.name,...aliases]){
+     const candidate=normalizePlaceText(alias);
+     if(!candidate) continue;
+     let score=0;
+     if(target===candidate) score=120+candidate.length;
+     else if(target.includes(candidate)) score=90+candidate.length;
+     else if(candidate.includes(target)&&target.length>=4) score=70+target.length;
+     else {
+       const words=candidate.split(' ').filter(x=>x.length>=4);
+       const matched=words.filter(x=>target.includes(x));
+       if(words.length&&matched.length===words.length) score=55+matched.length*5;
+     }
+     const sameRealm=normalizePlaceText(row.kingdom)===normalizePlaceText(currentPlayer.location);
+     const sameZone=normalizePlaceText(row.zone)===normalizePlaceText(currentPlayer.zone);
+     if(sameRealm) score+=12;
+     if(sameZone) score+=5;
+     if(score>bestScore){best=row;bestScore=score;}
+   }
+ }
+ if(!best||bestScore<70) return null;
+ return {location:best.kingdom||currentPlayer.location,zone:best.zone||currentPlayer.zone||'Centre-ville',
+   subLocation:best.subLocation||best.name,anchor:best.name,source:'world-place-catalogue',matchScore:bestScore};
+}
+module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,WorldPlace,resolveWorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution};
