@@ -151,6 +151,10 @@ async function callCohere(system, prompt, options = {}) {
  * NVIDIA NIM — OpenAI-compatible chat completions endpoint.
  * Configure NVIDIA_API_KEY in the hosting provider's environment.
  */
+/**
+ * NVIDIA NIM — streaming Chat Completions.
+ * Nemotron 3.5 Super VL is listed with a free NVIDIA-hosted endpoint.
+ */
 async function callNvidia(system, prompt, options = {}) {
     const apiKey = process.env.NVIDIA_API_KEY;
     if (!apiKey) {
@@ -159,43 +163,90 @@ async function callNvidia(system, prompt, options = {}) {
     }
 
     const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '15000', 10));
-    const maxTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10));
+    const timeoutMs = Math.max(10000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '20000', 10));
+    const maxTokens = Math.min(16384, Math.max(256, Number.parseInt(
+        options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10
+    )));
 
     try {
-        console.log('[AI] NVIDIA NIM → ' + model);
+        console.log('[AI] NVIDIA NIM streaming → ' + model);
         const response = await axios.post(
             'https://integrate.api.nvidia.com/v1/chat/completions',
             {
                 model,
                 messages: [
-                    { role: 'system', content: String(system || 'Tu es le maître du jeu RP.') },
+                    { role: 'system', content: String(system || 'Tu es le maître du jeu RP ATR.') },
                     { role: 'user', content: String(prompt || '') }
                 ],
                 temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 1,
                 top_p: 0.95,
                 max_tokens: maxTokens,
-                stream: false,
+                stream: true,
+                seed: 42,
                 chat_template_kwargs: { enable_thinking: true }
             },
             {
                 headers: {
                     'Authorization': 'Bearer ' + apiKey,
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream'
                 },
+                responseType: 'stream',
                 timeout: timeoutMs
             }
         );
 
-        const message = response.data?.choices?.[0]?.message;
-        const result = typeof message?.content === 'string'
-            ? message.content.trim()
-            : Array.isArray(message?.content)
-                ? message.content.map(part => typeof part === 'string' ? part : (part?.text || '')).join('').trim()
-                : '';
+        let buffer = '';
+        let result = '';
+        let streamError = null;
 
+        for await (const chunk of response.data) {
+            buffer += chunk.toString('utf8');
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                if (!line.startsWith('data:')) continue;
+                const payload = line.slice(5).trim();
+                if (!payload || payload === '[DONE]') continue;
+
+                try {
+                    const event = JSON.parse(payload);
+                    if (event.error) {
+                        streamError = event.error.message || 'Erreur NVIDIA pendant le streaming';
+                        continue;
+                    }
+                    const delta = event.choices?.[0]?.delta;
+                    // Keep internal reasoning out of WhatsApp replies.
+                    if (typeof delta?.content === 'string') result += delta.content;
+                } catch {
+                    // Ignore malformed/incomplete SSE records.
+                }
+            }
+        }
+
+        if (buffer.startsWith('data:')) {
+            const payload = buffer.slice(5).trim();
+            if (payload && payload !== '[DONE]') {
+                try {
+                    const event = JSON.parse(payload);
+                    if (event.error) streamError = event.error.message || 'Erreur NVIDIA pendant le streaming';
+                    const delta = event.choices?.[0]?.delta;
+                    if (typeof delta?.content === 'string') result += delta.content;
+                } catch {
+                    // Ignore an incomplete final SSE record.
+                }
+            }
+        }
+
+        if (streamError) {
+            console.warn('[AI] NVIDIA streaming error:', streamError);
+            return null;
+        }
+
+        result = result.trim();
         if (isValidAIResponse(result)) {
-            console.log('[AI] Réponse reçue via NVIDIA NIM (' + model + ').');
+            console.log('[AI] Réponse complète reçue via NVIDIA NIM (' + model + ').');
             return result;
         }
 
@@ -383,20 +434,19 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
             'chars; continuité de scène préservée:', Boolean(continuityBlock));
     }
 
-    // Cohere Command A+ est le narrateur principal ; les autres fournisseurs
-    // restent disponibles en secours sans modifier le contexte RP.
-    const cohereResult = await callCohere(system, prompt, options);
-    if (isValidAIResponse(cohereResult)) return cohereResult;
-
-    console.warn('[AI] Cohere indisponible ; bascule vers Gemini Flash.');
-    const geminiResult = await callGemini(system, prompt, options);
-    if (isValidAIResponse(geminiResult)) return geminiResult;
-
-    console.warn('[AI] Cohere et Gemini indisponibles ; bascule vers NVIDIA NIM.');
+    // NVIDIA Nemotron est le narrateur principal ; Cohere et Gemini restent en secours.
     const nvidiaResult = await callNvidia(system, prompt, options);
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
-    console.warn('[AI] NVIDIA NIM indisponible ; bascule vers NVIDIA Nemotron via Puter.js.');
+    console.warn('[AI] NVIDIA indisponible ; bascule vers Cohere.');
+    const cohereResult = await callCohere(system, prompt, options);
+    if (isValidAIResponse(cohereResult)) return cohereResult;
+
+    console.warn('[AI] NVIDIA et Cohere indisponibles ; bascule vers Gemini Flash.');
+    const geminiResult = await callGemini(system, prompt, options);
+    if (isValidAIResponse(geminiResult)) return geminiResult;
+
+    console.warn('[AI] NVIDIA, Cohere et Gemini indisponibles ; bascule vers NVIDIA Nemotron via Puter.js.');
     const nemotronResult = await callPuterNemotron(system, prompt, options);
     if (isValidAIResponse(nemotronResult)) return nemotronResult;
 
