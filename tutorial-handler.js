@@ -433,7 +433,7 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 aiResponse.narrative = raw.trim();
             }
 
-            const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\\s\\S]*?\x60{3}/g, '').trim();
+            const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '').trim();
             if (!narrative) {
                 await sock.sendMessage(jid, { text: "L'Instructeur garde sa position. Reformule ton mouvement en précisant ce que tu essaies de faire et la cible." });
                 return;
