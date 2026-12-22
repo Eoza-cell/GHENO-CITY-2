@@ -2017,7 +2017,8 @@ ${infiniteRPState}
         } else if (/^(je\s+)?(attends|patiente|reste immobile)(\b|\s)/i.test(actionLower)) {
             content = 'Tu restes sur place' + placePhrase + ', attentif à ce qui se passe autour de toi.';
         } else {
-            content = "Le narrateur est momentanément indisponible. Ton action n'a pas modifié le monde ; réessaie dans un instant.";
+            const safeAction = String(actionText || 'ton action').replace(/\\s+/g, ' ').trim().slice(0, 220);
+            content = `Tu commences à : « ${safeAction} ». La scène reste en attente de résolution : aucun déplacement, résultat, dialogue de PNJ ou changement d'état n'est inventé tant que le narrateur n'a pas pu traiter cette action. Réessaie dans un instant.`;
         }
         console.warn('[AI FALLBACK] Narration locale utilisée après échec de tous les fournisseurs.');
     }
