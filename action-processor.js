@@ -794,39 +794,39 @@ async function handlePromotePlayer(actor, target, params, questFeedback, players
 }
 
 async function handleNPCTrade(player, params, questFeedback, playersToUpdate) {
-    const npc = await NPC.findOne({ where: { name: { [Op.like]: `%${params.npc_name}%` }, location: player.location, subLocation: player.subLocation } });
-    if (!npc) return;
-
-    const item = await Item.findOne({ where: { name: { [Op.like]: `%${params.itemName}%` } } });
-    if (!item) return;
-
+    const quantity = Math.max(1, Math.min(99, parseInt(params.quantity || 1, 10) || 1));
+    const npc = await NPC.findOne({ where: { name: { [Op.like]: `%${String(params.npc_name || '').trim()}%` }, location: player.location, zone: player.zone || 'Centre-ville', subLocation: player.subLocation } });
+    if (!npc) { questFeedback.push('⚠️ Aucun marchand correspondant n’est présent dans ce lieu. Aucun échange effectué.'); return; }
+    const npcRole = String(npc.role || '').toLowerCase();
+    if (!/marchand|marchande|commerc|vendeur|vendeuse|boutiquier|artisan|forgeron|apothicaire|herboriste/.test(npcRole)) { questFeedback.push(`⚠️ ${npc.name} n’est pas identifié comme commerçant. Aucun échange effectué.`); return; }
+    const item = await Item.findOne({ where: { name: { [Op.like]: `%${String(params.itemName || '').trim()}%` } } });
+    if (!item) { questFeedback.push('⚠️ Cet article ne figure pas dans le catalogue connu. Aucun échange effectué.'); return; }
     if (params.action === 'buy') {
-        const cost = item.price * (params.quantity || 1);
-        if (player.col >= cost) {
-            await player.decrement('col', { by: cost });
-            let inv = [...player.inventory];
-            const existing = inv.find(i => i.name === item.name);
-            if (existing) existing.quantity += (params.quantity || 1);
-            else inv.push({ name: item.name, quantity: (params.quantity || 1) });
-            player.inventory = inv;
-            await player.save();
-            questFeedback.push(`🤝 *ACHAT PNJ* : Tu as acheté ${params.quantity || 1}x ${item.name} à ${npc.name}.`);
-        }
+        const cost = Math.max(0, Number(item.price) || 0) * quantity;
+        await player.reload();
+        if (Number(player.col || 0) < cost) { questFeedback.push(`❌ Fonds insuffisants : ${item.name} coûte ${cost} Col pour ${quantity} unité(s), tu possèdes ${player.col} Col.`); return; }
+        await sequelize.transaction(async (transaction) => {
+            await player.decrement('col', { by: cost, transaction });
+            const inv = Array.isArray(player.inventory) ? [...player.inventory] : [];
+            const existing = inv.find(i => String(i.name || '').toLowerCase() === item.name.toLowerCase());
+            if (existing) existing.quantity = Math.max(0, Number(existing.quantity) || 0) + quantity;
+            else inv.push({ name: item.name, quantity });
+            await player.update({ inventory: inv }, { transaction });
+        });
+        await player.reload();
+        questFeedback.push(`🛒 *ACHAT VALIDÉ* : ${quantity}x ${item.name} auprès de ${npc.name} — ${cost} Col débités. Solde : ${player.col} Col.`);
     } else if (params.action === 'sell') {
-        let inv = [...player.inventory];
-        const idx = inv.findIndex(i => i.name.toLowerCase().includes(params.itemName.toLowerCase()));
-        if (idx !== -1) {
-            const soldItemName = inv[idx].name;
-            const qty = Math.min(params.quantity || 1, inv[idx].quantity);
-            const gain = Math.floor(item.price * 0.5) * qty;
-            inv[idx].quantity -= qty;
-            if (inv[idx].quantity <= 0) inv.splice(idx, 1);
-            player.inventory = inv;
-            await player.save();
-            await player.increment('col', { by: gain });
-            questFeedback.push(`🤝 *VENTE PNJ* : Tu as vendu ${qty}x ${soldItemName} à ${npc.name} pour ${gain} Col.`);
-        }
-    }
+        const inv = Array.isArray(player.inventory) ? [...player.inventory] : [];
+        const idx = inv.findIndex(i => String(i.name || '').toLowerCase().includes(String(params.itemName || '').toLowerCase()));
+        if (idx === -1 || Number(inv[idx].quantity || 0) < quantity) { questFeedback.push(`⚠️ Tu ne possèdes pas ${quantity} unité(s) de ${params.itemName}. Vente impossible.`); return; }
+        const soldItemName = inv[idx].name;
+        const gain = Math.floor(Math.max(0, Number(item.price) || 0) * 0.5) * quantity;
+        inv[idx].quantity = Number(inv[idx].quantity || 0) - quantity;
+        if (inv[idx].quantity <= 0) inv.splice(idx, 1);
+        await sequelize.transaction(async (transaction) => { await player.update({ inventory: inv }, { transaction }); await player.increment('col', { by: gain, transaction }); });
+        await player.reload();
+        questFeedback.push(`🤝 *VENTE VALIDÉE* : ${quantity}x ${soldItemName} vendu(s) à ${npc.name} pour ${gain} Col. Solde : ${player.col} Col.`);
+    } else { questFeedback.push('⚠️ Type de transaction inconnu. Aucun échange effectué.'); return; }
     playersToUpdate.add(player.whatsappId);
 }
 
