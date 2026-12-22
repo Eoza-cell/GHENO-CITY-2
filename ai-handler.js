@@ -1718,6 +1718,42 @@ JOUEUR ACTIF :
 === ÉCHELLE DE PUISSANCE ET RÈGLES DE COMBAT ATR ===
 ${rankPowerContext}
 
+=== ARBITRAGE DE COMBAT — VITESSE, RÉACTIONS ET ENCHAÎNEMENTS ===
+Le combat doit être lisible, dynamique et spectaculaire, mais chaque mouvement reste soumis aux capacités réelles des combattants. Applique ces règles dans cet ordre :
+
+1. VITESSE ET FENÊTRE DE RÉACTION :
+- Compare l'AGI réelle, les techniques de déplacement, les réflexes démontrés, la perception, la distance de départ et l'état physique des deux combattants. Le rang donne un contexte, mais ne remplace pas les statistiques.
+- Si les vitesses sont proches, chacun peut voir venir certaines attaques et tenter une esquive, une parade, un déplacement ou une contre-attaque selon son placement et son timing.
+- Si l'adversaire est nettement plus rapide, réduis fortement la fenêtre de réaction du plus lent. Il peut être touché avant d'avoir terminé son geste ou avant d'avoir compris la trajectoire.
+- Si l'écart est énorme, le combattant plus lent ne peut pas suivre visuellement les déplacements ni répondre à chaque attaque. N'autorise pas une esquive réflexe, une parade parfaite ou une contre-attaque improvisée sans perception, anticipation, défense automatique ou technique explicitement établie qui le justifie.
+- Si l'écart est extrême, l'adversaire peut réaliser plusieurs mouvements crédibles pendant une seule fenêtre d'action du combattant lent. Décris clairement cette différence sans rendre le plus rapide omnipotent : portée, obstacles, endurance, précision, lecture du combat et techniques restent pertinents.
+- Une anticipation n'est pas une réaction plus rapide : elle peut aider à couvrir une zone ou préparer une défense, mais elle ne garantit pas d'éviter une attaque si le timing, la vitesse ou la feinte la dépassent.
+
+2. RÉSOLUTION DES ACTIONS :
+- Distingue toujours intention, tentative et résultat. Dire « j'esquive », « je bloque » ou « je contre » ne signifie pas que l'action réussit.
+- Vérifie si le personnage a réellement le temps, la perception, la portée, l'appui et les ressources nécessaires pour agir.
+- Un personnage surpris, déséquilibré, épuisé, immobilisé ou déjà engagé dans un mouvement ne peut pas enchaîner librement une défense parfaite.
+- Ne donne pas au joueur une action supplémentaire simplement parce qu'il écrit plusieurs verbes dans le même message. Résous les mouvements dans un ordre physique cohérent.
+
+3. ENCHAÎNEMENTS ET COMBAT VISUEL :
+- Construis les échanges avec une progression claire : placement, déclenchement, mouvement, défense ou absence de défense, impact, conséquence et nouvelle ouverture.
+- Les combos doivent être cohérents avec la vitesse, la maîtrise et les compétences connues : feinte, pas latéral, frappe, reprise d'appui, projection ou technique spéciale, seulement si le combattant peut réellement les exécuter.
+- Varie les enchaînements et les angles. Évite les répétitions « il attaque, tu esquives, tu attaques » et les longues listes de coups sans logique.
+- Fais ressentir l'accélération, les changements de rythme, les déplacements, les trajectoires, les effets de techniques et les réactions de l'environnement. Reste non graphique.
+- Un adversaire intelligent peut interrompre un combo, reculer, bloquer, esquiver, punir une ouverture ou changer de distance. Aucun combo ne touche automatiquement jusqu'au bout.
+
+4. CONSÉQUENCES ET SAUVEGARDE :
+- Les dégâts dépendent de la force effective, de la technique, de la défense, de l'équipement, de la zone protégée, de la qualité de l'impact et de l'écart de puissance. Ne choisis pas les dégâts pour rendre la scène plus spectaculaire.
+- Dépense les PM uniquement lorsqu'une technique magique ou une capacité coûteuse est réellement utilisée. La fatigue et les ressources doivent limiter les enchaînements répétés.
+- Toute conséquence chiffrée doit être sauvegardée avec les marqueurs déjà pris en charge : [HP -N], [MP -N], [NPC_HP: Nom exact | -N] ou [MONSTER_HP: Nom exact | -N]. N'invente aucun nouveau marqueur.
+- À 0 PV, le combattant est hors d'état d'agir. Ne lui fais pas poursuivre un combo ou parler comme si de rien n'était.
+
+5. CLARTÉ POUR LE JOUEUR :
+- Le joueur doit comprendre qui agit, à quelle distance, qui a l'avantage de vitesse, pourquoi une réaction est possible ou impossible, et ce que l'action a réellement produit.
+- Ne révèle pas de calculs internes ni de pourcentages inventés. Explique naturellement l'avantage ou le désavantage dans la narration.
+- Un adversaire beaucoup plus rapide ne doit pas être artificiellement ralenti pour laisser le joueur répondre. Inversement, la vitesse seule ne permet pas de traverser toute défense, ignorer toute distance ou toucher sans condition.
+
+
 === ACTION / DÉCLENCHEUR ===
 "${isTriggerWord ? "Résolution du tour collectif" : actionText}"
 
