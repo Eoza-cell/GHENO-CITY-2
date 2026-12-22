@@ -245,7 +245,7 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                     await handlePromotePlayer(player, target, parameters, questFeedback, playersToUpdate);
                     break;
                 case 'resurrect_player':
-                    await target.update({ health: Math.floor(target.maxHealth * 0.5), location: "Empire Impérial d'Elion", subLocation: 'Cathédrale de la Lumière' });
+                    await target.update({ health: Math.floor(target.maxHealth * 0.5), state: 'idle', location: "Empire Impérial d'Elion", subLocation: 'Cathédrale de la Lumière' });
                     playersToUpdate.add(target.whatsappId);
                     break;
                 case 'modify_reputation':
