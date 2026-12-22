@@ -1,4 +1,4 @@
-const { Player, Bank, Item, Skill, NPC, Monster, House, Entity, Club, WorldJournal, Conflict, RPMessage, sequelize } = require('./database');
+const { Player, Bank, Item, Skill, NPC, NPCRelationship, Monster, House, Entity, Club, WorldJournal, Conflict, RPMessage, sequelize } = require('./database');
 const { Op } = require('sequelize');
 const { checkLevelUp } = require('./level-utils');
 const { generatePaperImage } = require('./paper-generator');
@@ -20,7 +20,7 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
         'advance_quest', 'complete_quest', 'update_quest', 'p2p_transfer', 'npc_trade',
         'request_servitude', 'accept_servitude', 'request_fusion', 'accept_fusion', 'dissolve_fusion',
         'trigger_trap', 'apply_status_effect', 'break_equipment', 'social_consequence',
-        'equip_item', 'unequip_item', 'train_stat', 'rest',
+        'equip_item', 'unequip_item', 'train_stat', 'rest', 'npc_relation',
         'create_custom_item', 'manage_house', 'trigger_conflict', 'broadcast', 'notify_player', 'query_database', 'steal_item', 'create_quest'
     ];
 
@@ -131,6 +131,9 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                     break;
                 case 'rest':
                     await handleRest(target, questFeedback, playersToUpdate);
+                    break;
+                case 'npc_relation':
+                    await handleNPCRelation(player, parameters, questFeedback);
                     break;
                 case 'start_quest':
                     const sLine = await questUtils.startQuest(target, parameters.questTitle);
@@ -911,5 +914,18 @@ async function handleRest(target, questFeedback, playersToUpdate) {
     await target.update({ health: healthAfter, sleep: sleepAfter, state: 'sleeping' });
     questFeedback.push(`🛏️ *REPOS* : PV ${healthBefore} → ${healthAfter} ; énergie ${sleepBefore} → ${sleepAfter}.`);
     playersToUpdate.add(target.whatsappId);
+}
+async function handleNPCRelation(player, params, questFeedback) {
+    const npc = await NPC.findOne({ where: { name: { [Op.like]: `%${String(params.npc_name || '').trim()}%` }, location: player.location, zone: player.zone || 'Centre-ville', subLocation: player.subLocation } });
+    if (!npc) { questFeedback.push('⚠️ Ce PNJ n’est pas présent dans le lieu actuel : aucune relation modifiée.'); return; }
+    const field = String(params.field || '').toLowerCase();
+    if (!['trust', 'respect', 'fear', 'reputation'].includes(field)) return;
+    const change = Math.max(-10, Math.min(10, parseInt(params.change || 0, 10)));
+    if (!change) return;
+    const [relation] = await NPCRelationship.findOrCreate({ where: { PlayerWhatsappId: player.whatsappId, NPCId: npc.id } });
+    const current = Number(relation[field] || 0);
+    const next = Math.max(0, Math.min(100, current + change));
+    await relation.update({ [field]: next });
+    questFeedback.push(`🤝 *RELATION — ${npc.name}* : ${field} ${change > 0 ? '+' : ''}${next - current} ( ${next}/100 ).`);
 }
 module.exports = { processActions };
