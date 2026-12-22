@@ -1376,9 +1376,6 @@ async function setupDatabase() {
                 subLocation: npc.subLocation,
                 powerLevel: npc.powerLevel,
                 specialty: npc.specialty,
-                zone: npc.zone || 'Centre-ville',
-                personality: npc.personality || null,
-                questGiver: Boolean(npc.questGiver),
                 imageUrl: npc.imageUrl
             });
         }
