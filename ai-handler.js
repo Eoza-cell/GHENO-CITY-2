@@ -1036,7 +1036,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
         return `${prefix}${a.senderName}: ${a.content}`;
     }).join('\n')
-    : "(Aucune action récente des joueurs. Le MJ doit prendre l'initiative pour faire avancer le monde.)";
+    : "(Aucune autre action récente des joueurs. Réponds à l'action actuelle ; une initiative autonome du monde reste facultative et doit être naturelle.)";
 
   // Load only NPCs physically present in this exact room. Older seeded NPCs
   // may have a NULL zone; that means the default zone, not another place.
@@ -1660,8 +1660,8 @@ DÉPLACEMENTS ET VOYAGES — LIBERTÉ DU JOUEUR
 NARRATION VIVANTE — QUALITÉ MINIMALE
 ══════════════════════════════════════
 - Écris une vraie scène de jeu de rôle, pas un résumé sec ni une phrase de validation.
-- Pour une action ordinaire, vise environ 70 à 120 mots. Pour une scène importante, vise environ 120 à 200 mots. Ne gonfle pas artificiellement une action minuscule.
-- Fais exister le lieu par 2 ou 3 détails concrets : sons, mouvements, lumière, météo, architecture, odeurs ou activité locale, selon ce qui est pertinent.
+- La longueur dépend de l'action : une réponse courte est parfaitement valable pour un geste simple, une question, une observation ou une réaction. Développe uniquement quand la situation le mérite.
+- Les détails sensoriels et le décor sont facultatifs : utilise-les seulement s'ils apportent une information nouvelle ou une vraie ambiance. Ne redécris pas un lieu déjà établi sans changement pertinent.
 - Les PNJ présents dans la liste sont des possibilités de scène, PAS une liste de personnages à faire défiler. Ne cite jamais tous les PNJ présents. Ne fais intervenir que le PNJ directement visé par l'action, celui dont le rôle le rend immédiatement pertinent, ou celui dont une action déjà établie affecte réellement la scène. En général, 0 à 2 PNJ nommés suffisent par réponse. N'ajoute jamais un PNJ juste pour remplir le texte. Les PNJ non pertinents restent hors champ. Lorsqu'un dialogue est naturel, écris directement la réplique du PNJ concerné avec sa voix propre.
 - Les PNJ ne sont pas des décorations : ils peuvent poursuivre leurs propres tâches, discuter entre eux, être pressés, se tromper, refuser, négocier, se déplacer ou prendre une initiative cohérente.
 - Une scène ne doit pas toujours tourner autour du joueur. Fais vivre les interactions entre PNJ, les activités du quartier et les conséquences des événements déjà connus.
@@ -1682,8 +1682,8 @@ ACADÉMIES, ROYAUMES ET VIE SOCIALE
 MÉCANIQUE DE JEU — MARQUEURS INTERNES :
 Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [PROGRESS_MULTIPLAYER_QUEST: titre | 40], [COMPLETE_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
 
-PRIORITÉ ABSOLUE :
-CONTINUITÉ > COHÉRENCE > IMMERSION > DESCRIPTION.`;
+ORDRE DE FIABILITÉ :
+Les faits persistants et la cohérence priment sur l'immersion. La narration reste libre dans ce cadre : elle peut être brève, calme, ouverte ou descriptive selon l'action. Aucun rythme ni événement n'est obligatoire.`;
 
     const memoryJson = JSON.stringify({
         monde: {
@@ -2179,25 +2179,9 @@ ${infiniteRPState}
 
     console.log(`[AI RAW] Contenu reçu:\n${content.substring(0, 1000)}`);
 
-    // Programmatic anti-godmoding post-sanitization filter
-    const sanitizeGodmoding = (text, playerName) => {
-        if (!text) return text;
-        let cleaned = text;
-        // Remove repetitive waking up loops if LLM hallucinated them
-        cleaned = cleaned.replace(/Tu te réveilles dans un lit[\s\S]*?Tu/gi, "Tu");
-        cleaned = cleaned.replace(/Tu te réveilles[\s\S]*?\./gi, "");
-        cleaned = cleaned.replace(new RegExp(`tu décides de\\s+`, 'gi'), "L'occasion se présente de ");
-        cleaned = cleaned.replace(new RegExp(`tu penses que\\s+`, 'gi'), "Il semble que ");
-        cleaned = cleaned.replace(new RegExp(`tu choisis de\\s+`, 'gi'), "L'occasion se présente de ");
-        cleaned = cleaned.replace(new RegExp(`tu dis\\s*:\\s*".*?"`, 'gi'), "");
-        cleaned = cleaned.replace(new RegExp(`tu réponds\\s*:\\s*".*?"`, 'gi'), "");
-        cleaned = cleaned.replace(new RegExp(`${playerName} dit\\s*:\\s*".*?"`, 'gi'), "");
-        cleaned = cleaned.replace(new RegExp(`${playerName} répond\\s*:\\s*".*?"`, 'gi'), "");
-        cleaned = cleaned.replace(new RegExp(`${playerName} choisit de\\s+`, 'gi'), "L'occasion se présente de ");
-        cleaned = cleaned.replace(new RegExp(`${playerName} pense que\\s+`, 'gi'), "Il semble que ");
-        return cleaned;
-    };
-    content = sanitizeGodmoding(content, player.name);
+    // Do not rewrite or erase the player's decisions, thoughts, dialogue or chosen actions.
+    // Anti-godmoding is enforced by action resolution and validated state markers,
+    // not by deleting the player's agency from the narration.
 
     // Deterministic vital-state guard: at 0 HP the player cannot narrate voluntary actions.
     // Recovery is allowed only when the AI records an actual positive HP restoration.
