@@ -155,6 +155,19 @@ async function initializeWorld(){
    }
    return row;
  };
+ const knownRegions=await Region.findAll();
+ for(const region of knownRegions){
+   await registerWorldPlace({key:'region_'+region.key,name:region.name,aliases:[region.name],
+     kind:'continent',description:region.lore||''});
+ }
+ const knownKingdoms=await Kingdom.findAll();
+ for(const kingdom of knownKingdoms){
+   const parentRegion=knownRegions.find(region=>String(region.name)===String(kingdom.continent));
+   await registerWorldPlace({key:'kingdom_'+key(kingdom.name),name:kingdom.name,
+     aliases:[kingdom.name],kingdom:kingdom.name,zone:'Centre-ville',subLocation:'Centre-ville',
+     parentKey:parentRegion?'region_'+parentRegion.key:null,kind:'kingdom',
+     description:kingdom.description||''});
+ }
  const knownLocations=await Location.findAll();
  for(const place of knownLocations){
    const realm=place.ownerFaction||'';
@@ -162,6 +175,7 @@ async function initializeWorld(){
      key:'atlas_'+place.key,name:place.name,aliases:[place.name],
      kingdom:realm,zone:place.kind==='city'?place.name:(realm||null),
      subLocation:place.kind==='city'?'Centre-ville':place.name,
+     parentKey:place.kind==='city'?'kingdom_'+key(realm):null,
      kind:place.kind||'place',description:place.description||''
    });
  }
