@@ -525,6 +525,11 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                 }
             }
         } else if (s === 'HP' || s === 'PV') {
+            // A character at 0 HP is dead; ordinary healing markers cannot bypass resurrection.
+            if (Number(p.health) <= 0 && val > 0) {
+                feedbackList.push(\`☠️ *\${p.name}* est mort. Une résurrection explicite est nécessaire.\`);
+                continue;
+            }
             let newH = p.health + val;
             if (newH < 0) newH = 0;
             if (newH > p.maxHealth) newH = p.maxHealth;
@@ -544,12 +549,13 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
 
                 await p.update({
                     health: newH,
+                    state: newH <= 0 ? 'dead' : p.state,
                     outfitDurability: newDur,
                     outfitCleanliness: newClean
                 });
                 extraFeedback = ` (👕 Tenue: ${newDur}% • ${newClean.toUpperCase()})`;
             } else {
-                await p.update({ health: newH });
+                await p.update({ health: newH, state: newH <= 0 ? 'dead' : p.state });
             }
             feedbackList.push(`❤️ *${p.name}* : HP ${val >= 0 ? '+' : ''}${val} (➔ ${newH}/${p.maxHealth})${extraFeedback}`);
         } else if (s === 'MP' || s === 'PM') {
@@ -1885,7 +1891,26 @@ Chaque établissement garde sa spécialité, son royaume, son campus et son règ
 === ENVIRONNEMENT & ÉVÉNEMENTS OFFICIELS ===
 Environnement : ${player.location} - ${player.zone || 'Centre-ville'} - ${player.subLocation} (${kingdom?.description || "Secteur actif."})
 Événements / Conflits : ${worldConflicts || "Aucun conflit majeur immédiat."}
-Quêtes Actives : ${questState}
+Quêtes Actives : \${questState}
+
+=== MOTEUR DE PROGRESSION DES QUÊTES — PRIORITÉ ABSOLUE ===
+- La quête active est le fil directeur de la scène. Avant de répondre, identifie son objectif, son pourcentage et la dernière action réellement accomplie.
+- Une réponse courte (« je lui réponds », « oui », « je continue ») poursuit le même échange et la même étape. Ne recrée jamais l'arrivée, le décor ou l'interlocuteur.
+- Un PNJ déjà identifié dans la scène conserve son identité, son nom, son rôle et sa position. Ne le remplace pas par un autre sergent ou un garde anonyme.
+- Fais avancer l'objectif à chaque action pertinente : dialogue, vérification, test, résultat, récompense ou nouvel objectif. Si une étape exige une preuve ou une épreuve, déclenche-la dans la narration au lieu de boucler sur la même question.
+- N'écris un marqueur de progression qu'après une action réellement validée. Utilise exactement [PROGRESS_QUEST: titre exact | 25 | étape validée] puis 50, 75 et 100 selon l'avancement réel. Utilise [COMPLETED_QUEST: titre exact] uniquement lorsque tous les objectifs sont accomplis.
+- Ne démarre pas une deuxième fois une quête déjà active. Ne valide jamais une quête par simple répétition d'une phrase du joueur.
+- Si la base ne fournit pas assez d'informations pour une étape, pose une seule question utile ou crée une suite cohérente à partir de l'objectif existant, sans réinitialiser la scène.
+
+=== RÉSOLUTION MÉCANIQUE OBLIGATOIRE — FONCTIONS ET BASE DE DONNÉES ===
+Chaque conséquence chiffrée doit être enregistrée avec les marqueurs déjà pris en charge par le bot. Ne te contente jamais de l'annoncer dans le texte.
+- PV : [HP -N] ou [HP +N] ; PM : [MP -N] ou [MP +N] ; argent : [COL -N] ou [COL +N] ; expérience : [XP +N].
+- Statistiques : [FOR +N], [AGI +N], [INT +N], [DEF +N], [LUK +N], uniquement après entraînement, récompense ou événement qui le justifie.
+- Dégâts aux acteurs enregistrés : [Nom du joueur: HP -N]. Dégâts aux PNJ/monstres présents : [NPC_HP: nom exact | -N] ou [MONSTER_HP: nom exact | -N].
+- Achat, vente, équipement, objet utilisé, repos, entraînement et relations doivent passer par leurs marqueurs/fonctions existants ; vérifie les conditions et ressources avant d'annoncer une réussite.
+- Calcule les résultats à partir des statistiques, compétences, équipement, distance, état et position réels. Une tentative n'est pas automatiquement une réussite.
+- À 0 PV, le personnage meurt : son état est bloqué, il ne peut plus agir et ne revient pas spontanément. Seule une fonction de résurrection explicitement exécutée peut le ramener. Décris cela sans détails graphiques.
+- Un adversaire beaucoup trop puissant peut vaincre le joueur. Ne protège pas artificiellement le joueur, mais n'invente jamais de dégâts ou de mort sans résolution cohérente.
 
 === COMMERCE ET ACTIONS ÉCONOMIQUES RÉELLES ===
 Catalogue d'objets connus : ${shopState || 'Aucun article disponible.'}
