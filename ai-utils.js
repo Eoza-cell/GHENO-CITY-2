@@ -295,7 +295,7 @@ async function callPuter(system, prompt, options = {}) {
     if (!puter) return null;
 
     const model = options.model || process.env.PUTER_MODEL || (options.playerAction ? 'google/gemini-3.1-flash-lite' : 'google/gemini-3.8-flash');
-    const timeoutMs = Math.max(10000, Number.parseInt(process.env.PUTER_TIMEOUT_MS || (options.playerAction ? '14000' : '10000'), 10));
+    const timeoutMs = Math.max(10000, Number.parseInt(options.timeoutMs || process.env.PUTER_TIMEOUT_MS || (options.playerAction ? '14000' : '10000'), 10));
     const messages = [
         { role: 'system', content: system },
         { role: 'user', content: prompt }
