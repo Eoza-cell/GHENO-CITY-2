@@ -272,9 +272,26 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
     const maxLength = 12000;
     const system = String(systemPrompt || '').slice(0, maxLength);
     const rawPrompt = String(userPrompt || '');
+    // Preserve the immediate RP continuity block when a large world prompt must
+    // be shortened. The previous first-5k/last-7k slicing could silently remove
+    // the last played scene, leaving the model with only the new player action.
+    const sceneStartMarker = '=== DERNIÈRE SCÈNE EFFECTIVEMENT JOUÉE DANS CE SOUS-LIEU ===';
+    const sceneEndMarker = '=== ACTION / DÉCLENCHEUR ===';
+    const sceneStart = rawPrompt.indexOf(sceneStartMarker);
+    const sceneEnd = sceneStart >= 0 ? rawPrompt.indexOf(sceneEndMarker, sceneStart) : -1;
+    const continuityBlock = sceneStart >= 0
+        ? rawPrompt.slice(sceneStart, sceneEnd > sceneStart ? sceneEnd : sceneStart + 2600).slice(0, 3200)
+        : '';
     const prompt = rawPrompt.length > maxLength
-        ? rawPrompt.substring(0, 5000) + '\n...[TRUNCATED]...\n' + rawPrompt.slice(-7000)
+        ? rawPrompt.substring(0, 4200) +
+          (continuityBlock ? '\n\n' + continuityBlock + '\n' : '') +
+          '\n...[CONTEXTE INTERMÉDIAIRE RÉDUIT POUR PRÉSERVER LA CONTINUITÉ RP]...\n' +
+          rawPrompt.slice(-6500)
         : rawPrompt;
+    if (rawPrompt.length > maxLength) {
+        console.warn('[AI] Prompt RP réduit:', rawPrompt.length, '→', prompt.length,
+            'chars; continuité de scène préservée:', Boolean(continuityBlock));
+    }
 
     // Gemini 3.8 Flash is the primary narrator for all RP actions.
     // Flash-Lite is the secondary Gemini model; other providers are fallbacks.
