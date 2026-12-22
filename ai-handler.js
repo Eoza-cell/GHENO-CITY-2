@@ -1420,6 +1420,16 @@ Si l'action actuelle est un simple « . », « … » ou une attente :
 - la scène reprend exactement là où elle s'était arrêtée ;
 - le monde peut continuer naturellement autour de lui.
 
+
+SYSTÈME DE CRÉATION ET DE PERSISTANCE DES PNJ — OBLIGATOIRE
+- Dès qu'un personnage secondaire nommé apparaît pour la première fois dans une scène et n'est pas déjà dans la liste des PNJ officiels présents, crée sa fiche persistante avec le marqueur [CREATE_NPC_JSON: {...}].
+- Utilise ce marqueur pour tout nouveau PNJ nommé qui intervient réellement, parle, est présenté ou devient un interlocuteur. Ne crée pas de fiche pour les passants anonymes, silhouettes ou figurants non individualisés.
+- JSON requis : {"name":"Nom complet","role":"Fonction","description":"Description physique et biographique concise","personality":"Traits et manière de parler","powerLevel":10,"health":100,"maxHealth":100,"strength":10,"agility":10,"defense":5,"intelligence":10,"specialty":"Spécialité","questGiver":false,"faction":null}.
+- Le lieu est automatiquement enregistré depuis la position réelle du joueur au moment de la rencontre.
+- Un PNJ existant conserve son identité : ne le recrée pas, ne change pas son nom, son rôle ou sa personnalité. La fiche nouvellement créée sera réutilisée lors des rencontres suivantes.
+- Un nom mentionné dans une narration ne suffit pas à créer un PNJ si c'est une personne historique, une rumeur ou un personnage absent. Crée uniquement les personnages effectivement rencontrés.
+- N'affiche jamais le marqueur JSON au joueur.
+
 ══════════════════════════════════════
 STYLE
 ══════════════════════════════════════
@@ -2011,6 +2021,74 @@ ${infiniteRPState}
         }
     } catch (sceneCanonError) {
         console.warn('[SCENE CANON] Filtrage des PNJ hors-scène indisponible:', sceneCanonError.message);
+    }
+
+    // Persist every newly encountered named NPC before narration is sent.
+    // Existing unique NPC identities are never overwritten or moved.
+    try {
+        const npcMarkerPattern = /\[CREATE_NPC_JSON:\s*(\{[\s\S]*?\})\s*\]/gi;
+        const npcMarkers = [...String(content || '').matchAll(npcMarkerPattern)];
+        for (const match of npcMarkers) {
+            let data;
+            try { data = JSON.parse(match[1]); }
+            catch (parseError) {
+                console.warn('[NPC PERSIST] Invalid CREATE_NPC_JSON marker:', parseError.message);
+                continue;
+            }
+            const name = String(data.name || '').trim();
+            if (!name || name.length > 100) continue;
+            const existing = await NPC.findOne({ where: { name: { [Op.iLike]: name } } });
+            if (existing) {
+                console.log('[NPC PERSIST] Existing identity reused: ' + existing.name + '#' + existing.id);
+                continue;
+            }
+            const npc = await NPC.create({
+                name,
+                role: String(data.role || 'Habitant').slice(0, 160),
+                description: String(data.description || '').slice(0, 4000),
+                personality: String(data.personality || 'Personnalité à découvrir.').slice(0, 4000),
+                location: player.location,
+                zone: player.zone || 'Centre-ville',
+                subLocation: player.subLocation,
+                powerLevel: Number.isFinite(Number(data.powerLevel)) ? Math.max(0, Math.min(100000, Number(data.powerLevel))) : 10,
+                health: Number.isFinite(Number(data.health)) ? Math.max(1, Number(data.health)) : 100,
+                maxHealth: Number.isFinite(Number(data.maxHealth)) ? Math.max(1, Number(data.maxHealth)) : 100,
+                strength: Number.isFinite(Number(data.strength)) ? Math.max(0, Number(data.strength)) : 10,
+                agility: Number.isFinite(Number(data.agility)) ? Math.max(0, Number(data.agility)) : 10,
+                defense: Number.isFinite(Number(data.defense)) ? Math.max(0, Number(data.defense)) : 5,
+                intelligence: Number.isFinite(Number(data.intelligence)) ? Math.max(0, Number(data.intelligence)) : 10,
+                specialty: String(data.specialty || 'Aucune spécialité connue').slice(0, 160),
+                questGiver: data.questGiver === true,
+                faction: data.faction ? String(data.faction).slice(0, 160) : null
+            });
+            try {
+                const { NPCMemory, NPCProfile } = require('./world-engine');
+                await NPCMemory.create({
+                    npcId: npc.id,
+                    biography: npc.description,
+                    traits: npc.personality,
+                    memories: JSON.stringify(['Première rencontre avec ' + player.name + ' à ' + player.subLocation + '.']),
+                    mood: 'neutre',
+                    trust: 0,
+                    stress: 10,
+                    health: npc.health
+                });
+                await NPCProfile.create({
+                    npcId: npc.id,
+                    biography: npc.description,
+                    appearance: npc.description,
+                    voice: npc.personality
+                });
+            } catch (profileError) {
+                console.warn('[NPC PERSIST] Optional profile initialization failed:', profileError.message);
+            }
+            console.log('[NPC PERSIST] Created ' + npc.name + '#' + npc.id + ' at ' + npc.location + ' > ' + npc.zone + ' > ' + npc.subLocation);
+        }
+        if (npcMarkers.length) {
+            content = String(content).replace(npcMarkerPattern, '').replace(/\n{3,}/g, '\n\n').trim();
+        }
+    } catch (npcPersistError) {
+        console.error('[NPC PERSIST] Failed to save encountered NPC:', npcPersistError.message);
     }
 
     // Scene/image prompts are intentionally disabled for normal RP turns.
