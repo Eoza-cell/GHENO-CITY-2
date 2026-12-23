@@ -2092,6 +2092,74 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       console.error('[WORLD] Context unavailable:', worldErr.message);
     }
 
+    // Dernière narration du MJ dans ce sous-lieu, sans marqueurs internes et sans son ouverture (on garde la fin).
+    const lastMJRecapText = (() => {
+      const raw = String(lastMJMessage?.content || '');
+      if (!raw) return '';
+      const m = raw.match(/FIN_DE_SCÈNE:\s*([\s\S]*?)(?:\s*\|\|\s*OUVERTURE:|$)/);
+      return (m ? m[1] : raw.replace(/^SCÈNE:\s*/, '')).replace(/\s+/g, ' ').trim().slice(-900);
+    })();
+
+    // === CONTINUITÉ DE SCÈNE ===
+    // Le MJ ne voyait que les 8 dernières actions du joueur (tronquées), jamais ses propres réponses :
+    // il repartait donc de zéro à chaque tour (même décor, PNJ qui changent, action ignorée).
+    // On réinjecte ici la FIN de ses dernières narrations (pas leur début, pour ne pas recopier l'ouverture).
+    let sceneContinuityText = "Aucun échange précédent dans cette scène : tu peux ouvrir la scène normalement.";
+    let lastOpeningHint = '';
+    let lastSceneTail = '';
+    try {
+      const recentSceneMessages = await RPMessage.findAll({
+        where: { location: player.location, subLocation: player.subLocation },
+        order: [['id', 'DESC']],
+        limit: 8
+      });
+      const continuityLines = [];
+      for (const m of recentSceneMessages.reverse()) {
+        const raw = String(m.content || '');
+        if (m.senderJid === 'MJ_AETHERYS') {
+          const tailMatch = raw.match(/FIN_DE_SCÈNE:\s*([\s\S]*?)(?:\s*\|\|\s*OUVERTURE:|$)/);
+          const openMatch = raw.match(/OUVERTURE:\s*([\s\S]*)$/);
+          if (tailMatch && tailMatch[1].trim()) { continuityLines.push(`[Fin de ta dernière narration] ${tailMatch[1].trim()}`); lastSceneTail = tailMatch[1].trim(); }
+          else if (!/^Action:\s*"/.test(raw) && raw.trim()) {
+            // Réponse enregistrée sans marqueurs (dialogue déterministe du capitaine, validation de quête...).
+            const plain = raw.replace(/^SCÈNE:\s*/, '').replace(/\s+/g, ' ').trim();
+            continuityLines.push(`[Fin de ta dernière narration] ${plain.slice(-500)}`);
+            lastSceneTail = plain.slice(-500);
+            lastOpeningHint = plain.slice(0, 90);
+          }
+          if (openMatch) lastOpeningHint = openMatch[1].trim();
+        } else if (raw.trim() && raw.trim().toLowerCase() !== 'next') {
+          continuityLines.push(`[Action joueur] ${m.senderName || 'Joueur'} : "${raw.trim().slice(0, 160)}"`);
+        }
+      }
+      // Dédoublonne les lignes identiques consécutives (ex. même action enregistrée deux fois).
+      const dedupedContinuity = continuityLines.filter((line, idx) => idx === 0 || line !== continuityLines[idx - 1]);
+      if (dedupedContinuity.length) sceneContinuityText = dedupedContinuity.slice(-6).join('\n');
+    } catch (continuityErr) {
+      console.warn('[CONTINUITY] Lecture de la suite de scène impossible:', continuityErr.message);
+    }
+
+    // === RAG : savoir du monde pertinent pour CETTE action (lore, lois, PNJ, quêtes, souvenirs) ===
+    let ragKnowledgeText = '';
+    try {
+      const presentNpcNames = (Array.isArray(npcs) ? npcs : []).map(n => n && n.name).filter(Boolean);
+      ragKnowledgeText = await require('./rag-engine').buildContext({
+        action: isTriggerWord ? String(aggregatedActions || '').slice(0, 500) : actionText,
+        sceneTail: lastSceneTail,
+        location: player.location,
+        subLocation: player.subLocation,
+        playerId: player.whatsappId,
+        presentNpcNames,
+        excludeTitles: presentNpcNames // déjà décrits en détail dans le bloc des PNJ présents
+      });
+    } catch (ragErr) {
+      console.warn('[RAG] Indisponible pour ce tour :', ragErr.message);
+    }
+    // Avec le RAG, le bloc « monde » n'a plus besoin d'être énorme (le RAG apporte le reste, filtré par pertinence).
+    const worldContextForPrompt = ragKnowledgeText
+      ? String(livingWorldContext || '').slice(0, Number(process.env.WORLD_CONTEXT_MAX || 4500))
+      : livingWorldContext;
+
     const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
 Ces informations proviennent directement de la base de données officielle du jeu.
 Elles constituent la SEULE VÉRITÉ ABSOLUE du monde d'ATR.
@@ -2150,7 +2218,7 @@ Le combat doit être lisible, dynamique et spectaculaire, mais chaque mouvement 
 
 
 === DERNIÈRE SCÈNE EFFECTIVEMENT JOUÉE DANS CE SOUS-LIEU ===
-${lastMJMessage?.content ? String(lastMJMessage.content).slice(0, 1800) : "Aucune réponse MJ antérieure enregistrée dans ce sous-lieu."}
+${lastMJRecapText || "Aucune réponse MJ antérieure enregistrée dans ce sous-lieu."}
 Cette scène est le point de reprise immédiat. Lis-la avant de répondre.
 - Reprends exactement après son dernier événement, geste, résultat ou dialogue.
 - Ne réintroduis jamais le décor, le PNJ, la conversation ou l'épreuve déjà établis. Une réponse MJ ne doit pas recommencer par une nouvelle description d'entrée ou de découverte du lieu.
@@ -2231,7 +2299,9 @@ Pour acheter ou vendre, utilise le marqueur exact [NPC_TRADE: buy | NOM_DU_MARCH
 ${npcIndividualityBlock || 'Aucun profil individuel disponible.'}
 
 === MONDE VIVANT PERSISTANT (RÉGIONS, LIEUX, FACTIONS, LOIS, ÉVÉNEMENTS) ===
-${livingWorldContext || 'Données du monde momentanément indisponibles.'}
+${worldContextForPrompt || 'Données du monde momentanément indisponibles.'}
+
+${ragKnowledgeText}
 
 === MÉMOIRE PERSISTANTE POSTGRESQL (CONTINUITÉ NARRATIVE) ===
 Cette mémoire contient des événements VALIDÉS et persistants entre les redémarrages.
@@ -2249,6 +2319,17 @@ ${persistentMemoryText}
 - L'État Officiel est TOUJOURS la vérité absolue.
 
 ${infiniteRPState}
+
+=== SUITE IMMÉDIATE DE LA SCÈNE (CE QUI VIENT DE SE PASSER) — PRIORITÉ MAXIMALE ===
+${sceneContinuityText}
+
+CONSIGNES DE SUITE :
+- Réponds D'ABORD à l'action du joueur : le premier paragraphe est la conséquence directe et visible de cette action.
+- N'ouvre JAMAIS par la description de l'air, des odeurs, de la lumière ou du décor déjà décrits. Le décor n'est mentionné que s'il change ou s'il sert l'action.
+- La scène AVANCE à chaque tour : si le joueur entre quelque part, s'approche, demande quelqu'un ou veut parler à un responsable, montre le résultat (le nouveau lieu, la personne, sa réponse). Ne le renvoie pas à l'entrée.
+- Garde les mêmes PNJ avec la même apparence (cicatrice, vêtements, voix) que dans les narrations précédentes. Ne remplace pas un PNJ par un autre sans raison.
+- Un message sans action claire (« Hum », « Oui », « ... ») est une réaction courte du personnage : poursuis la scène en cours, sans la recommencer.
+${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpeningHint} » : commence cette fois de façon différente.` : ''}
 
 === RÈGLES IMPÉRATIVES DU MJ ===
 0. ACTIONS MÉCANIQUES : pour toute modification réelle d'argent ou d'inventaire, utilise exclusivement les marqueurs documentés et les données du contexte. Une narration seule ne valide jamais une transaction.
@@ -2298,7 +2379,7 @@ ${infiniteRPState}
 
   try {
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_START promptChars=${fullPrompt.length}`);
-    let content = await callAI(systemPrompt, fullPrompt, { jsonMode: false, playerAction: actionText });
+    let content = await callAI(systemPrompt, fullPrompt, { jsonMode: false, playerAction: actionText, ragHandled: true });
     console.log(`[FREE ACTION 4] trace=${traceId} AI_CALL_RESOLVED type=${typeof content} chars=${typeof content === 'string' ? content.length : 'n/a'} empty=${content == null || content === ''}`);
 
     // FREE ACTION must accept both plain narration and structured JSON accidentally
@@ -2368,6 +2449,28 @@ ${infiniteRPState}
         .replace(/System:\s*MJ D'ATR[\s\S]*?User:/gi, '')
         .replace(/RÈGLES D'HISTOIRE STRUCTURÉE[\s\S]*?RÈGLES IMPÉRATIVES/gi, '')
         .trim();
+
+    // Anti-répétition : si la narration reprend l'ouverture du tour précédent, on redemande une seule fois.
+    try {
+      const openWords = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 14);
+      const looksRepeated = (candidate) => {
+        const a = openWords(lastOpeningHint), b = openWords(candidate);
+        if (a.length < 4 || b.length < 4) return false;
+        if (a.slice(0, 3).join(' ') === b.slice(0, 3).join(' ')) return true;
+        const setA = new Set(a);
+        const common = b.filter(w => setA.has(w)).length;
+        return common / Math.max(a.length, b.length) >= 0.6;
+      };
+      if (!isTriggerWord && lastOpeningHint && looksRepeated(content)) {
+        console.warn(`[CONTINUITY] trace=${traceId} ouverture répétée, relance de la narration.`);
+        const retryRaw = await callAI(systemPrompt, fullPrompt + `\n\n=== CORRECTION OBLIGATOIRE ===\nTa réponse reprenait la même ouverture que le tour précédent. Réécris-la : commence directement par la conséquence de l'action « ${String(actionText).slice(0, 200)} », sans redécrire l'air, les odeurs, la lumière ni le décor déjà connus.`, { jsonMode: false, playerAction: actionText, ragHandled: true });
+        const retried = extractNarrative(retryRaw);
+        if (retried && !looksRepeated(retried)) content = retried;
+      }
+    } catch (repeatErr) {
+      console.warn('[CONTINUITY] Relance anti-répétition ignorée:', repeatErr.message);
+    }
 
     console.log(`[AI RAW] Contenu reçu:\n${content.substring(0, 1000)}`);
 
@@ -2572,18 +2675,30 @@ ${infiniteRPState}
     // 1) official impacts for gameplay truth;
     // 2) a compact narrative scene recap so the next turn remembers the conversation.
     const validatedSummary = `Action: "${actionText}"` + (feedbackList.length > 0 ? ` | Impacts: ${feedbackList.join(' ; ')}` : '');
+    // On garde la FIN de la narration (le résultat de l'action), pas son ouverture : les ouvertures
+    // (« L'air est saturé d'une odeur… ») réinjectées dans les souvenirs poussaient le MJ à les recopier.
     const narrativeSceneSummary = String(content || '')
+        .replace(/\[[^\]]{1,200}\]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, 1400);
+        .slice(-600);
     const continuitySummary = narrativeSceneSummary
-        ? `SCÈNE: ${narrativeSceneSummary}`
+        ? `Action « ${String(actionText || '').slice(0, 160)} » → …${narrativeSceneSummary}`
         : validatedSummary;
 
+    const cleanedForRecap = String(content || '')
+        .replace(/\[[^\]]{1,200}\]/g, ' ')
+        .replace(/[❖◈═]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const recapTail = cleanedForRecap.slice(-650);
+    const recapOpening = cleanedForRecap.slice(0, 90);
     await RPMessage.create({
         senderJid: 'MJ_AETHERYS',
         senderName: 'ATR MJ',
-        content: continuitySummary,
+        content: recapTail
+            ? `${validatedSummary} || FIN_DE_SCÈNE: ${recapTail} || OUVERTURE: ${recapOpening}`
+            : validatedSummary,
         location: player.location,
         zone: player.zone || 'Centre-ville',
         subLocation: player.subLocation
