@@ -1206,7 +1206,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // Deterministic Chapter 1 evaluation: a known technique used on the
           // training mannequin completes the proof instead of asking the player again.
           const activeQuestTitle = activeMilitiaQuest.title;
-          const actionMentionsTrainingTarget = /\\b(mannequin|cible d entrainement|cible|poteau d entrainement)\\b/.test(normalizedActionForGuard);
+          const actionMentionsTrainingTarget = /\b(mannequin|cible d entrainement|cible|poteau d entrainement)\b/.test(normalizedActionForGuard);
           const knownSkills = await player.getSkills();
           const usedKnownSkill = knownSkills.find(skill => {
               const skillName = normalizeSceneText(skill.name);
@@ -1227,7 +1227,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
                       '« Voilà une technique que tu connais réellement. Le geste est net et tu sais où tu veux porter ton coup. Évaluation validée. »',
                       '',
                       completionLine || '📜 Le capitaine valide ta démonstration.'
-                  ].filter(Boolean).join('\\n');
+                  ].filter(Boolean).join('\n');
                   await RPMessage.create({
                       senderJid: 'MJ_AETHERYS',
                       senderName: 'ATR MJ',
