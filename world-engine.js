@@ -384,7 +384,8 @@ async function snapshot(place=''){
 async function worldContext(place=''){
  const currentKingdom=await Kingdom.findOne({where:{name:place}});
  const matchingPlace=currentKingdom?null:await Location.findOne({where:{name:place}});
- const relevantRealm=currentKingdom?.name||matchingPlace?.ownerFaction||place;
+ const matchingSchool=currentKingdom?null:await School.findOne({where:{name:place}});
+ const relevantRealm=currentKingdom?.name||matchingPlace?.ownerFaction||matchingSchool?.kingdomName||place;
  const regionKey=currentKingdom?key(currentKingdom.continent||'Aetheria'):(matchingPlace?.regionKey||key(place||''));
  const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,royalCourt,schoolLives,skillGroups,techniques]=await Promise.all([
   Region.findOne({where:{key:regionKey}}),
