@@ -471,6 +471,21 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
         if (result?.playersToUpdate?.size) for (const id of result.playersToUpdate) playersToUpdate.add(id);
     }
+    // CANVAS_WRITE_DIRECT_V1 — inventory and consumption are enforced by action-processor.
+    const canvasWriteRegex = /\[\s*WRITE_CANVAS\s*:\s*([^|\]]+?)\s*\|\s*([\s\S]*?)\s*\]/gi;
+    while ((match = canvasWriteRegex.exec(text)) !== null) {
+        const title = match[1].trim().slice(0, 120);
+        const content = match[2].trim().slice(0, 12000);
+        const result = await processActions(sock, jid, player, [{
+            type: 'write_canvas',
+            parameters: { title, content }
+        }], { narrative: '' }, nearbyPlayers);
+        if (result?.questFeedback?.length) feedbackList.push(...result.questFeedback);
+        if (result?.playersToUpdate?.size) {
+            for (const id of result.playersToUpdate) playersToUpdate.add(id);
+        }
+    }
+
     // QUEST_FUNCTIONS_DIRECT_V1
     // Quest markers are executed through quest-utils (PostgreSQL), not merely narrated.
     const runQuestFunction = async (type, parameters) => {
@@ -1555,6 +1570,21 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
   const weather = getWeather();
 
   const systemPrompt = `Tu es le Maître du Jeu vivant d'ATR (After the Rebirth).
+
+══════════════════════════════════════
+RÈGLES DE RÉSOLUTION INTERNE — AFFICHAGE JOUEUR
+══════════════════════════════════════
+- Tous les calculs de combat, dégâts, défense, esquive, coûts de mana, probabilités et vérifications sont effectués en interne par le bot et ses fonctions.
+- Ne montre jamais de formule, opération arithmétique, jet, score intermédiaire, détail de calcul ou raisonnement technique au joueur.
+- Dans le récit visible, annonce uniquement le résultat utile et ses conséquences naturelles. Les valeurs d'état ne sont affichées que si une fonction de statut les demande explicitement.
+- Les marqueurs techniques et données de calcul restent invisibles dans le texte final envoyé sur WhatsApp.
+
+FEUILLE CANVAS — ÉCRITURE EN MODE ACTION :
+- Si le joueur demande explicitement d'écrire ou de rédiger sur une Feuille Canvas qu'il possède, émets exactement un marqueur [WRITE_CANVAS: titre | contenu complet].
+- Reprends fidèlement le texte dicté par le joueur. Si le contenu n'est pas donné, demande ce qu'il veut écrire au lieu de l'inventer.
+- N'émets jamais ce marqueur pour une simple mention de papier ou une intention vague.
+- Le bot vérifie et consomme lui-même la feuille, puis archive le document. Ne prétends jamais que l'écriture a réussi avant le retour de la fonction.
+- Ne fabrique jamais une feuille et ne contourne jamais la vérification de l'inventaire.
 
 ══════════════════════════════════════
 AUTORITÉ FONDAMENTALE
