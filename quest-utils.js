@@ -56,7 +56,7 @@ async function advanceQuest(player, title, progress, note) {
 
     const rawProgress = progress == null ? Number(pq.progress || 0) : progress;
     let newProgress;
-    if (typeof rawProgress === 'string' && /^\\+\\d+$/.test(rawProgress.trim())) {
+    if (typeof rawProgress === 'string' && /^\+\d+$/.test(rawProgress.trim())) {
         const inc = Number(rawProgress.trim().slice(1));
         newProgress = Math.min(100, Number(pq.progress || 0) + inc);
         const meta = { ...(pq.metadata || {}) };
