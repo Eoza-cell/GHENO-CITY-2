@@ -1244,14 +1244,16 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
               }
           }
 
-          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|commencer|classe)\b/.test(normalizedActionForGuard);
-          if (directCaptainIntent) {
-              let progress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
-              if (progress < 25) {
-                  await questUtils.advanceQuest(player, activeQuestTitle, 25,
-                      'Le joueur s’est présenté au Capitaine Roderic Valen et a commencé l’évaluation.');
-                  progress = 25;
-              }
+          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\b/.test(normalizedActionForGuard);
+          const currentMilitiaProgress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
+          // The deterministic entry dialogue is only for the first contact.
+          // Once the captain has given the test, follow-up actions go to the
+          // normal action resolver instead of replaying the same instruction.
+          if (directCaptainIntent && currentMilitiaProgress < 25) {
+              let progress = currentMilitiaProgress;
+              await questUtils.advanceQuest(player, activeQuestTitle, 25,
+                  'Le joueur s’est présenté au Capitaine Roderic Valen et a commencé l’évaluation.');
+              progress = 25;
               const directReply = [
                   '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
                   '',
@@ -2160,7 +2162,15 @@ Règle : joue ce PNJ comme un individu autonome. Ne change pas ses valeurs, son 
       ? String(livingWorldContext || '').slice(0, Number(process.env.WORLD_CONTEXT_MAX || 4500))
       : livingWorldContext;
 
-    const fullPrompt = `=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
+    const fullPrompt = `=== ACTION DU JOUEUR — PRIORITÉ DE RÉSOLUTION ===
+ACTION BRUTE EXACTE : ${rawActionText || actionText || '(aucune action volontaire)'}
+- Résous d'abord cette action précise. Ne la remplace pas par la position du joueur, une ancienne action ou un événement du décor.
+- La position sert uniquement à déterminer où l'action se déroule et quels personnages/objets sont accessibles.
+- Identifie le verbe, la cible et le résultat recherché dans l'action brute. Si le joueur parle à un PNJ, fais répondre ce PNJ ; s'il tente une action, arbitre cette tentative et ses conséquences.
+- L'historique et les souvenirs expliquent le contexte, mais ne doivent jamais écraser l'action du tour actuel.
+- Si l'action répond à une consigne déjà donnée, traite cette réponse comme l'étape suivante : ne répète pas la consigne.
+
+=== 🚨 ÉTAT OFFICIEL DU JEU (VÉRITÉ ABSOLUE BD) ===
 Ces informations proviennent directement de la base de données officielle du jeu.
 Elles constituent la SEULE VÉRITÉ ABSOLUE du monde d'ATR.
 
