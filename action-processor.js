@@ -193,6 +193,9 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                 case 'travel_to':
                     await handleTravelTo(target, parameters, aiResponse, playersToUpdate);
                     break;
+                case 'write_canvas':
+                    await writeOnCanvas(sock, jid, target, parameters, questFeedback, playersToUpdate);
+                    break;
                 case 'generate_document':
                     let docBuffer;
                     if (parameters.type === 'blackboard') {
@@ -542,6 +545,59 @@ async function handleUpdatePlayer(target, params, questFeedback, playersToUpdate
         if (params[pName]) { await target.update({ [f]: params[pName] }); hasChanged = true; }
     }
     if (hasChanged) { await target.reload(); playersToUpdate.add(target.whatsappId); }
+}
+
+async function writeOnCanvas(sock, jid, target, params, questFeedback, playersToUpdate) {
+    const requested = String(params.title || 'Document sans titre').trim().slice(0, 120);
+    const content = String(params.content || '').trim().slice(0, 12000);
+    if (!content) {
+        questFeedback.push('✍️ Le contenu à écrire est vide. Aucune feuille n’a été consommée.');
+        return;
+    }
+
+    const inventory = Array.isArray(target.inventory) ? [...target.inventory] : [];
+    const canvasIndex = inventory.findIndex(entry =>
+        /^(feuille canvas|canvas)$/i.test(String(entry.name || '').trim()) && Number(entry.quantity || 0) > 0
+    );
+    if (canvasIndex < 0) {
+        questFeedback.push('📄 Tu n’as pas de Feuille Canvas dans ton inventaire. Tu peux en acheter à la boutique.');
+        return;
+    }
+
+    // Consume exactly one owned sheet, then persist the written page in the world archive.
+    inventory[canvasIndex].quantity = Number(inventory[canvasIndex].quantity || 1) - 1;
+    if (inventory[canvasIndex].quantity <= 0) inventory.splice(canvasIndex, 1);
+    await target.update({ inventory });
+
+    const archiveEntry = await WorldJournal.create({
+        entry: JSON.stringify({
+            ownerId: target.whatsappId,
+            ownerName: target.name,
+            title: requested,
+            content,
+            location: target.location,
+            subLocation: target.subLocation,
+            createdAt: new Date().toISOString()
+        }),
+        importance: 2,
+        category: 'canvas_document'
+    });
+
+    try {
+        const imageBuffer = await generatePaperImage(content, requested);
+        await sock.sendMessage(jid, {
+            image: imageBuffer,
+            caption: '📄 *' + requested + '*\\n✍️ Document écrit et archivé. Une Feuille Canvas a été utilisée.'
+        });
+    } catch (error) {
+        console.error('[CANVAS] Document image failed; text remains archived:', error.message);
+        await sock.sendMessage(jid, {
+            text: '📄 *' + requested + '*\\n' + content + '\\n\\n_Le document est archivé. L’aperçu image est momentanément indisponible._'
+        });
+    }
+
+    playersToUpdate.add(target.whatsappId);
+    questFeedback.push('✍️ ' + target.name + ' a terminé « ' + requested + ' ». Le document est conservé dans les archives.');
 }
 
 async function handleBuyItem(target, params, questFeedback, playersToUpdate) {
