@@ -2613,8 +2613,8 @@ ${infiniteRPState}
     // ajoutées automatiquement au récit immersif. Le HUD et le journal technique
     // sont réservés à une future commande de consultation.
     finalMsg = String(finalMsg || '')
-        .replace(/(?:^|\n)\s*[*_]?RÉSOLUTION DE L'ACTION PRÉCÉDENTE[*_]?\s*(?=\n|$)/gi, '')
-        .replace(/(?:^|\n)\s*[*_]?RÉSULTAT DE L'ENCHAÎNEMENT[^\n]*[*_]?\s*(?=\n|$)/gi, '')
+        .replace(/^[^\n]*RÉSOLUTION DE L'ACTION PRÉCÉDENTE[^\n]*(?:\n|$)/gim, '')
+        .replace(/^[^\n]*(?:RÉSULTAT DE L'ENCHAÎNEMENT|RÉACTION DU MILICIEN)[^\n]*(?:\n|$)/gim, '')
         .replace(/(?:^|\n)\s*[*_]?ÉTAT ACTUEL[*_]?\s*:[\s\S]*?(?=\n\s*(?:❖|◈)|$)/gi, '')
         .replace(/\bPV\s*(?:estimés?\s*)?(?:autour de|environ)?\s*\d+\s*\/\s*\d+\b/gi, '')
         .replace(/\n{3,}/g, '\n\n')
