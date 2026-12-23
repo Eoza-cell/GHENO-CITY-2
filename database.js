@@ -813,6 +813,16 @@ async function setupDatabase() {
 
     const itemsToSeed = [
             {
+                name: 'Feuille Canvas',
+                description: 'Une feuille enchantée et réutilisable une seule fois pour rédiger une lettre, un contrat, un plan ou tout autre document en mode action.',
+                price: 25,
+                type: 'misc',
+                rarity: 'common',
+                slot: 'none',
+                statBonuses: {},
+                visualData: { color: '#ead9b5', style: 'parchment' }
+            },
+            {
                 name: 'Uniforme de la Seconde',
                 description: 'L\'uniforme réglementaire pour les élèves de seconde (2nd) à l\'Académie.',
                 price: 500,
