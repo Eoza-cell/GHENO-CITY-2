@@ -81,6 +81,19 @@ const Institution = sequelize.define('WorldInstitution', {
  kind:DataTypes.STRING, specialty:DataTypes.TEXT, description:DataTypes.TEXT, admission:DataTypes.TEXT,
  authority:DataTypes.STRING
 });
+const RoyalCourt = sequelize.define('WorldRoyalCourt', {
+ kingdomName:{type:DataTypes.STRING,primaryKey:true}, sovereignTitle:DataTypes.STRING,
+ sovereignName:DataTypes.STRING, temperament:DataTypes.STRING, agenda:DataTypes.TEXT,
+ treasury:{type:DataTypes.INTEGER,defaultValue:10000}, stability:{type:DataTypes.INTEGER,defaultValue:60},
+ diplomacy:{type:DataTypes.TEXT,defaultValue:'{}'}, lastDecisionAt:DataTypes.DATE
+});
+const SchoolLife = sequelize.define('WorldSchoolLife', {
+ schoolId:{type:DataTypes.INTEGER,primaryKey:true}, schoolName:DataTypes.STRING,
+ kingdomName:DataTypes.STRING, prestige:{type:DataTypes.INTEGER,defaultValue:50},
+ director:{type:DataTypes.STRING}, calendar:{type:DataTypes.TEXT,defaultValue:'{}'},
+ activeEvent:{type:DataTypes.STRING}, rivalSchools:{type:DataTypes.TEXT,defaultValue:'[]'},
+ studentCulture:DataTypes.TEXT, lastActivityAt:DataTypes.DATE
+});
 const json = v => { try{return JSON.parse(v||'[]')}catch{return []} };
 const key = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
 const FEATURES = [
@@ -88,7 +101,7 @@ const FEATURES = [
 ];
 
 async function initializeWorld(){
- for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution]) await m.sync();
+ for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife]) await m.sync();
  // Les continents et royaumes proviennent du catalogue historique du bot.
  const kingdoms = await Kingdom.findAll({order:[['continent','ASC'],['name','ASC']]});
  const byContinent = new Map();
@@ -240,6 +253,18 @@ async function initializeWorld(){
  ];
  for(const [lawKey,realm,title,description,category,severity] of laws) await safeFindOrCreate(Law,{where:{lawKey},defaults:{lawKey,realm,title,description,category,severity}});
 
+
+ // Dossiers politiques persistants : ils enrichissent les royaumes existants sans remplacer leur souverain.
+ for(const kingdom of kingdoms){
+   await safeFindOrCreate(RoyalCourt,{where:{kingdomName:kingdom.name},defaults:{
+     kingdomName:kingdom.name,sovereignTitle:/empire/i.test(kingdom.name)?'Empereur ou Impératrice':'Souverain',
+     sovereignName:kingdom.leader||'Dirigeant non renseigné',
+     temperament:'À révéler par les décisions et les interactions du récit.',
+     agenda:'Gouverner le royaume, préserver sa stabilité et défendre ses intérêts.',
+     treasury:10000,stability:Math.max(0,Math.min(100,Number(kingdom.influence)||60)),
+     diplomacy:JSON.stringify({alliances:[],rivalries:[],treaties:[]})
+   }});
+ }
  // Structure sociale de référence : les royaumes peuvent la modifier sans effacer le socle.
  const socialRanks=[
   [1,'Autorités souveraines','Couronnes, souverains et maisons régnantes.','Décision politique, terres et patronage.','Gouverner, protéger le territoire et rendre des comptes selon la constitution locale.','Succession, élection, conquête ou nomination selon le royaume.'],
@@ -264,6 +289,18 @@ async function initializeWorld(){
    admission:'Conditions définies par l’institution ; examens, recommandation ou recrutement selon sa nature.',
    authority:school.kingdomName||'autorité locale'
   }});
+ }
+
+ // Vie académique persistante pour CHAQUE école déjà enregistrée : aucune école n'est recréée.
+ for(const school of schools){
+   const existingStudents=await NPC.count({where:{location:school.kingdomName||'',role:{[Op.like]:'%élève%'}}});
+   await safeFindOrCreate(SchoolLife,{where:{schoolId:school.id},defaults:{
+     schoolId:school.id,schoolName:school.name,kingdomName:school.kingdomName||'',
+     prestige:50,director:null,
+     calendar:JSON.stringify({matin:'cours théoriques et pratiques',apresMidi:'ateliers, entraînements et recherches',soir:'études personnelles et vie des dortoirs'}),
+     activeEvent:null,rivalSchools:'[]',
+     studentCulture:'Communauté académique avec rivalités, entraide, clubs et traditions propres à cet établissement.'
+   }});
  }
  // Chaque type de compétence existant devient une discipline consultable ; les techniques restent dans Skill.
  const skillTypes=await Skill.findAll({attributes:['type'],group:['type'],raw:true});
@@ -342,7 +379,7 @@ async function worldContext(place=''){
  const matchingPlace=currentKingdom?null:await Location.findOne({where:{name:place}});
  const relevantRealm=currentKingdom?.name||matchingPlace?.ownerFaction||place;
  const regionKey=currentKingdom?key(currentKingdom.continent||'Aetheria'):(matchingPlace?.regionKey||key(place||''));
- const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,skillGroups,techniques]=await Promise.all([
+ const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,royalCourt,schoolLives,skillGroups,techniques]=await Promise.all([
   Region.findOne({where:{key:regionKey}}),
   Location.findAll({where:{[Op.or]:[{ownerFaction:relevantRealm},{regionKey}]},order:[['kind','ASC'],['name','ASC']],limit:18}),
   Faction.findAll({order:[['influence','DESC']],limit:6}),
@@ -353,6 +390,8 @@ async function worldContext(place=''){
   Kingdom.findAll({where:currentKingdom?{name:currentKingdom.name}:{continent:region?.name},order:[['name','ASC']],limit:8}),
   SocialOrder.findAll({where:{realm:'general'},order:[['rank','ASC']],limit:7}),
   Institution.findAll({where:{realm:relevantRealm},order:[['name','ASC']],limit:8}),
+  RoyalCourt.findAll({where:{kingdomName:relevantRealm}}),
+  SchoolLife.findAll({where:{kingdomName:relevantRealm},order:[['prestige','DESC'],['schoolName','ASC']],limit:8}),
   Skill.findAll({attributes:['type'],group:['type'],raw:true}),
   Skill.findAll({attributes:['name','description','type','manaCost'],order:[['type','ASC'],['name','ASC']],limit:12})
  ]);
@@ -369,6 +408,8 @@ async function worldContext(place=''){
  for(const d of disciplines)lines.push('DISCIPLINE '+d.name+' ('+d.source+'): '+String(d.philosophy||'').slice(0,140)+' Limites: '+String(d.limits||'').slice(0,100)+' Contres: '+String(d.counters||'').slice(0,100));
  for(const rank of socialOrders)lines.push('ORDRE SOCIAL '+rank.name+': '+String(rank.description||'').slice(0,130)+' Privilèges: '+String(rank.privileges||'').slice(0,100)+' Devoirs: '+String(rank.duties||'').slice(0,100));
  for(const institution of institutions)lines.push('INSTITUTION '+institution.name+' — '+institution.specialty+'. '+String(institution.description||'').slice(0,180));
+ for(const court of royalCourt)lines.push('COUR '+court.kingdomName+' | '+(court.sovereignTitle||'Souverain')+': '+(court.sovereignName||'inconnu')+' | stabilité '+court.stability+'/100 | agenda: '+String(court.agenda||'').slice(0,180)+' | tempérament: '+String(court.temperament||'').slice(0,120));
+ for(const school of schoolLives)lines.push('VIE ACADÉMIQUE '+school.schoolName+' ('+school.kingdomName+') | prestige '+school.prestige+'/100 | direction: '+(school.director||'non renseignée')+' | événement: '+(school.activeEvent||'aucun événement majeur déclaré')+' | calendrier: '+String(school.calendar||'{}').slice(0,220)+' | culture: '+String(school.studentCulture||'').slice(0,180));
  lines.push('PRÉSENCE DES PNJ : les personnages physiquement présents sont exclusivement ceux du bloc PNJ RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES fourni séparément. Les PNJ connus ailleurs dans le royaume ne sont pas présents dans cette scène.');
  lines.push('CATÉGORIES DE TECHNIQUES: '+skillGroups.map(x=>x.type).filter(Boolean).join(', '));
  for(const t of techniques)lines.push('TECHNIQUE ['+(t.type||'non classée')+'] '+t.name+' — '+(t.manaCost??0)+' mana. '+String(t.description||'').slice(0,120));
@@ -381,7 +422,29 @@ async function tickWorld(){
    const [profile]=await safeFindOrCreate(NPCProfile,{where:{npcId:n.id},defaults:{npcId:n.id,biography:(n.description||'Histoire encore inconnue.')+' Métier: '+(n.role||'habitant')+'. Spécialité: '+(n.specialty||'aucune')+'.',appearance:n.description||'Apparence non documentée.',voice:['voix posée','ton nerveux','parole douce','voix grave','ton formel'][h%5],values:JSON.stringify(['famille','survie','honneur'].slice(0,1+(h%3))),fears:JSON.stringify(['être trahi','perdre un proche'].slice(0,1+(h%2))),ambitions:JSON.stringify(['protéger son entourage','gagner en influence']),habits:JSON.stringify(['observer les passants','tenir un carnet']),socialStyle:['réservé','curieux','fier','patient','méfiant'][h%5],professionDetail:(n.role||'habitant')+' — '+(n.specialty||'sans spécialité'),personalConflict:'Une difficulté personnelle influence ses décisions.'}});
    await safeFindOrCreate(NPCMemory,{where:{npcId:n.id},defaults:{npcId:n.id,biography:profile.biography,traits:JSON.stringify([profile.socialStyle,n.role||'habitant']),values:profile.values,fears:profile.fears,goals:profile.ambitions,secrets:'[]',memories:'[]'}});
  }
- const now=new Date(), memories=await NPCMemory.findAll({limit:200});
+
+ const now=new Date();
+ // Les cours et la politique évoluent à un rythme journalier, pas à chaque message RP.
+ const courts=await RoyalCourt.findAll();
+ for(const court of courts){
+   const last=court.lastDecisionAt?new Date(court.lastDecisionAt):null;
+   if(!last||now.getTime()-last.getTime()>=24*60*60*1000){
+     const stability=Math.max(0,Math.min(100,Number(court.stability||50)+(Math.random()<0.18?1:Math.random()<0.12?-1:0)));
+     const treasury=Math.max(0,Number(court.treasury||0)+Math.max(5,Math.round(stability*0.2)));
+     await court.update({stability,treasury,lastDecisionAt:now});
+   }
+ }
+ const schoolRows=await SchoolLife.findAll();
+ for(const school of schoolRows){
+   const last=school.lastActivityAt?new Date(school.lastActivityAt):null;
+   if(!last||now.getTime()-last.getTime()>=24*60*60*1000){
+     const prestige=Math.max(0,Math.min(100,Number(school.prestige||50)+(Math.random()<0.12?1:Math.random()<0.08?-1:0)));
+     const events=['Semaine de contrôles','Conférence d’un maître invité','Tournoi inter-classes','Recherche en laboratoire','Cérémonie académique'];
+     const activeEvent=Math.random()<0.22?events[Math.floor(Math.random()*events.length)]:school.activeEvent;
+     await school.update({prestige,activeEvent,lastActivityAt:now});
+   }
+ }
+ const memories=await NPCMemory.findAll({limit:200});
  for(const m of memories){const stress=Math.max(0,Math.min(100,m.stress+(Math.random()<.12?2:Math.random()<.18?-2:0)));await m.update({stress,mood:stress>75?'tendu':stress<20?'serein':m.mood,lastSimulatedAt:now});}
  const markets=await Market.findAll({limit:200});
  for(const m of markets){const pressure=(m.demand-m.supply)/Math.max(20,m.supply);const next=Math.max(1,Math.round(m.currentPrice*(1+pressure*.02+(Math.random()-.5)*.04)));await m.update({currentPrice:next});}
@@ -445,4 +508,4 @@ async function resolveWorldPlace(query, currentPlayer={}){
  return {location:sameRealmName?currentPlayer.location:(best.kingdom||currentPlayer.location),zone:best.zone||currentPlayer.zone||'Centre-ville',
    subLocation:best.subLocation||best.name,anchor:best.name,source:'world-place-catalogue',matchScore:bestScore};
 }
-module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,WorldPlace,resolveWorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution};
+module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,WorldPlace,resolveWorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife};
