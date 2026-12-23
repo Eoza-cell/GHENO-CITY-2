@@ -1203,9 +1203,55 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // whether the canonical quest giver exists or whether he answers.
           // The model has repeatedly replaced him with invented guards despite
           // receiving the correct NPC context.
+          // Deterministic Chapter 1 evaluation: a known technique used on the
+          // training mannequin completes the proof instead of asking the player again.
+          const activeQuestTitle = activeMilitiaQuest.title;
+          const actionMentionsTrainingTarget = /\\b(mannequin|cible d entrainement|cible|poteau d entrainement)\\b/.test(normalizedActionForGuard);
+          const knownSkills = await player.getSkills();
+          const usedKnownSkill = knownSkills.find(skill => {
+              const skillName = normalizeSceneText(skill.name);
+              return skillName.length >= 3 && normalizedActionForGuard.includes(skillName);
+          });
+          if (actionMentionsTrainingTarget && usedKnownSkill) {
+              try {
+                  await questUtils.advanceQuest(player, activeQuestTitle, 100,
+                      'Démonstration effectuée sur le mannequin avec la compétence connue : ' + usedKnownSkill.name);
+                  const completionLine = await questUtils.completeQuest(player, activeQuestTitle, sock);
+                  const demonstrationReply = [
+                      '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
+                      '',
+                      'Eoza exécute *' + usedKnownSkill.name + '* sur le mannequin. Le mouvement atteint sa cible avec un contrôle suffisant pour convaincre le capitaine.',
+                      '',
+                      'Le bois renforcé résonne sous l’impact. Roderic observe la marque laissée sur la cible, puis inscrit quelques mots dans son registre.',
+                      '',
+                      '« Voilà une technique que tu connais réellement. Le geste est net et tu sais où tu veux porter ton coup. Évaluation validée. »',
+                      '',
+                      completionLine || '📜 Le capitaine valide ta démonstration.'
+                  ].filter(Boolean).join('\\n');
+                  await RPMessage.create({
+                      senderJid: 'MJ_AETHERYS',
+                      senderName: 'ATR MJ',
+                      content: demonstrationReply,
+                      location: player.location,
+                      zone: player.zone || 'Centre-ville',
+                      subLocation: player.subLocation
+                  });
+                  console.log('[QUEST SCENE] Chapter 1 demonstration validated deterministically:', usedKnownSkill.name);
+                  await sock.sendMessage(jid, { text: demonstrationReply });
+                  return;
+              } catch (evaluationError) {
+                  console.error('[QUEST SCENE] Deterministic demonstration failed:', evaluationError.stack || evaluationError.message);
+              }
+          }
+
           const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|commencer|classe)\b/.test(normalizedActionForGuard);
           if (directCaptainIntent) {
-              const progress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
+              let progress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
+              if (progress < 25) {
+                  await questUtils.advanceQuest(player, activeQuestTitle, 25,
+                      'Le joueur s’est présenté au Capitaine Roderic Valen et a commencé l’évaluation.');
+                  progress = 25;
+              }
               const directReply = [
                   '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
                   '',
