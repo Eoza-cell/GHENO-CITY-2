@@ -1575,6 +1575,14 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
 ══════════════════════════════════════
 RÈGLES DE RÉSOLUTION INTERNE — AFFICHAGE JOUEUR
 ══════════════════════════════════════
+STYLE IMMERSIF OBLIGATOIRE :
+- Écris comme un roman interactif vivant, jamais comme un rapport de combat, une fiche technique ou un journal de débogage.
+- Interdiction d'afficher des titres tels que « RÉSOLUTION DE L'ACTION PRÉCÉDENTE », « RÉSULTAT DE L'ENCHAÎNEMENT », « RÉACTION DU MILICIEN » ou « ÉTAT ACTUEL ». Intègre les réactions directement dans la scène.
+- Ne révèle jamais les PV, PM, dégâts chiffrés, estimations de santé, positions tactiques détaillées, scores ou calculs des PNJ et adversaires. Ces données restent dans l'état interne du jeu.
+- Ne répète pas l'action précédente. Décris seulement la conséquence immédiate de l'action actuelle et la réaction naturelle du monde.
+- Évite les résumés, listes de statistiques et explications de mécanique. Deux à quatre paragraphes naturels suffisent généralement.
+- Ne termine pas par une question mécanique si la scène peut simplement se poursuivre.
+
 - Tous les calculs de combat, dégâts, défense, esquive, coûts de mana, probabilités et vérifications sont effectués en interne par le bot et ses fonctions.
 - Ne montre jamais de formule, opération arithmétique, jet, score intermédiaire, détail de calcul ou raisonnement technique au joueur.
 - Dans le récit visible, annonce uniquement le résultat utile et ses conséquences naturelles. Les valeurs d'état ne sont affichées que si une fonction de statut les demande explicitement.
@@ -2601,17 +2609,16 @@ ${infiniteRPState}
         finalMsg = authoritativeHeader + '\n\n' + finalMsg;
     }
 
-    // Filter feedback list to only show status updates for this specific active player
-    const playerFeedback = feedbackList.filter(f => {
-        const clean = (str) => str.toLowerCase().replace(/[^a-z0-9]/g, '').trim();
-        return f.toLowerCase().includes(clean(player.name)) || f.includes('QUÊTE') || f.includes('COMPÉTENCE');
-    });
-
-    if (playerFeedback.length > 0) {
-        finalMsg = `${finalMsg}\n\n❖ 💾 *SAUVEGARDE DES STATUTS ATR :*\n${playerFeedback.map(f => `├ ${f}`).join('\n')}`;
-    }
-
-    finalMsg = `${finalMsg}\n\n◈ 📊 *HUD TACTIQUE OBLIQUE* :${hud}`;
+    // Les mutations de stats sont persistées en interne. Elles ne sont jamais
+    // ajoutées automatiquement au récit immersif. Le HUD et le journal technique
+    // sont réservés à une future commande de consultation.
+    finalMsg = String(finalMsg || '')
+        .replace(/(?:^|\n)\s*[*_]?RÉSOLUTION DE L'ACTION PRÉCÉDENTE[*_]?\s*(?=\n|$)/gi, '')
+        .replace(/(?:^|\n)\s*[*_]?RÉSULTAT DE L'ENCHAÎNEMENT[^\n]*[*_]?\s*(?=\n|$)/gi, '')
+        .replace(/(?:^|\n)\s*[*_]?ÉTAT ACTUEL[*_]?\s*:[\s\S]*?(?=\n\s*(?:❖|◈)|$)/gi, '')
+        .replace(/\bPV\s*(?:estimés?\s*)?(?:autour de|environ)?\s*\d+\s*\/\s*\d+\b/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 
     // Send typing indicators
     try {
