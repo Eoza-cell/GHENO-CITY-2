@@ -363,6 +363,13 @@ async function initializeWorld(){
    }
  }
  console.log('[WORLD] Atlas historique synchronisé:',byContinent.size,'continents,',kingdoms.length,'royaumes,',await Location.count(),'lieux,',npcRows.length,'PNJ individualisés.');
+ // Le moteur autonome était défini mais aucun ordonnanceur ne l'appelait : lancer une simulation
+ // au démarrage puis toutes les six heures, sans bloquer le processus WhatsApp.
+ try { await tickWorld(); } catch(error) { console.error('[WORLD] Première simulation différée:',error?.message||error); }
+ if(!global.__atrWorldSimulationTimer){
+   global.__atrWorldSimulationTimer=setInterval(()=>tickWorld().catch(error=>console.error('[WORLD] Simulation échouée:',error?.message||error)),6*60*60*1000);
+   if(typeof global.__atrWorldSimulationTimer.unref==='function') global.__atrWorldSimulationTimer.unref();
+ }
 }
 async function rememberNPC(npcId,entry,type='interaction'){
  if(!npcId||!entry)return; const [m]=await safeFindOrCreate(NPCMemory,{where:{npcId},defaults:{npcId}});
