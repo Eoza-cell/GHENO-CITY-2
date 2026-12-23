@@ -807,6 +807,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*NPC_TRADE\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*USE_ITEM\s*:[^\]]*\]/gi, '')
+        .replace(/\\[\\s*WRITE_CANVAS\\s*:[^\\]]*\\]/gi, '')
         .replace(/\[\s*(?:EQUIP_ITEM|UNEQUIP_ITEM|TRAIN_STAT)\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*REST\s*\]/gi, '')
         .replace(/\[\s*NPC_RELATION\s*:[^\]]*\]/gi, '')
