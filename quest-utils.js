@@ -54,15 +54,18 @@ async function advanceQuest(player, title, progress, note) {
     const pq = await getPlayerQuest(player, quest);
     if (!pq || pq.status === 'completed') return null;
 
-    const newProgress = Math.max(0, Math.min(100, progress != null ? Number(progress) : pq.progress));
-
-    // Auto-Logic: If progress is a increment string like "+1", handle metadata
-    if (typeof progress === 'string' && progress.startsWith('+')) {
-        const inc = parseInt(progress.substring(1)) || 0;
-        const meta = pq.metadata || {};
-        meta.counter = (meta.counter || 0) + inc;
+    const rawProgress = progress == null ? Number(pq.progress || 0) : progress;
+    let newProgress;
+    if (typeof rawProgress === 'string' && /^\\+\\d+$/.test(rawProgress.trim())) {
+        const inc = Number(rawProgress.trim().slice(1));
+        newProgress = Math.min(100, Number(pq.progress || 0) + inc);
+        const meta = { ...(pq.metadata || {}) };
+        meta.counter = Number(meta.counter || 0) + inc;
         await pq.update({ metadata: meta, progress: newProgress, notes: note || pq.notes });
     } else {
+        const parsed = Number(rawProgress);
+        if (!Number.isFinite(parsed)) return null;
+        newProgress = Math.max(Number(pq.progress || 0), Math.max(0, Math.min(100, parsed)));
         await pq.update({ progress: newProgress, notes: note || pq.notes });
     }
 
@@ -100,14 +103,12 @@ async function completeQuest(player, title, sock) {
     const quest = await findQuest(title);
     if (!quest) return null;
 
-    let pq = await getPlayerQuest(player, quest);
-    if (!pq) {
-        // Idempotently add the quest first if they completed it spontaneously!
-        await player.addQuest(quest, { through: { status: 'in_progress', progress: 0 } });
-        pq = await getPlayerQuest(player, quest);
+    const pq = await getPlayerQuest(player, quest);
+    // Completion cannot create a quest or bypass its objective.
+    if (!pq || pq.status !== 'in_progress' || Number(pq.progress || 0) < 100) {
+        console.warn(`[QUEST] Completion blocked for ${player.name}: "${quest.title}" is not active at 100%.`);
+        return null;
     }
-
-    if (!pq || pq.status === 'completed') return null;
 
     await pq.update({ status: 'completed', progress: 100 });
     await pq.save();
