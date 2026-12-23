@@ -657,9 +657,26 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
         if (npc && Number.isFinite(delta)) {
             const maxHp = Math.max(1, Number(npc.maxHealth) || 100);
-            const nextHp = Math.max(0, Math.min(maxHp, (Number(npc.health) || maxHp) + delta));
+            const currentHp = Math.max(0, Math.min(maxHp, Number(npc.health) || maxHp));
+            // The model may narrate an impressive hit, but it cannot choose arbitrary damage.
+            // Server-side ceiling keeps ordinary attacks from deleting a healthy opponent in one turn.
+            const attackPower = Math.max(
+                Number(player.strength) || 0,
+                (Number(player.intelligence) || 0) * 1.15,
+                (Number(player.agility) || 0) * 0.85
+            );
+            const targetDefense = Math.max(0, Number(npc.defense) || 0);
+            const damageCeiling = Math.max(5, Math.round(
+                (attackPower * 0.55 + (Number(player.strength) || 0) * 0.12 + 8) *
+                (100 / (100 + targetDefense * 0.6))
+            ));
+            const appliedDelta = delta < 0 ? -Math.min(Math.abs(delta), damageCeiling, currentHp) : Math.min(delta, maxHp - currentHp);
+            const nextHp = Math.max(0, Math.min(maxHp, currentHp + appliedDelta));
             await npc.update({ health: nextHp });
-            feedbackList.push('⚔️ *' + npc.name + '* : PV ' + (delta >= 0 ? '+' : '') + delta + ' (➔ ' + nextHp + '/' + maxHp + ')');
+            if (Math.abs(appliedDelta) !== Math.abs(delta)) {
+                console.warn(`[COMBAT] Damage adjusted for NPC ${npc.name}: requested=${delta}, applied=${appliedDelta}, ceiling=${damageCeiling}`);
+            }
+            feedbackList.push('⚔️ *' + npc.name + '* : PV ' + (appliedDelta >= 0 ? '+' : '') + appliedDelta + ' (➔ ' + nextHp + '/' + maxHp + ')');
         }
     }
 
@@ -671,9 +688,24 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
             where: { name: { [Op.like]: '%' + monsterName + '%' }, location: player.location, subLocation: player.subLocation }
         });
         if (monster && Number.isFinite(delta)) {
-            const nextHp = Math.max(0, (Number(monster.health) || 0) + delta);
+            const maxHp = Math.max(0, Number(monster.health) || 0);
+            const attackPower = Math.max(
+                Number(player.strength) || 0,
+                (Number(player.intelligence) || 0) * 1.15,
+                (Number(player.agility) || 0) * 0.85
+            );
+            const targetDefense = Math.max(0, Number(monster.defense) || 0);
+            const damageCeiling = Math.max(5, Math.round(
+                (attackPower * 0.55 + (Number(player.strength) || 0) * 0.12 + 8) *
+                (100 / (100 + targetDefense * 0.6))
+            ));
+            const appliedDelta = delta < 0 ? -Math.min(Math.abs(delta), damageCeiling, maxHp) : delta;
+            const nextHp = Math.max(0, maxHp + appliedDelta);
             await monster.update({ health: nextHp });
-            feedbackList.push('👾 *' + monster.name + '* : PV ' + (delta >= 0 ? '+' : '') + delta + ' (➔ ' + nextHp + ')');
+            if (Math.abs(appliedDelta) !== Math.abs(delta)) {
+                console.warn(`[COMBAT] Damage adjusted for monster ${monster.name}: requested=${delta}, applied=${appliedDelta}, ceiling=${damageCeiling}`);
+            }
+            feedbackList.push('👾 *' + monster.name + '* : PV ' + (appliedDelta >= 0 ? '+' : '') + appliedDelta + ' (➔ ' + nextHp + ')');
         }
     }
 
