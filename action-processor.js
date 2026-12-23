@@ -587,12 +587,12 @@ async function writeOnCanvas(sock, jid, target, params, questFeedback, playersTo
         const imageBuffer = await generatePaperImage(content, requested);
         await sock.sendMessage(jid, {
             image: imageBuffer,
-            caption: '📄 *' + requested + '*\\n✍️ Document écrit et archivé. Une Feuille Canvas a été utilisée.'
+            caption: '📄 *' + requested + '*\n✍️ Document écrit et archivé. Une Feuille Canvas a été utilisée.'
         });
     } catch (error) {
         console.error('[CANVAS] Document image failed; text remains archived:', error.message);
         await sock.sendMessage(jid, {
-            text: '📄 *' + requested + '*\\n' + content + '\\n\\n_Le document est archivé. L’aperçu image est momentanément indisponible._'
+            text: '📄 *' + requested + '*\n' + content + '\n\n_Le document est archivé. L’aperçu image est momentanément indisponible._'
         });
     }
 
