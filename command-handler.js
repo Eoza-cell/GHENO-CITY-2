@@ -386,14 +386,14 @@ commands.set('quests', async (sock, message) => {
                          const checklist = objectives.map((item, index) =>
                              (objectiveProgress[index] ? '✅' : '⬜') + ' ' + (index + 1) + '. ' +
                              (typeof item === 'string' ? item : item.title || item.description || 'Objectif')
-                         ).join('\n');
-                         return \`├ *\${q.title}*\n\` +
-                                \`│ 📊 Progression : [\${bar}] \${progress}%\n\` +
-                                \`│ 🎯 Objectif général : \${q.objective || 'Résoudre l\\'énigme ou accomplir la tâche.'}\n\` +
-                                (checklist ? \`│ 🧭 Étapes :\n\${checklist}\n\` : '') +
-                                \`│ 🏁 Le MJ valide chaque étape après une action réellement accomplie.\n\` +
-                                \`└ 📝 \${q.description}\`;
-                     }).join('\n\n') + '\n\n';
+                         ).join('\\n');
+                         return '├ *' + q.title + '*\\n' +
+                                '│ 📊 Progression : [' + bar + '] ' + progress + '%\\n' +
+                                '│ 🎯 Objectif général : ' + (q.objective || 'Résoudre l’énigme ou accomplir la tâche.') + '\\n' +
+                                (checklist ? '│ 🧭 Étapes :\\n' + checklist + '\\n' : '') +
+                                '│ 🏁 Le MJ valide chaque étape après une action réellement accomplie.\\n' +
+                                '└ 📝 ' + q.description;
+                     }).join('\\n\\n') + '\\n\\n';
     }
 
     if (notStartedQuests.length > 0) {
@@ -2869,7 +2869,10 @@ commands.set('missions', async (sock, message, args) => {
   sideQuests.forEach((q, i) => {
       const isAlreadyAccepted = player.Quests.some(pq => pq.id === q.id);
       const statusIcon = isAlreadyAccepted ? "⏳" : "💠";
-      boardText += `${i + 1}. [${statusIcon}] *${q.title}*\n`;
+      boardText += '   ├ 📝 ' + q.description + '\\n';
+      const steps = Array.isArray(q.objectives) ? q.objectives : [];
+      if (steps.length) boardText += '   ├ 🧭 ' + steps.length + ' étapes : ' +
+          steps.map((step, index) => (index + 1) + '. ' + (typeof step === 'string' ? step : step.title || step.description || 'Objectif')).join(' → ') + '\\n';
       boardText += \`   ├ 📝 \${q.description}\n\`;
       const steps = Array.isArray(q.objectives) ? q.objectives : [];
       if (steps.length) boardText += \`   ├ 🧭 \${steps.length} étapes : \${steps.map((step, index) => (index + 1) + '. ' + (typeof step === 'string' ? step : step.title || step.description || 'Objectif')).join(' → ')}\n\`;
