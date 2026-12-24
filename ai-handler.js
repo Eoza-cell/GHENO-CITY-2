@@ -521,6 +521,17 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
     }
 
+    const objectiveQuestRegex = /\\[\\s*QUEST_OBJECTIVE\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*(\\d+)\\s*\\|\\s*(done|complete|completed|true|false|reopen)\\s*(?:\\|\\s*([^\\]]*?))?\\s*\\]/gi;
+    while ((match = objectiveQuestRegex.exec(text)) !== null) {
+        const status = !['false', 'reopen'].includes(match[3].toLowerCase());
+        await runQuestFunction('advance_quest', {
+            questTitle: match[1].trim(),
+            objectiveIndex: Number(match[2]),
+            objectiveCompleted: status,
+            note: (match[4] || '').trim() || undefined
+        });
+    }
+
     const completeQuestRegex = /\[\s*COMPLETED_QUEST\s*:\s*([^\]]+?)\s*\]/gi;
     while ((match = completeQuestRegex.exec(text)) !== null) {
         const title = match[1].trim();
@@ -622,11 +633,16 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
             }
             feedbackList.push(`❤️ *${p.name}* : HP ${val >= 0 ? '+' : ''}${val} (➔ ${newH}/${p.maxHealth})${extraFeedback}`);
         } else if (s === 'MP' || s === 'PM') {
-            let newM = p.mana + val;
-            if (newM < 0) newM = 0;
-            if (newM > p.maxMana) newM = p.maxMana;
-            await p.update({ mana: newM });
-            feedbackList.push(`🌀 *${p.name}* : MP ${val >= 0 ? '+' : ''}${val} (➔ ${newM}/${p.maxMana})`);
+            const currentMana = Math.max(0, Number(p.mana) || 0);
+            const requestedMana = Number(val) || 0;
+            // A completed magical action consumes both mana and physical energy.
+            const spentMana = Math.min(currentMana, Math.max(0, -requestedMana));
+            const newM = Math.max(0, Math.min(Number(p.maxMana) || 0, currentMana + requestedMana));
+            const currentEnergy = Math.max(0, Math.min(100, Number(p.sleep) || 0));
+            const energyCost = requestedMana < 0 ? Math.max(1, Math.ceil(spentMana * 0.3)) : 0;
+            const newEnergy = Math.max(0, currentEnergy - energyCost);
+            await p.update({ mana: newM, ...(energyCost ? { sleep: newEnergy } : {}) });
+            feedbackList.push(`🌀 *${p.name}* : MP ${val >= 0 ? '+' : ''}${val} (➔ ${newM}/${p.maxMana})${energyCost ? ` • ⚡ Énergie -${energyCost} (➔ ${newEnergy}/100)` : ''}`);
         } else if (s === 'XP') {
             let newX = p.xp + val;
             await p.update({ xp: newX });
@@ -1575,6 +1591,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 ❖ QUÊTE PRINCIPALE OBLIGATOIRE DU JOUEUR : "${mandatoryQuest.title}" ❖
 Description de la trame : ${mandatoryQuest.description}
 OBJECTIF OBLIGATOIRE EN COURS : "${mandatoryQuest.objective}"
+OBJECTIFS DÉTAILLÉS : ${(Array.isArray(mandatoryQuest.objectives) ? mandatoryQuest.objectives : []).map((item, index) => (index + 1) + '. ' + item).join(' | ') || 'Aucun découpage enregistré.'}
 Rang Requis : ${mandatoryQuest.rank_required} | Récompense : +${mandatoryQuest.reward_xp} XP / +${mandatoryQuest.reward_col} COL
 
 RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRAINTE :
@@ -1583,7 +1600,10 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
 - Ne détourne jamais une action claire pour ramener artificiellement le joueur vers cette quête. Ne fais pas intervenir systématiquement ses PNJ, objectifs ou rappels.
 - Le monde continue d'évoluer indépendamment : les occasions peuvent rester disponibles, changer ou disparaître selon le temps et les événements, sans punition artificielle.
 - Fais progresser cette quête uniquement lorsque les actions du joueur accomplissent réellement une étape de son objectif : "${mandatoryQuest.objective}".
-- Si l'objectif est réellement accompli, valide-le avec le tag : [${player.name}: COMPLETED_QUEST: ${mandatoryQuest.title}] et accorde les récompenses prévues.
+- Une quête avec plusieurs objectifs se suit objectif par objectif. Après une étape réellement accomplie, émet exactement : [QUEST_OBJECTIVE: ${mandatoryQuest.title} | NUMÉRO | done | preuve brève].
+- Ne valide jamais une étape simplement parce que le joueur l'annonce : vérifie le dialogue, le lieu atteint, l'indice obtenu, l'objet récupéré ou l'issue réelle du combat.
+- Les étapes peuvent demander de parler, voyager, enquêter, négocier, combattre, escorter ou faire un choix. N'impose pas une solution unique si plusieurs approches cohérentes existent.
+- N'émets COMPLETED_QUEST qu'après validation de tous les objectifs enregistrés.
 `;
 
   const storyHooks = await Promise.all(scenePlayersData.map(async p => {
