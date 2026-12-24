@@ -381,11 +381,18 @@ commands.set('quests', async (sock, message) => {
                      activeQuests.map(q => {
                          const progress = q.PlayerQuest.progress || 0;
                          const bar = createStatusBar(progress, 100, '▰', '▱', 8);
-                         return `├ *${q.title}*\n` +
-                                `│ 📊 Progression : [${bar}] ${progress}%\n` +
-                                `│ 🎯 Objectifs : ${q.objective || 'Résoudre l\'énigme ou accomplir la tâche.'}\n` +
-                                `│ 🏁 Comment finir : Décris l'accomplissement physique de l'objectif dans tes actions /action. Le MJ d'Aetherys validera automatiquement et t'attribuera les récompenses en temps réel !\n` +
-                                `└ 📝 ${q.description}`;
+                         const objectives = Array.isArray(q.objectives) ? q.objectives : [];
+                         const objectiveProgress = Array.isArray(q.PlayerQuest.metadata?.objectiveProgress) ? q.PlayerQuest.metadata.objectiveProgress : [];
+                         const checklist = objectives.map((item, index) =>
+                             (objectiveProgress[index] ? '✅' : '⬜') + ' ' + (index + 1) + '. ' +
+                             (typeof item === 'string' ? item : item.title || item.description || 'Objectif')
+                         ).join('\n');
+                         return \`├ *\${q.title}*\n\` +
+                                \`│ 📊 Progression : [\${bar}] \${progress}%\n\` +
+                                \`│ 🎯 Objectif général : \${q.objective || 'Résoudre l\\'énigme ou accomplir la tâche.'}\n\` +
+                                (checklist ? \`│ 🧭 Étapes :\n\${checklist}\n\` : '') +
+                                \`│ 🏁 Le MJ valide chaque étape après une action réellement accomplie.\n\` +
+                                \`└ 📝 \${q.description}\`;
                      }).join('\n\n') + '\n\n';
     }
 
@@ -2821,7 +2828,7 @@ commands.set('missions', async (sock, message, args) => {
     const parsedIndex = parseInt(questStr);
     if (!isNaN(parsedIndex) && parsedIndex >= 1 && parsedIndex <= 15) {
         const sideQuests = await ModelQuest.findAll({
-            where: { type: 'side', rank_required: player.rank },
+            where: { type: { [Op.in]: ['SIDE', 'side'] }, rank_required: player.rank },
             limit: 15
         });
         if (sideQuests[parsedIndex - 1]) {
@@ -2831,7 +2838,7 @@ commands.set('missions', async (sock, message, args) => {
 
     if (!questToAccept) {
         questToAccept = await ModelQuest.findOne({
-            where: { title: { [Op.like]: `%${questStr}%` }, type: 'side' }
+            where: { title: { [Op.like]: `%${questStr}%` }, type: { [Op.in]: ['SIDE', 'side'] } }
         });
     }
 
@@ -2852,7 +2859,7 @@ commands.set('missions', async (sock, message, args) => {
   // Display available side quests of their rank
   const { Quest: ModelQuest } = require('./database');
   const sideQuests = await ModelQuest.findAll({
-      where: { type: 'side', rank_required: player.rank },
+      where: { type: { [Op.in]: ['SIDE', 'side'] }, rank_required: player.rank },
       limit: 15
   });
 
@@ -2863,7 +2870,9 @@ commands.set('missions', async (sock, message, args) => {
       const isAlreadyAccepted = player.Quests.some(pq => pq.id === q.id);
       const statusIcon = isAlreadyAccepted ? "⏳" : "💠";
       boardText += `${i + 1}. [${statusIcon}] *${q.title}*\n`;
-      boardText += `   ├ 📝 ${q.description}\n`;
+      boardText += \`   ├ 📝 \${q.description}\n\`;
+      const steps = Array.isArray(q.objectives) ? q.objectives : [];
+      if (steps.length) boardText += \`   ├ 🧭 \${steps.length} étapes : \${steps.map((step, index) => (index + 1) + '. ' + (typeof step === 'string' ? step : step.title || step.description || 'Objectif')).join(' → ')}\n\`;
       boardText += `   └ 🪙 Récompense : *${q.reward_col} Col* • ✨ *${q.reward_xp} XP*\n\n`;
   });
 
