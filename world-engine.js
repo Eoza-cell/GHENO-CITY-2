@@ -407,7 +407,7 @@ async function initializeWorld(){
      studentCulture:'Communauté académique avec rivalités, entraide, clubs et traditions propres à cet établissement.'
    }});
   const uniformText=schoolUniform(school);
-  const activities='Activités ouvertes aux élèves : cours magistraux, travaux pratiques, entraînement encadré, duels officiels, clubs, recherches, examens, compétitions inter-classes, fêtes, conseil des élèves et projets collectifs. Le Bureau des Élèves organise la vie étudiante et peut intervenir dans les conflits.';
+  const activities='Activités ouvertes aux élèves : cours magistraux, travaux pratiques, entraînement encadré, duels officiels, clubs d’escrime, d’alchimie, de recherche, d’exploration et d’arts, examens, compétitions inter-classes, sorties, fêtes et projets collectifs. Le Bureau des Élèves est une institution étudiante puissante qui organise les événements, arbitre les différends et impose le règlement. Des groupes de fauteurs de troubles et rivalités existent aussi, sans que tous les élèves y participent.';
   const currentCulture=String(schoolLife.studentCulture||'');
   if(!currentCulture.includes('UNIFORME OFFICIEL')) {
     await schoolLife.update({studentCulture:[currentCulture,uniformText,activities].filter(Boolean).join('\\n')});
@@ -529,6 +529,8 @@ async function worldContext(place=''){
  for(const institution of institutions)lines.push('INSTITUTION '+institution.name+' — '+institution.specialty+'. '+String(institution.description||'').slice(0,180));
  for(const court of royalCourt)lines.push('COUR '+court.kingdomName+' | '+(court.sovereignTitle||'Souverain')+': '+(court.sovereignName||'inconnu')+' | stabilité '+court.stability+'/100 | agenda: '+String(court.agenda||'').slice(0,180)+' | tempérament: '+String(court.temperament||'').slice(0,120));
  for(const school of schoolLives)lines.push('VIE ACADÉMIQUE '+school.schoolName+' ('+school.kingdomName+') | prestige '+school.prestige+'/100 | direction: '+(school.director||'non renseignée')+' | événement: '+(school.activeEvent||'aucun événement majeur déclaré')+' | calendrier: '+String(school.calendar||'{}').slice(0,220)+' | culture: '+String(school.studentCulture||'').slice(0,180));
+ lines.push('COHÉRENCE SCOLAIRE : dans une même école, tous les élèves portent le même uniforme officiel décrit dans VIE ACADÉMIQUE. Ne change jamais les couleurs, la coupe ou l’insigne d’un élève à l’autre. Les différences de rang peuvent être de petits insignes ; les élèves turbulents peuvent porter leur uniforme négligemment, mais restent dans la même tenue réglementaire.');
+ lines.push('VIE ÉTUDIANTE : l’académie n’est pas uniquement un lieu de cours. Les élèves peuvent participer aux clubs, entraînements, examens, duels encadrés, compétitions, recherches, fêtes, réunions du Bureau des Élèves et intrigues entre groupes. Fais intervenir les PNJ réellement présents, sans téléporter des personnages d’autres lieux.');
  lines.push('PRÉSENCE DES PNJ : les personnages physiquement présents sont exclusivement ceux du bloc PNJ RÉELLEMENT PRÉSENTS EN BASE DE DONNÉES fourni séparément. Les PNJ connus ailleurs dans le royaume ne sont pas présents dans cette scène.');
  lines.push('CATÉGORIES DE TECHNIQUES: '+skillGroups.map(x=>x.type).filter(Boolean).join(', '));
  for(const t of techniques)lines.push('TECHNIQUE ['+(t.type||'non classée')+'] '+t.name+' — '+(t.manaCost??0)+' mana. '+String(t.description||'').slice(0,120));
