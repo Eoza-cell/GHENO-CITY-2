@@ -346,7 +346,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
 
     // 1) Named stats inside brackets or pipes: [PlayerName: STAT +/- VALUE] or [foo | PlayerName: STAT +/- VALUE]
     // e.g. [SINGAM II: HP -18] or [E.L.King: EXP +750] or [E.L.King: GOLD +950]
-    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
+    const namedRegex = /(?:[\[|]|^|\s)([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*([+-]\s*\d+)/gi;
     let match;
     while ((match = namedRegex.exec(text)) !== null) {
         const targetName = match[1].trim();
@@ -361,7 +361,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
 
     // 2) Unnamed stats inside brackets: [STAT +/- VALUE]
     // e.g. [HP -18] or [EXP +750]
-    const unnamedRegex = /\[\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
+    const unnamedRegex = /\[\s*(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*([+-]\s*\d+)/gi;
     while ((match = unnamedRegex.exec(text)) !== null) {
         const statName = normalizeStat(match[1].trim());
         const value = parseInt(match[2].replace(/\s+/g, ''));
@@ -374,7 +374,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     }
 
     // 3) Support loose text-based "/save STAT +/- VALUE" commands
-    const saveRegex = /\/save\s+(?:([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*([+-]\s*\d+)/gi;
+    const saveRegex = /\/save\s+(?:([A-Za-z0-9À-ÿ\s\-_.]+?)\s*:\s*)?(HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|Col|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*([+-]\s*\d+)/gi;
     while ((match = saveRegex.exec(text)) !== null) {
         const targetName = match[1] ? match[1].trim() : null;
         const statName = normalizeStat(match[2].trim());
