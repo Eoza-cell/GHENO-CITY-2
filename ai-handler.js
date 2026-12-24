@@ -2245,7 +2245,7 @@ POSITION OFFICIELLE :
 JOUEUR ACTIF :
 - Nom : ${player.name}
 - Rang & Niveau : Niv.${player.level} (${player.rank}) | Classe: ${player.class}
-- État Physique : ${player.state || 'idle'} (PV: ${player.health}/${player.maxHealth}, PM: ${player.mana}/${player.maxMana})
+- État Physique : ${player.state || 'idle'} (PV: ${player.health}/${player.maxHealth}, PM: ${player.mana}/${player.maxMana}, Énergie: ${player.sleep || 0}/100)
 - ÉTAT VITAL ABSOLU : ${isIncapacitated ? 'INCONSCIENT — aucune action volontaire possible avant récupération validée' : 'CONSCIENT'}
 - TENUE OFFICIELLE : ${player.equippedOutfit || 'Tenue de base'} (Style: ${player.wardrobeStyle || 'standard'})
 ⚠️ Continuité visuelle : lorsque tu décris l'apparence de ${player.name}, respecte cette tenue et ne la remplace pas sans action explicite du joueur.
@@ -2275,12 +2275,12 @@ Le combat doit être lisible, dynamique et spectaculaire, mais chaque mouvement 
 - Les combos doivent être cohérents avec la vitesse, la maîtrise et les compétences connues : feinte, pas latéral, frappe, reprise d'appui, projection ou technique spéciale, seulement si le combattant peut réellement les exécuter.
 - Varie les enchaînements et les angles. Évite les répétitions « il attaque, tu esquives, tu attaques » et les longues listes de coups sans logique.
 - Fais ressentir l'accélération, les changements de rythme, les déplacements, les trajectoires, les effets de techniques et les réactions de l'environnement. Reste non graphique.
-- Un adversaire intelligent peut interrompre un combo, reculer, bloquer, esquiver, punir une ouverture ou changer de distance. Aucun combo ne touche automatiquement jusqu'au bout.
+- Un adversaire intelligent peut interrompre un combo, reculer, bloquer, esquiver, punir une ouverture ou changer de distance. Aucun combo ne touche automatiquement jusqu'au bout.\n- Les adversaires ne restent pas passifs : selon leur personnalité et leurs statistiques, ils peuvent prendre l'initiative, tester la garde, protéger un allié, exploiter une faiblesse, reculer pour récupérer ou préparer une technique. Ils ne contre-attaquent pas mécaniquement à chaque tour ; leurs décisions doivent rester crédibles.
 
 4. CONSÉQUENCES ET SAUVEGARDE :
 - Les dégâts dépendent de la force effective, de la technique, de la défense, de l'équipement, de la zone protégée, de la qualité de l'impact et de l'écart de puissance. Ne choisis pas les dégâts pour rendre la scène plus spectaculaire.
-- Dépense les PM uniquement lorsqu'une technique magique ou une capacité coûteuse est réellement utilisée. La fatigue et les ressources doivent limiter les enchaînements répétés.
-- Toute conséquence chiffrée doit être sauvegardée avec les marqueurs déjà pris en charge : [HP -N], [MP -N], [NPC_HP: Nom exact | -N] ou [MONSTER_HP: Nom exact | -N]. N'invente aucun nouveau marqueur.
+- Une technique magique réellement exécutée dépense ses PM et provoque aussi une fatigue physique : le système retire automatiquement environ 30 % des PM dépensés en énergie. Une charge de mana qui prépare une technique doit utiliser [ENERGY -N], selon l'intensité et la durée de la charge.\n- Ne facture pas le coût complet si l'action est interrompue avant son exécution. Si la charge a déjà commencé avant d'être interrompue, applique seulement le coût partiel correspondant.\n- L'énergie représente la réserve physique : elle limite les charges prolongées, les esquives répétées et les enchaînements exigeants. À énergie basse, ralentis les réactions et rends les techniques physiques plus difficiles.
+- Toute conséquence chiffrée doit être sauvegardée avec les marqueurs pris en charge : [HP -N], [MP -N], [ENERGY -N], [NPC_HP: Nom exact | -N] ou [MONSTER_HP: Nom exact | -N].
 - À 0 PV, le combattant est hors d'état d'agir. Ne lui fais pas poursuivre un combo ou parler comme si de rien n'était.
 
 5. CLARTÉ POUR LE JOUEUR :
