@@ -335,7 +335,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (['COL', 'GOLD', 'OR'].includes(u)) return 'COL';
         if (['HP', 'PV', 'VIE'].includes(u)) return 'HP';
         if (['MP', 'PM', 'MANA'].includes(u)) return 'MP';
-        if (['SP'].includes(u)) return 'SP';
+        if (['SP'].includes(u)) return 'SP';\n        if (['ENERGY', 'ENERGIE', 'STAMINA', 'ENDURANCE'].includes(u)) return 'ENERGY';
         if (['FOR', 'STRENGTH'].includes(u)) return 'FOR';
         if (['AGI', 'AGILITY'].includes(u)) return 'AGI';
         if (['INT', 'INTELLIGENCE'].includes(u)) return 'INT';
@@ -643,6 +643,11 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
             const newEnergy = Math.max(0, currentEnergy - energyCost);
             await p.update({ mana: newM, ...(energyCost ? { sleep: newEnergy } : {}) });
             feedbackList.push(`🌀 *${p.name}* : MP ${val >= 0 ? '+' : ''}${val} (➔ ${newM}/${p.maxMana})${energyCost ? ` • ⚡ Énergie -${energyCost} (➔ ${newEnergy}/100)` : ''}`);
+        } else if (s === 'ENERGY') {
+            const currentEnergy = Math.max(0, Math.min(100, Number(p.sleep) || 0));
+            const newEnergy = Math.max(0, Math.min(100, currentEnergy + val));
+            await p.update({ sleep: newEnergy });
+            feedbackList.push(`⚡ *${p.name}* : Énergie ${val >= 0 ? '+' : ''}${val} (➔ ${newEnergy}/100)`);
         } else if (s === 'XP') {
             let newX = p.xp + val;
             await p.update({ xp: newX });
@@ -1605,6 +1610,9 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
 - Ne valide jamais une étape simplement parce que le joueur l'annonce : vérifie le dialogue, le lieu atteint, l'indice obtenu, l'objet récupéré ou l'issue réelle du combat.
 - Les étapes peuvent demander de parler, voyager, enquêter, négocier, combattre, escorter ou faire un choix. N'impose pas une solution unique si plusieurs approches cohérentes existent.
 - N'émets COMPLETED_QUEST qu'après validation de tous les objectifs enregistrés.
+- Les quêtes secondaires doivent naître des personnes, conflits, lieux et événements réellement présents. Crée des quêtes variées avec 3 à 6 objectifs concrets : parler à quelqu'un, se déplacer, enquêter, négocier, récupérer un élément, combattre ou faire un choix. Enregistre-les avec CREATE_QUEST_JSON et un tableau "objectives". Évite les missions réduites à « tuer X ».
+- Lorsqu'un personnage concentre ou charge son mana pour préparer une technique, la charge fatigue aussi son corps : émet un marqueur [ENERGY -N] adapté à l'effort. L'utilisation de mana dépensé applique déjà un coût d'énergie proportionnel ; ne double pas ce coût avec un second marqueur ENERGY.
+- Une action physique ou magique n'est facturée qu'une fois et uniquement si elle a réellement été exécutée. Une tentative interrompue ou empêchée ne consomme pas le coût complet.
 `;
 
   const storyHooks = await Promise.all(scenePlayersData.map(async p => {
