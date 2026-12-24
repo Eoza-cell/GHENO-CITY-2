@@ -38,9 +38,9 @@ async function startQuest(player, title) {
     if (existing && existing.status === 'completed') return null;
 
     if (existing) {
-        await existing.update({ status: 'in_progress', progress: 0 });
+        await existing.update({ status: 'in_progress', progress: 0, metadata: { ...(existing.metadata || {}), objectiveProgress: Array.isArray(quest.objectives) ? quest.objectives.map(() => false) : [] } });
     } else {
-        await player.addQuest(quest, { through: { status: 'in_progress', progress: 0 } });
+        await player.addQuest(quest, { through: { status: 'in_progress', progress: 0, metadata: { objectiveProgress: Array.isArray(quest.objectives) ? quest.objectives.map(() => false) : [] } } });
     }
     return `📜 *Nouvelle quête${quest.chain ? ` [${quest.chain} • étape ${quest.step}]` : ''}* : ${quest.title}\n${quest.objective || quest.description}`;
 }
@@ -70,6 +70,48 @@ async function advanceQuest(player, title, progress, note) {
     }
 
     return `📈 *${quest.title}* — progression : ${newProgress}%\n${renderProgressBar(newProgress)}`;
+}
+
+/**
+ * Mark one numbered objective as complete. Objective indexes are 1-based for
+ * the AI and player-facing quest list. Overall progress is derived from the
+ * objective checklist, so a quest cannot be completed by jumping to 100%.
+ */
+async function advanceQuestObjective(player, title, objectiveIndex, completed = true, note) {
+    const quest = await findQuest(title);
+    if (!quest) return null;
+    const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];
+    if (!objectives.length) return advanceQuest(player, title, completed ? 100 : 0, note);
+
+    const index = Number(objectiveIndex) - 1;
+    if (!Number.isInteger(index) || index < 0 || index >= objectives.length) return null;
+    const pq = await getPlayerQuest(player, quest);
+    if (!pq || pq.status !== 'in_progress') return null;
+
+    const metadata = { ...(pq.metadata || {}) };
+    const progress = Array.isArray(metadata.objectiveProgress)
+        ? [...metadata.objectiveProgress]
+        : objectives.map(() => false);
+    while (progress.length < objectives.length) progress.push(false);
+    progress[index] = completed !== false;
+
+    const done = progress.filter(Boolean).length;
+    const percent = Math.round((done / objectives.length) * 100);
+    metadata.objectiveProgress = progress;
+    metadata.completedObjectives = done;
+    await pq.update({
+        metadata,
+        progress: percent,
+        notes: note || pq.notes
+    });
+
+    const checklist = objectives.map((item, i) =>
+        (progress[i] ? '✅' : '⬜') + ' ' + (i + 1) + '. ' +
+        (typeof item === 'string' ? item : item.title || item.description || 'Objectif')
+    ).join('\\n');
+    return '📌 *' + quest.title + '* — objectif ' + (index + 1) + '/' + objectives.length +
+        (progress[index] ? ' validé.' : ' réouvert.') + '\\n' +
+        'Progression : ' + percent + '%\\n' + checklist;
 }
 
 function renderProgressBar(progress) {
@@ -105,7 +147,7 @@ async function completeQuest(player, title, sock) {
 
     const pq = await getPlayerQuest(player, quest);
     // Completion cannot create a quest or bypass its objective.
-    if (!pq || pq.status !== 'in_progress' || Number(pq.progress || 0) < 100) {
+    const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];\n    const objectiveProgress = Array.isArray(pq?.metadata?.objectiveProgress) ? pq.metadata.objectiveProgress : [];\n    const allObjectivesDone = !objectives.length || objectives.every((_, index) => objectiveProgress[index] === true);\n    if (!pq || pq.status !== 'in_progress' || Number(pq.progress || 0) < 100 || !allObjectivesDone) {
         console.warn(`[QUEST] Completion blocked for ${player.name}: "${quest.title}" is not active at 100%.`);
         return null;
     }
