@@ -120,6 +120,77 @@ function schoolUniform(school){
  return 'UNIFORME OFFICIEL : tenue académique commune inspirée de la spécialité de l’établissement, palette limitée à deux couleurs institutionnelles, veste ou tunique identique, pantalon ou jupe réglementaire, chaussures adaptées et écusson de l’école. Aucun élève ne porte une tenue totalement différente pendant les activités officielles.';
 }
 
+const capitalSubplaces={
+ "Empire Impérial d'Elion":[
+  {name:'Grand Place des Couronnes',kind:'place',description:'Vaste place pavée de pierre claire, fontaine monumentale, statues des empereurs et galeries marchandes sous arcades.'},
+  {name:'Quartier des Maisons',kind:'district',description:'Rues élégantes, hôtels particuliers, jardins clos et demeures des grandes familles impériales.'}
+ ],
+ "Royaume de Valkyrr":[
+  {name:'Dôme des Réacteurs',kind:'laboratory',description:'Immense dôme de métal et de verre traversé de conduits lumineux cyan, cœur énergétique de la cité.'},
+  {name:'Campus des Ondes',kind:'academy',description:'Complexe universitaire techno-magique avec amphithéâtres, ateliers d’ingénierie et passerelles suspendues.'}
+ ],
+ "Gheno souterrain":[
+  {name:'Taverne du Dernier Pacte',kind:'tavern',description:'Taverne enfouie sous la ville, lanternes rouges, tables de bois noir et alcôves pour les négociations discrètes.'},
+  {name:'Passage des Contrebandiers',kind:'alley',description:'Réseau de ruelles souterraines humides, étals clandestins, portes dissimulées et symboles de factions.'}
+ ],
+ "Forêt de l'Éveil":[
+  {name:'Clairière des Anciens',kind:'sacred_grove',description:'Clairière circulaire baignée de lumière verte, pierres gravées, fleurs lumineuses et arbre colossal.'},
+  {name:'Sanctuaire des Racines',kind:'sanctuary',description:'Temple elfique vivant, architecture de bois blanc et de lianes, bassins d’eau argentée et racines sculptées.'}
+ ],
+ "Archipel des Murmures":[
+  {name:'Quai des Brumes',kind:'port',description:'Vieux quai de pierre volcanique, navires aux voiles grises, lanternes suspendues et brume marine persistante.'},
+  {name:'Phare des Marées',kind:'lighthouse',description:'Phare élancé construit sur un rocher battu par les vagues, lentille bleutée et escaliers en spirale.'}
+ ],
+ "Terres Bestiales":[
+  {name:'Cercle des Totems',kind:'ceremonial_ground',description:'Arène naturelle de terre rouge entourée de totems sculptés, peaux tendues et feux rituels.'},
+  {name:'Camp des Chasseurs',kind:'camp',description:'Campement de chasseurs sous de grandes peaux, trophées, abris de bois et palissades au bord de la jungle.'}
+ ],
+ "Bastion d'Orkh":[
+  {name:'Arène de Fer',kind:'arena',description:'Arène massive creusée dans la roche rouge, gradins de fer, bannières de clans et chaînes décoratives.'},
+  {name:'Forges de Fort-Sang',kind:'forge',description:'Ateliers brûlants, enclumes géantes, coulées de métal incandescent et cheminées fumantes.'}
+ ],
+ "Montagnes de Iron":[
+  {name:'Forge Royale',kind:'forge',description:'Forge naine monumentale au cœur de la montagne, runes lumineuses, ponts métalliques et marteaux colossaux.'},
+  {name:'Galerie des Cristaux',kind:'cavern',description:'Galerie souterraine constellée de cristaux bleus et dorés, rails miniers et passerelles de pierre.'}
+ ],
+ "Désert d'Ambre":[
+  {name:'Grand Souk des Mirages',kind:'market',description:'Marché couvert de toiles ocre, tapis, épices, verreries, lanternes et mirages de chaleur au loin.'},
+  {name:'Oasis Royale',kind:'oasis',description:'Palmeraie luxuriante autour d’un bassin turquoise, pavillons de grès doré et jardins ombragés.'}
+ ],
+ "Dominion Noir de Vharos":[
+  {name:'Cour des Liches',kind:'fortress',description:'Cour austère de pierre noire, statues funéraires, bannières déchirées et lumière verdâtre.'},
+  {name:'Nécropole des Cendres',kind:'graveyard',description:'Cimetière monumental sous un ciel cendreux, mausolées fissurés et brasiers froids.'}
+ ],
+ "Nécropolis":[
+  {name:'Archives des Âmes',kind:'archive',description:'Bibliothèque funéraire infinie, rouleaux suspendus, vitraux pâles et milliers de lueurs flottantes.'},
+  {name:'Place des Lanternes',kind:'square',description:'Place silencieuse bordée de lanternes bleues, statues voilées et canaux de brume.'}
+ ],
+ "L'Interstice":[
+  {name:'Ravin des Âmes',kind:'rift',description:'Faille gigantesque entre des falaises flottantes, fragments de pierre suspendus et ciel déchiré.'},
+  {name:'Pont des Fractures',kind:'bridge',description:'Pont ancien brisé en plusieurs segments au-dessus du vide, arches impossibles et éclats de lumière.'}
+ ],
+ "Cité de Verre":[
+  {name:'Galerie des Reflets',kind:'gallery',description:'Galerie de cristal poli où les perspectives se multiplient, colonnes transparentes et reflets colorés.'},
+  {name:'Jardin des Prismes',kind:'garden',description:'Jardin géométrique de fleurs cristallines, bassins miroirs et arbres translucides.'}
+ ],
+ "Royaume Céleste":[
+  {name:'Terrasse des Nuages',kind:'terrace',description:'Terrasse suspendue au-dessus d’une mer de nuages, jardins blancs, ponts dorés et cascades vers le ciel.'},
+  {name:'Cathédrale des Ailes',kind:'cathedral',description:'Cathédrale lumineuse aux arches immenses, vitraux irisés et statues d’anges protecteurs.'}
+ ],
+ "Abysse Inférieur":[
+  {name:'Fosse des Pactes',kind:'ritual_site',description:'Amphithéâtre volcanique cerclé de runes rouges, chaînes anciennes et bassins de lave.'},
+  {name:'Rempart des Flammes',kind:'fortress',description:'Muraille noire dressée au-dessus d’un fleuve de lave, tours démoniaques et portes bardées de métal.'}
+ ],
+ "Origine de l'Existence":[
+  {name:'Observatoire du Temps',kind:'observatory',description:'Observatoire hors du temps, anneaux astronomiques flottants et constellations visibles dans toutes les directions.'},
+  {name:'Autel de la Causalité',kind:'altar',description:'Autel immaculé au centre d’un espace infini, cercles runiques et filaments de lumière reliant les réalités.'}
+ ],
+ "Cité de l'Aube":[
+  {name:'Jardin des Premières Lueurs',kind:'garden',description:'Jardin suspendu couvert de fleurs dorées, bassins rosés et lumière de lever de soleil éternel.'},
+  {name:'Tour du Matin',kind:'tower',description:'Tour élancée de pierre ivoire et d’or, horloge solaire monumentale et balcons dominant la cité.'}
+ ]
+};
+
 async function initializeWorld(){
  for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife]) await m.sync();
  // Les continents et royaumes proviennent du catalogue historique du bot.
@@ -148,6 +219,20 @@ async function initializeWorld(){
          description:city+' est une ville du royaume '+kingdom.name+', sur le continent '+continent+'.',
          services:JSON.stringify(['commerce','vie locale','services du royaume']),
          ownerFaction:kingdom.name,population:1000,prosperity:50,security:50
+       }});
+       await safeFindOrCreate(WorldPlace,{where:{key:cityKey},defaults:{
+         key:cityKey,name:city,aliases:JSON.stringify([city+' centre']),kingdom:kingdom.name,
+         zone:city,subLocation:'Centre de '+city,kind:'city',
+         description:city+' est une ville du royaume '+kingdom.name+' sur le continent '+continent+'.'
+       }});
+     }
+     const capital=cities[0];
+     for(const detail of (capitalSubplaces[kingdom.name]||[])){
+       const detailKey=key(kingdom.name+'_'+capital+'_'+detail.name);
+       await safeFindOrCreate(WorldPlace,{where:{key:detailKey},defaults:{
+         key:detailKey,name:detail.name,aliases:JSON.stringify([detail.name+' '+capital]),
+         kingdom:kingdom.name,zone:capital,subLocation:detail.name,parentKey:key(continent+'_'+kingdom.name+'_'+capital),
+         kind:detail.kind,description:detail.description+' Lieu situé à '+capital+', dans '+kingdom.name+'.'
        }});
      }
    }
