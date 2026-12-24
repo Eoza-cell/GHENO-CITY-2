@@ -2813,6 +2813,9 @@ commands.set('missions', async (sock, message, args) => {
   }
 
   const actionSub = args[0]?.toLowerCase();
+  const questRankOrder = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
+  const currentRankIndex = questRankOrder.indexOf(String(player.rank || 'F').toUpperCase());
+  const availableQuestRanks = questRankOrder.slice(0, Math.max(1, currentRankIndex + 1));
 
   if (actionSub === 'accepter' || actionSub === 'accept') {
     const questStr = args.slice(1).join(' ').trim();
@@ -2828,7 +2831,7 @@ commands.set('missions', async (sock, message, args) => {
     const parsedIndex = parseInt(questStr);
     if (!isNaN(parsedIndex) && parsedIndex >= 1 && parsedIndex <= 15) {
         const sideQuests = await ModelQuest.findAll({
-            where: { type: { [Op.in]: ['SIDE', 'side'] }, rank_required: player.rank },
+            where: { type: { [Op.in]: ['SIDE', 'side'] }, rank_required: { [Op.in]: availableQuestRanks } },
             limit: 15
         });
         if (sideQuests[parsedIndex - 1]) {
@@ -2838,7 +2841,7 @@ commands.set('missions', async (sock, message, args) => {
 
     if (!questToAccept) {
         questToAccept = await ModelQuest.findOne({
-            where: { title: { [Op.like]: `%${questStr}%` }, type: { [Op.in]: ['SIDE', 'side'] } }
+            where: { title: { [Op.like]: `%${questStr}%` }, type: { [Op.in]: ['SIDE', 'side'] }, rank_required: { [Op.in]: availableQuestRanks } }
         });
     }
 
