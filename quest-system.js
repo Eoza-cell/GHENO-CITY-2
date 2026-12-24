@@ -204,7 +204,8 @@ async function getOrAssignMandatoryMainQuest(player) {
                 PlayerWhatsappId: player.whatsappId,
                 QuestId: targetMainQuest.id,
                 status: 'in_progress',
-                progress: 0
+                progress: 0,
+                metadata: { objectiveProgress: Array.isArray(targetMainQuest.objectives) ? targetMainQuest.objectives.map(() => false) : [] }
             });
         } catch (e) {
             pq = await PlayerQuest.findOne({
