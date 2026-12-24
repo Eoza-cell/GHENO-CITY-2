@@ -100,6 +100,26 @@ const FEATURES = [
 'Identité, biographie et apparence propres à chaque PNJ','Traits de caractère, valeurs, peurs et ambitions','Secrets individuels et mémoire des interactions','Confiance, stress, humeur et réputation envers chaque joueur','Horaires, routines et déplacements des PNJ','Relations familiales, amitiés, rivalités et dettes','Rumeurs locales et témoins persistants','Métiers, revenus et niveau de vie des habitants','Régions avec climat, culture, ressources et danger','Lieux avec services, population, sécurité et prospérité','Sous-lieux et lieux secrets à découvrir','Factions avec idéologie, chef, trésor et agenda','Relations diplomatiques et rivalités de factions','Lois propres à chaque royaume','Justice, amendes, primes et emprisonnement','Impôts et dépenses publiques','Offre, demande et prix variables','Pénuries, surplus et inflation locale','Routes commerciales et taxes','Production, artisanat et métiers','Événements locaux persistants','Conséquences à long terme des événements','Chronique historique du monde','Saisons et météo régionale','Voyages avec étapes et rencontres','Exploration et découverte progressive','Disciplines de pouvoir documentées','Sources, coûts et limites des pouvoirs','Contres et compatibilités entre disciplines','Progression et transmission du savoir','Reliques avec histoire et résonance','Programmes et examens académiques','Clubs, guildes et contrats','Réputation et influence des organisations','Conflits, négociations et traités','Sièges, reconstruction et conséquences','Religions, fêtes et traditions','Gastronomie, faune et flore régionales','Écosystèmes et catastrophes','Archives et généalogies','Relations joueur-PNJ persistantes','Dialogues conditionnés par le vécu','Quêtes émergentes liées au monde','Commerce direct avec les habitants','Événements personnels des PNJ','Sauvegarde durable de l’état du monde'
 ];
 
+function schoolUniform(school){
+ const name=String(school.name||'').toLowerCase();
+ if(name.includes('lame d')||name.includes('argent')){
+  return 'UNIFORME OFFICIEL : veste bleu nuit structurée à liserés argent, chemise ivoire, cravate argent, pantalon ou jupe réglementaire bleu nuit, chaussures noires, insigne brodé de lame argentée sur la poitrine. Tous les élèves portent exactement cette tenue ; seules les distinctions de rang sont ajoutées en petit pin’s.';
+ }
+ if(name.includes('royale')||name.includes('elion')){
+  return 'UNIFORME OFFICIEL : veste ivoire à bordures bleu royal et or, chemise blanche, cravate bleu profond, pantalon ou jupe bleu royal, chaussures noires, écusson impérial doré. Même coupe et mêmes couleurs pour tous les élèves.';
+ }
+ if(name.includes('ether')||name.includes('éther')){
+  return 'UNIFORME OFFICIEL : veste graphite, lignes lumineuses cyan discrètes, chemise claire, pantalon sombre, bottines techniques et écusson hexagonal de l’Éther. Tenue identique pour tous les élèves.';
+ }
+ if(name.includes('ombre')){
+  return 'UNIFORME OFFICIEL : uniforme anthracite ajusté, col haut, fines coutures violettes, ceinture noire et emblème discret de l’Ombre. Même tenue pour tous ; capes et accessoires personnels interdits pendant les cours.';
+ }
+ if(name.includes('elfique')||name.includes('sylva')){
+  return 'UNIFORME OFFICIEL : tunique vert forêt et ivoire, mantelet vert profond, broderies végétales identiques, ceinture brune et insigne de feuille d’argent. Même tenue pour tous les élèves.';
+ }
+ return 'UNIFORME OFFICIEL : tenue académique commune inspirée de la spécialité de l’établissement, palette limitée à deux couleurs institutionnelles, veste ou tunique identique, pantalon ou jupe réglementaire, chaussures adaptées et écusson de l’école. Aucun élève ne porte une tenue totalement différente pendant les activités officielles.';
+}
+
 async function initializeWorld(){
  for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife]) await m.sync();
  // Les continents et royaumes proviennent du catalogue historique du bot.
@@ -294,13 +314,19 @@ async function initializeWorld(){
  // Vie académique persistante pour CHAQUE école déjà enregistrée : aucune école n'est recréée.
  for(const school of schools){
    const existingStudents=await NPC.count({where:{location:school.kingdomName||'',role:{[Op.like]:'%élève%'}}});
-   await safeFindOrCreate(SchoolLife,{where:{schoolId:school.id},defaults:{
+   const [schoolLife]=await safeFindOrCreate(SchoolLife,{where:{schoolId:school.id},defaults:{
      schoolId:school.id,schoolName:school.name,kingdomName:school.kingdomName||'',
      prestige:50,director:null,
      calendar:JSON.stringify({matin:'cours théoriques et pratiques',apresMidi:'ateliers, entraînements et recherches',soir:'études personnelles et vie des dortoirs'}),
      activeEvent:null,rivalSchools:'[]',
      studentCulture:'Communauté académique avec rivalités, entraide, clubs et traditions propres à cet établissement.'
    }});
+  const uniformText=schoolUniform(school);
+  const activities='Activités ouvertes aux élèves : cours magistraux, travaux pratiques, entraînement encadré, duels officiels, clubs, recherches, examens, compétitions inter-classes, fêtes, conseil des élèves et projets collectifs. Le Bureau des Élèves organise la vie étudiante et peut intervenir dans les conflits.';
+  const currentCulture=String(schoolLife.studentCulture||'');
+  if(!currentCulture.includes('UNIFORME OFFICIEL')) {
+    await schoolLife.update({studentCulture:[currentCulture,uniformText,activities].filter(Boolean).join('\\n')});
+  }
  }
  // Chaque type de compétence existant devient une discipline consultable ; les techniques restent dans Skill.
  const skillTypes=await Skill.findAll({attributes:['type'],group:['type'],raw:true});
