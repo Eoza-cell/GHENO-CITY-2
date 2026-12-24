@@ -521,7 +521,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         });
     }
 
-    const objectiveQuestRegex = /\\[\\s*QUEST_OBJECTIVE\\s*:\\s*([^|\\]]+?)\\s*\\|\\s*(\\d+)\\s*\\|\\s*(done|complete|completed|true|false|reopen)\\s*(?:\\|\\s*([^\\]]*?))?\\s*\\]/gi;
+    const objectiveQuestRegex = /\[\s*QUEST_OBJECTIVE\s*:\s*([^|\]]+?)\s*\|\s*(\d+)\s*\|\s*(done|complete|completed|true|false|reopen)\s*(?:\|\s*([^\]]*?))?\s*\]/gi;
     while ((match = objectiveQuestRegex.exec(text)) !== null) {
         const status = !['false', 'reopen'].includes(match[3].toLowerCase());
         await runQuestFunction('advance_quest', {
