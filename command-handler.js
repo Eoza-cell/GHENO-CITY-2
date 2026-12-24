@@ -13,6 +13,7 @@ const { generateEquipmentStatusImage } = require('./equipment-visualizer');
 const { generateProfileCard } = require('./profile-generator');
 const { generateLorePoster } = require('./lore-generator');
 const { generateWorldMapImage } = require('./world-map');
+const { getAtlasImage, findAtlasEntry, getAtlasEntries } = require('./atr-atlas');
 const { getPageAsset, getAtrV2Asset, getBossPortrait } = require('./aetherys-visual-pack');
 const { buildSceneVisual } = require('./world-visuals');
 const { generateMissionBoard } = require('./paper-generator');
@@ -936,13 +937,35 @@ commands.set('map', async (sock, message) => {
                dungeons.slice(0, 8).map(d => `├ ${d.name} (Rang ${d.rank})`).join('\n') +
                `\n\n_Le monde s'est étendu. Traversez les mers via le mode /action._`;
 
+    const atlas = getAtlasImage(player.location, player.subLocation);
+    if (atlas?.file) {
+        await sock.sendMessage(replyJid, { image: fs.readFileSync(atlas.file), mimetype: 'image/jpeg',
+          caption: '🗺️ *' + atlas.entry.name.toUpperCase() + '*\\n' + atlas.entry.kingdom + '\\n\\n' + mapText });
+        return;
+    }
     try {
         const mapImage = await generateWorldMapImage();
-        await sock.sendMessage(replyJid, { image: mapImage, caption: mapText });
+        await sock.sendMessage(replyJid, { image: mapImage, caption: mapText + '\\n\\n🖼️ Visuel local non disponible dans le pack installé.' });
     } catch (err) {
         console.error('[MAP] Échec génération carte:', err.message);
-        await sock.sendMessage(replyJid, { text: mapText });
+        await sock.sendMessage(replyJid, { text: mapText + '\\n\\n🖼️ Visuel local non disponible dans le pack installé.' });
     }
+});
+
+// Command: /visuel [lieu]
+commands.set('visuel', async (sock, message, args = []) => {
+    const replyJid = message.key.remoteJid;
+    const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+    const query = args.join(' ').trim();
+    if (!query && !player) return sock.sendMessage(replyJid, { text: 'Utilisation : /visuel Eldoria' });
+    const atlas = query ? getAtlasImage(query, query) : getAtlasImage(player.location, player.subLocation);
+    if (!atlas?.entry) {
+        const names = getAtlasEntries().map(e => '• ' + e.name + ' — ' + e.kingdom).join('\\n');
+        return sock.sendMessage(replyJid, { text: 'Aucun visuel exact trouvé pour « ' + (query || player.location) + ' ».\\n\\nLieux présents dans ton atlas :\\n' + names });
+    }
+    if (!atlas.file) return sock.sendMessage(replyJid, { text: 'Le visuel de ' + atlas.entry.name + ' est bien indexé, mais les fichiers du pack doivent être placés dans assets/world/atlas/. Installe ATR_ATLAS_IMAGES.zip dans le dépôt.' });
+    return sock.sendMessage(replyJid, { image: fs.readFileSync(atlas.file), mimetype: 'image/jpeg',
+      caption: '🖼️ *' + atlas.entry.name + '*\\n' + atlas.entry.kingdom + '\\nVisuel officiel de ton atlas ATR.' });
 });
 
 // Command: /maison
