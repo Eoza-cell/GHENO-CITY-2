@@ -3806,8 +3806,9 @@ async function handleCommand(sock, message, downloadMediaMessage) {
       return;
   }
 
-  // Handle free RP action for all non-command messages when player is registered and not sleeping
-  if (player && player.mode !== 'sleep' && !messageText.startsWith('/')) {
+  // Free RP is opt-in: /action enables it and /menu disables it.
+  // Previously every plain message entered the AI even after /menu set mode='normal'.
+  if (player && player.mode === 'action' && !messageText.startsWith('/')) {
     console.log(`[FREE ACTION 3] trace=${freeActionTraceId} ROUTE_MATCHED`);
     try {
         console.log(`[FREE ACTION 3] trace=${freeActionTraceId} calling handleFreeAction`);
