@@ -776,6 +776,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                 where: { title },
                 defaults: {
                     title, description, objective,
+                    objectives: Array.isArray(data.objectives) ? data.objectives.slice(0, 8).map(item => typeof item === 'string' ? item : String(item.title || item.description || 'Objectif')) : [],
                     type: String(data.type || 'SIDE').toUpperCase(),
                     rank_required: String(data.rank_required || player.rank || '∆'),
                     reward_col: Math.max(0, rewardCol),
