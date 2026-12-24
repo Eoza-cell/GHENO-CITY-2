@@ -150,7 +150,12 @@ async function processActions(sock, jid, player, actions, aiResponse, nearbyPlay
                     }
                     break;
                 case 'advance_quest':
-                    const aLine = await questUtils.advanceQuest(target, parameters.questTitle, parameters.progress, parameters.note);
+                    const aLine = parameters.objectiveIndex != null
+                        ? await questUtils.advanceQuestObjective(
+                            target, parameters.questTitle, parameters.objectiveIndex,
+                            parameters.objectiveCompleted !== false, parameters.note
+                        )
+                        : await questUtils.advanceQuest(target, parameters.questTitle, parameters.progress, parameters.note);
                     if (aLine) {
                         questFeedback.push(aLine);
                         playersToUpdate.add(target.whatsappId);
