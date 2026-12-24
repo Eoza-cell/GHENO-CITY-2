@@ -335,7 +335,8 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         if (['COL', 'GOLD', 'OR'].includes(u)) return 'COL';
         if (['HP', 'PV', 'VIE'].includes(u)) return 'HP';
         if (['MP', 'PM', 'MANA'].includes(u)) return 'MP';
-        if (['SP'].includes(u)) return 'SP';\n        if (['ENERGY', 'ENERGIE', 'STAMINA', 'ENDURANCE'].includes(u)) return 'ENERGY';
+        if (['SP'].includes(u)) return 'SP';
+        if (['ENERGY', 'ENERGIE', 'STAMINA', 'ENDURANCE'].includes(u)) return 'ENERGY';
         if (['FOR', 'STRENGTH'].includes(u)) return 'FOR';
         if (['AGI', 'AGILITY'].includes(u)) return 'AGI';
         if (['INT', 'INTELLIGENCE'].includes(u)) return 'INT';
@@ -857,7 +858,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     }
 
     const cleanedText = String(text || '')
-        .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+\s*\]/gi, '')
+        .replace(/\[\s*(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*[+-]\s*\d+\s*\]/gi, '')
         .replace(/\[\s*(?:NPC_HP|MONSTER_HP)\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*NPC_TRADE\s*:[^\]]*\]/gi, '')
         .replace(/\[\s*USE_ITEM\s*:[^\]]*\]/gi, '')
@@ -869,7 +870,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/```json[\s\S]*?CREATE_QUEST_JSON[\s\S]*?```/gi, '')
         .replace(/\{\s*["']CREATE_QUEST_JSON["']\s*:\s*\{[\s\S]*?\}\s*\}/gi, '')
         .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
-        .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK)\s*[+-]\s*\d+/gi, '')
+        .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*[+-]\s*\d+/gi, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
     return { playersToUpdate, feedbackList, cleanedText };
