@@ -124,7 +124,7 @@ commands.set('famille', async (sock, message) => {
   const player = await Player.findOne({ where: { whatsappId: jid } });
   if (!player) return sock.sendMessage(replyJid, { text: "Commence d'abord ton aventure avec /start." });
 
-  const alreadyChosen = player.family && !['Aucune', 'Aucun', 'Non définie', 'Non définie'].includes(String(player.family).trim());
+  const alreadyChosen = Boolean(player.familyRollCompleted) || (player.family && !['Aucune', 'Aucun', 'Non définie'].includes(String(player.family).trim()));
   if (alreadyChosen) {
     return sock.sendMessage(replyJid, { text: '👑 *HÉRITAGE FAMILIAL*\n\nTa lignée : *' + player.family + '*\nCet héritage est définitif : la roue ne peut pas être relancée.\n🍀 Chance actuelle : ' + player.luck + '\n\nLes bonus de ta famille sont déjà inscrits dans tes statistiques.' });
   }
@@ -133,6 +133,7 @@ commands.set('famille', async (sock, message) => {
   const updates = {};
   for (const [stat, amount] of Object.entries(result.bonus)) updates[stat] = Math.min(9999, Number(player[stat] || 0) + amount);
   updates.family = result.name;
+  updates.familyRollCompleted = true;
   updates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, 'Héritage ' + result.name].filter(Boolean).join(' • ');
   await player.update(updates);
 
