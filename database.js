@@ -238,9 +238,11 @@ const Player = sequelize.define('Player', {
     type: DataTypes.DATE,
     allowNull: true,
   },
+  // Free-action mode is opt-in: only /action may enable it.
+  // New characters must start in normal mode, never inside the AI action router.
   mode: {
     type: DataTypes.STRING,
-    defaultValue: 'action',
+    defaultValue: 'normal',
   },
   characterDescription: {
     type: DataTypes.TEXT,
