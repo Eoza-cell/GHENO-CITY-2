@@ -134,7 +134,7 @@ commands.set('famille', async (sock, message) => {
   for (const [stat, amount] of Object.entries(result.bonus)) updates[stat] = Math.min(9999, Number(player[stat] || 0) + amount);
   updates.family = result.name;
   updates.familyRollCompleted = true;
-  updates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, 'Héritage ' + result.name].filter(Boolean).join(' • ');
+  updates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, result.name === 'Aucune' ? 'Origine libre' : 'Héritage ' + result.name].filter(Boolean).join(' • ');
   await player.update(updates);
 
   const wheel = await renderWheel(result);
