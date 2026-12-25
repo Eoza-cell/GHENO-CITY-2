@@ -93,6 +93,14 @@ async function advanceQuestObjective(player, title, objectiveIndex, completed = 
         ? [...metadata.objectiveProgress]
         : objectives.map(() => false);
     while (progress.length < objectives.length) progress.push(false);
+    // Objectives must be completed in order. This prevents jumping directly
+    // to the final stage of a multi-part mission.
+    if (completed !== false) {
+        const firstPending = progress.findIndex(value => value !== true);
+        if (index !== firstPending) {
+            return '⛔ Objectif verrouillé : termine d’abord l’étape ' + (firstPending + 1) + '.';
+        }
+    }
     progress[index] = completed !== false;
 
     const done = progress.filter(Boolean).length;
@@ -108,7 +116,7 @@ async function advanceQuestObjective(player, title, objectiveIndex, completed = 
     const checklist = objectives.map((item, i) =>
         (progress[i] ? '✅' : '⬜') + ' ' + (i + 1) + '. ' +
         (typeof item === 'string' ? item : item.title || item.description || 'Objectif')
-    ).join('\\n');
+    ).join('\n');
     return '📌 *' + quest.title + '* — objectif ' + (index + 1) + '/' + objectives.length +
         (progress[index] ? ' validé.' : ' réouvert.') + '\\n' +
         'Progression : ' + percent + '%\\n' + checklist;
