@@ -1244,14 +1244,17 @@ commands.set('boutique', async (sock, message, args) => {
     if (args && args.length > 0) {
         const fullKeyword = args.join(' ').toLowerCase().trim();
         // Check if keyword is a type shortcut
-        if (['weapon', 'weapons', 'arme', 'armes', 'armement', 'forge', 'brokk'].includes(fullKeyword)) {
-            filterType = 'weapon';
-        } else if (['clothing', 'clothes', 'vetement', 'vêtement', 'vetements', 'vêtements', 'mode'].includes(fullKeyword)) {
-            filterType = 'clothing';
-        } else {
-            // General search keyword
-            searchKeyword = fullKeyword;
-        }
+        const aliases = {
+            weapon: ['weapon', 'weapons', 'arme', 'armes', 'armement', 'forge', 'brokk'],
+            clothing: ['clothing', 'clothes', 'vetement', 'vêtement', 'vetements', 'vêtements', 'mode'],
+            food: ['food', 'nourriture', 'repas', 'aliments', 'bouffe'],
+            ingredient: ['ingredient', 'ingredients', 'ingrédient', 'ingrédients', 'condiments', 'epices', 'épices'],
+            consumable: ['consumable', 'consommable', 'consommables', 'potion', 'potions', 'remedes', 'remèdes'],
+            material: ['material', 'materiau', 'matériau', 'materiaux', 'matériaux', 'ressources'],
+            object: ['object', 'objet', 'objets', 'outils', 'divers']
+        };
+        filterType = Object.keys(aliases).find(type => aliases[type].includes(fullKeyword)) || null;
+        if (!filterType) searchKeyword = fullKeyword;
     }
 
     const whereClause = {};
@@ -1291,14 +1294,14 @@ commands.set('boutique', async (sock, message, args) => {
         }
 
         // Determine catalogue title
-        let catalogTitle = "FORGE DE BROKK";
-        if (filterType === 'clothing') {
-            catalogTitle = "MODE AETHERYS";
-        } else if (searchKeyword) {
-            catalogTitle = `RÉSULTATS : ${searchKeyword.toUpperCase()}`;
-        } else if (!filterType) {
-            catalogTitle = "CATALOGUE IMPÉRIAL";
-        }
+        const catalogNames = {
+            weapon: 'FORGE DE BROKK', clothing: 'MODE AETHERYS',
+            food: 'MARCHÉ AUX VIVRES', ingredient: 'ÉTALS DES ÉPICES & CONDIMENTS',
+            consumable: 'APOTHICAIRERIE', material: 'COMPTOIR DES MATÉRIAUX',
+            object: 'BOUTIQUE DES ARTISANS'
+        };
+        const catalogTitle = catalogNames[filterType] ||
+            (searchKeyword ? `RÉSULTATS : ${searchKeyword.toUpperCase()}` : 'GRAND MARCHÉ D’AETHERYS');
 
         const shopImageBuffer = await generateShopImage(catalogTitle, items);
 
@@ -1316,7 +1319,7 @@ commands.set('boutique', async (sock, message, args) => {
         caption += `├ Ex: \`/boutique vetement 1\`\n`;
         caption += `├ Ex: \`/boutique dague\`\n`;
         caption += `└ Ex: \`/boutique legendary 1\`\n\n`;
-        caption += `👉 Tapez \`/acheter [nom de l'arme]\` pour commander.`;
+        caption += `👉 Tapez \`/acheter [nom de l'article]\` pour commander.`;
 
         await sock.sendMessage(replyJid, {
             image: shopImageBuffer,
