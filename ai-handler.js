@@ -2693,7 +2693,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
         await player.reload();
         // Show only a character explicitly involved in this turn; never pick a random NPC cameo.
         const { buildSceneVisual } = require('./world-visuals');
-        const sceneVisual = await buildSceneVisual({ player, npcs: npcsForNarration || [] });
+        const sceneVisual = await buildSceneVisual({ player, npcs: npcs || [] });
         if (sceneVisual && sceneVisual.buffer) {
             visualBuffer = sceneVisual.buffer;
             sceneVisualCaption = sceneVisual.caption || '';
