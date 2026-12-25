@@ -255,6 +255,7 @@ module.exports = {
     getPlayerQuest,
     startQuest,
     advanceQuest,
+    advanceQuestObjective,
     modifyQuest,
     completeQuest,
     startMultiplayerQuest,
