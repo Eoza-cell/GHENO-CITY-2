@@ -1258,47 +1258,8 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // whether the canonical quest giver exists or whether he answers.
           // The model has repeatedly replaced him with invented guards despite
           // receiving the correct NPC context.
-          // Deterministic Chapter 1 evaluation: a known technique used on the
-          // training mannequin completes the proof instead of asking the player again.
-          const activeQuestTitle = activeMilitiaQuest.title;
-          const actionMentionsTrainingTarget = /\b(mannequin|cible d entrainement|cible|poteau d entrainement)\b/.test(normalizedActionForGuard);
-          const knownSkills = await player.getSkills();
-          const usedKnownSkill = knownSkills.find(skill => {
-              const skillName = normalizeSceneText(skill.name);
-              return skillName.length >= 3 && normalizedActionForGuard.includes(skillName);
-          });
-          if (actionMentionsTrainingTarget && usedKnownSkill) {
-              try {
-                  await questUtils.advanceQuest(player, activeQuestTitle, 100,
-                      'Démonstration effectuée sur le mannequin avec la compétence connue : ' + usedKnownSkill.name);
-                  const completionLine = await questUtils.completeQuest(player, activeQuestTitle, sock);
-                  const demonstrationReply = [
-                      '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
-                      '',
-                      'Eoza exécute *' + usedKnownSkill.name + '* sur le mannequin. Le mouvement atteint sa cible avec un contrôle suffisant pour convaincre le capitaine.',
-                      '',
-                      'Le bois renforcé résonne sous l’impact. Roderic observe la marque laissée sur la cible, puis inscrit quelques mots dans son registre.',
-                      '',
-                      '« Voilà une technique que tu connais réellement. Le geste est net et tu sais où tu veux porter ton coup. Évaluation validée. »',
-                      '',
-                      completionLine || '📜 Le capitaine valide ta démonstration.'
-                  ].filter(Boolean).join('\n');
-                  await RPMessage.create({
-                      senderJid: 'MJ_AETHERYS',
-                      senderName: 'ATR MJ',
-                      content: demonstrationReply,
-                      location: player.location,
-                      zone: player.zone || 'Centre-ville',
-                      subLocation: player.subLocation
-                  });
-                  console.log('[QUEST SCENE] Chapter 1 demonstration validated deterministically:', usedKnownSkill.name);
-                  await sock.sendMessage(jid, { text: demonstrationReply });
-                  return;
-              } catch (evaluationError) {
-                  console.error('[QUEST SCENE] Deterministic demonstration failed:', evaluationError.stack || evaluationError.message);
-              }
-          }
-
+          // Mentioning a mannequin and a skill must not auto-complete the test.
+          // The normal scene resolver assesses the actual action and its outcome.
           const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\b/.test(normalizedActionForGuard);
           const currentMilitiaProgress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
           // The deterministic entry dialogue is only for the first contact.
@@ -1353,7 +1314,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
   const hints = [];
 
-  if (canonicalQuestGiver) hints.push("CONTINUITÉ DE L'ÉPREUVE : Capitaine Roderic Valen est le responsable déjà établi de cette évaluation. Ne recommence jamais son introduction et ne redonne pas la consigne si elle a déjà été donnée. Lis l'action actuelle du joueur comme une tentative de réaliser l'épreuve en cours lorsqu'elle vise le mannequin ou utilise une technique. Décris et évalue cette tentative selon la technique réellement connue, les compétences, les statistiques, le contrôle et les conséquences. Si l'action est imprécise ou impossible, explique ce qui se passe et laisse l'épreuve en cours ; ne réinitialise pas la scène. Roderic ne parle que si une réaction de sa part est pertinente.");
+  if (canonicalQuestGiver) hints.push("CONTINUITÉ DE L'ÉPREUVE — INSTRUCTEUR : Capitaine Roderic Valen reste l'unique instructeur de cette évaluation. Garde son nom, son grade, sa personnalité exigeante et méthodique ainsi que le fil de son dialogue. Ne le transforme pas en garde et ne recommence pas son introduction. Identifie précisément l'étape active et réponds à l'action actuelle, pas à une ancienne. Mentionner le mannequin ou le nom d'une compétence ne signifie PAS que la démonstration a été exécutée ni réussie. Une validation exige une action explicitement réalisée, une technique réellement connue et une exécution plausible selon les statistiques, l'énergie et le contrôle. Si le joueur pose une question, observe ou exprime une intention, Roderic répond ou attend ; la progression ne bouge pas. En cas d'échec ou d'imprécision, décris le résultat et donne un conseil concret sans recommencer l'épreuve. N'invente ni nouvelle technique, ni réussite automatique, ni récompense.");
   if (hasMovement) hints.push("⚠️ UN JOUEUR SOUHAITE SE DÉPLACER. Priorise la description du nouveau lieu.");
   if (hasInteraction) {
       hints.push("⚠️ UNE INTERACTION ENTRE JOUEURS EST EN COURS. Ne l'interromps pas avec des PNJ.");
