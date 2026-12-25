@@ -3651,6 +3651,18 @@ async function handleCommand(sock, message, downloadMediaMessage) {
   const player = await Player.findOne({ where: { whatsappId: jid } });
   console.log(`[FREE ACTION 2] trace=${freeActionTraceId} player=${player?.name || 'NOT_REGISTERED'} mode=${player?.mode || 'n/a'}`);
 
+  // Catch plain-text menu buttons before the free-action router.
+  const normalizedMenuInput = String(messageText).trim()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^[^a-z/]+/i, '').toLowerCase();
+  if (player && /^(?:\/menu|menu|m)$/.test(normalizedMenuInput)) {
+      console.log('[MODE] Menu requested; forcing normal mode before rendering menu.');
+      await player.update({ mode: 'normal' });
+      const menuCommand = commands.get('menu');
+      if (menuCommand) await menuCommand(sock, message, []);
+      return;
+  }
+
   // Handle sleep blocking logic
   if (player && (player.mode === 'sleep' || sleepingPlayers.has(player.whatsappId))) {
       const now = Date.now();
