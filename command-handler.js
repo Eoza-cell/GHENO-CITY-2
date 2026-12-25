@@ -28,6 +28,7 @@ const referee = require('./referee-logic');
 const { generateRegistrationPanel, generateTacticalStatus, generateMenuPanel, generateArchivePanel } = require('./atr-interface');
 const { pickFamily, renderWheel } = require('./family-wheel');
 const civilization = require('./civilization-systems');
+const academySystem = require('./atr-academy-system');
 
 /**
  * Determines the correct JID (Jabber ID) for the sender of a message.
@@ -245,6 +246,32 @@ commands.set('academies', async (sock, message) => {
   if (!sent) await sock.sendMessage(replyJid, { text: 'Les planches des académies ne sont pas encore chargées. Vérifie les logs de préparation du pack AETHERYS.' });
 });
 commands.set('uniformes', commands.get('academies'));
+
+commands.set('academie', async (sock, message, args = []) => {
+  const jid = getJid(message);
+  const player = await Player.findOne({ where: { whatsappId: jid } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const result = await academySystem.enrollPlayer(player, args.join(' '));
+  if (result.error) return sock.sendMessage(message.key.remoteJid, { text: '🏫 ' + result.error });
+  if (result.already) return sock.sendMessage(message.key.remoteJid, { text: 'Tu es déjà inscrit à *' + result.enrollment.schoolName + '*\\nClasse : ' + result.enrollment.classGroup + '\\nChambre : ' + result.enrollment.roomNumber + '\\nConsulte /emploi_du_temps.' });
+  return sock.sendMessage(message.key.remoteJid, { text: '🎓 *INSCRIPTION ACADÉMIQUE CONFIRMÉE*\\n\\nÉtablissement : *' + result.school.name + '*\\nAnnée : ' + result.enrollment.academicYear + '\\nClasse : ' + result.enrollment.classGroup + '\\nChambre attribuée : *' + result.enrollment.roomNumber + '*\\n\\nTon dossier est enregistré dans la base de données. Consulte /emploi_du_temps pour tes cinq cours quotidiens.' });
+});
+
+commands.set('emploi_du_temps', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const enrollment = await academySystem.getEnrollment(player);
+  if (!enrollment) return sock.sendMessage(message.key.remoteJid, { text: 'Tu n’es inscrit dans aucun établissement. Rends-toi à l’accueil puis utilise /academie [nom].' });
+  return sock.sendMessage(message.key.remoteJid, { text: academySystem.formatSchedule(enrollment) });
+});
+
+commands.set('chambre', async (sock, message) => {
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  if (!player) return sock.sendMessage(message.key.remoteJid, { text: 'Commence d’abord ton aventure avec /start.' });
+  const enrollment = await academySystem.getEnrollment(player);
+  if (!enrollment) return sock.sendMessage(message.key.remoteJid, { text: 'Aucune chambre attribuée : tu n’es pas encore inscrit à une académie.' });
+  return sock.sendMessage(message.key.remoteJid, { text: '🛏️ *INTERNAT*\\n' + enrollment.schoolName + '\\nChambre : *' + enrollment.roomNumber + '*\\nClasse : ' + enrollment.classGroup });
+});
 
 commands.set('factions', async (sock, message) => { const rows = await require('./world-engine').Faction.findAll({ order: [['influence','DESC']] }); const text = ['🏛️ FACTIONS D’AETHERYS', ...rows.map(x => x.name + ' — dirigeant : ' + x.leader + '\nInfluence : ' + x.influence + '/100 | Légitimité : ' + x.legitimacy + '/100\n' + x.ideology + '\nAgenda : ' + x.agenda)].join('\n\n'); await sock.sendMessage(message.key.remoteJid, { text }); });
 commands.set('pouvoirs', async (sock, message) => { const rows = await require('./world-engine').Discipline.findAll({ order: [['name','ASC']] }); const text = ['✨ DISCIPLINES DE POUVOIR', ...rows.map(x => x.name + ' — source : ' + x.source + '\n' + x.philosophy + '\nLimites : ' + x.limits + '\nContres : ' + x.counters)].join('\n\n'); await sock.sendMessage(message.key.remoteJid, { text }); });
