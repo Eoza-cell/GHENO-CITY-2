@@ -1664,7 +1664,25 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
   }));
 
   const playerSkills = await player.getSkills();
-  const skillState = playerSkills.length > 0 ? "Skills: " + playerSkills.map(s => s.name).join(', ') : "Aucun skill";
+  const skillState = playerSkills.length > 0
+    ? "TECHNIQUES RÉELLEMENT CONNUES (source BD) :\\n" + playerSkills.map(skill => {
+        const details = [
+          skill.name,
+          skill.description ? "Description: " + skill.description : "",
+          skill.category ? "Catégorie: " + skill.category : "",
+          skill.range ? "Portée: " + skill.range : "",
+          skill.manaCost != null ? "Coût PM: " + skill.manaCost : "",
+          skill.cooldownTurns != null ? "Recharge: " + skill.cooldownTurns + " tours" : "",
+          skill.limitations ? "Limites: " + skill.limitations : "",
+          skill.masteryDescription ? "Maîtrise: " + skill.masteryDescription : ""
+        ].filter(Boolean);
+        return "- " + details.join(" | ");
+      }).join("\\n")
+    : "Aucune technique enregistrée dans la BD.";
+  const inventoryState = Array.isArray(player.inventory)
+    ? player.inventory.map(item => typeof item === 'string' ? item : (item.name || item.label || JSON.stringify(item))).join(', ')
+    : String(player.inventory || 'Inventaire non renseigné');
+  const equippedWeaponState = player.equippedWeapon || player.weapon || player.mainWeapon || 'Aucune arme équipée explicitement';
 
   const allKingdoms = await Kingdom.findAll();
   const worldGeography = allKingdoms.map(k => `- [${k.continent || 'Aetheria'}] ${k.name}: ${k.description}`).join('\n');
@@ -2284,6 +2302,17 @@ JOUEUR ACTIF :
 - ÉTAT VITAL ABSOLU : ${isIncapacitated ? 'INCONSCIENT — aucune action volontaire possible avant récupération validée' : 'CONSCIENT'}
 - TENUE OFFICIELLE : ${player.equippedOutfit || 'Tenue de base'} (Style: ${player.wardrobeStyle || 'standard'})
 ⚠️ Continuité visuelle : lorsque tu décris l'apparence de ${player.name}, respecte cette tenue et ne la remplace pas sans action explicite du joueur.
+
+=== INTERPRÉTATION DES TECHNIQUES NOMMÉES ET ÉQUIPEMENT ===
+${skillState}
+ARME ÉQUIPÉE : ${equippedWeaponState}
+INVENTAIRE : ${inventoryState}
+- Lorsqu'une action cite une technique par son nom, cherche d'abord une correspondance exacte ou proche dans les techniques réellement connues ci-dessus. Les accents, majuscules, petites fautes et variantes usuelles ne doivent pas faire échouer la reconnaissance.
+- Si la technique est connue, résous son effet selon sa description, sa portée, ses coûts, ses limites et la maîtrise du personnage. Ne la remplace pas par une attaque générique et ne demande pas au joueur de reformuler une action déjà claire.
+- Si la technique n'est pas dans la liste, ne prétends pas qu'elle est maîtrisée : traite seulement les gestes physiques explicitement réalisables et indique brièvement que la technique spéciale n'est pas confirmée dans ses compétences.
+- Les objets tenus dans les mains doivent être reconnus depuis l'équipement/inventaire et la scène. Une dague tenue en main droite peut servir à une attaque de dague ; ne transforme pas cette action en attaque à l'épée.
+- Une formulation comme « je me relève, saisis ma dague, active [TECHNIQUE] et frappe le flanc gauche de l'instructeur » est une action complète : relève-toi si ton état le permet, vérifie l'arme et la technique, puis arbitre l'approche et la frappe contre la cible déjà identifiée. Ne réponds jamais « précise la cible » si l'instructeur est l'adversaire engagé.
+- Distingue les étapes : se relever, saisir l'arme si elle n'est pas déjà tenue, activer la technique, se déplacer, tenter la frappe. Ne valide que les étapes compatibles avec le temps, la distance, les ressources et les réactions adverses.
 
 === ÉCHELLE DE PUISSANCE ET RÈGLES DE COMBAT ATR ===
 ${rankPowerContext}
