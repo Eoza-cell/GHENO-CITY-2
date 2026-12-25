@@ -2293,7 +2293,8 @@ commands.set('help', async (sock, message) => {
                    "/statut - Voir l'état de ton équipement.\n" +
                    "/inventory - Consulter ton inventaire.\n" +
                    "/quests - Voir tes quêtes actives.\n" +
-                   "/map - Afficher la carte officielle du monde et les donjons.\n" +\n                   "/visuel [lieu] - Afficher le visuel officiel d’un lieu de l’atlas.\n" +
+                   "/map - Afficher la carte officielle du monde et les donjons.\n" +
+                   "/visuel [lieu] - Afficher le visuel officiel d’un lieu de l’atlas.\n" +
                     "/academies - Voir les planches visuelles des académies.\n" +
                     "/uniformes - Voir les uniformes de référence.\n" +
                    "/bank - Accéder à ton compte en banque.\n" +
