@@ -118,8 +118,8 @@ async function advanceQuestObjective(player, title, objectiveIndex, completed = 
         (typeof item === 'string' ? item : item.title || item.description || 'Objectif')
     ).join('\n');
     return '📌 *' + quest.title + '* — objectif ' + (index + 1) + '/' + objectives.length +
-        (progress[index] ? ' validé.' : ' réouvert.') + '\\n' +
-        'Progression : ' + percent + '%\\n' + checklist;
+        (progress[index] ? ' validé.' : ' réouvert.') + '\n' +
+        'Progression : ' + percent + '%\n' + checklist;
 }
 
 function renderProgressBar(progress) {
