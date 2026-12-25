@@ -65,7 +65,7 @@ async function renderWheel(selected) {
   const before = segments.slice(0, selectedIndex).reduce((s, x) => s + x.weight / total * 360, 0);
   const selectedSweep = segments[selectedIndex].weight / total * 360;
   const targetCenter = before + selectedSweep / 2;
-  const rotation = 360 * 5 + (360 - targetCenter);
+  const rotation = 360 * 5 + (270 - targetCenter);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'"><defs><filter id="shadow"><feGaussianBlur stdDeviation="9"/></filter></defs><circle cx="500" cy="500" r="475" fill="#070b14"/><circle cx="500" cy="500" r="450" fill="#202b3d" stroke="#d5b66b" stroke-width="12"/><g transform="rotate('+rotation+' 500 500)">'+sectorMarkup+'</g><circle cx="500" cy="500" r="92" fill="#f7f1df" stroke="#101827" stroke-width="15"/><text x="500" y="490" fill="#172033" font-family="Arial,sans-serif" font-size="25" font-weight="900" text-anchor="middle">ATR</text><text x="500" y="525" fill="#172033" font-family="Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle">DESTIN</text><path d="M 500 14 L 462 95 L 538 95 Z" fill="#f8e7ad" stroke="#111827" stroke-width="9"/></svg>';
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
