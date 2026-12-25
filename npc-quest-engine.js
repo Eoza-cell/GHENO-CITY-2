@@ -69,6 +69,24 @@ async function offerQuestToPlayer(player, questId) {
   return { quest, line: line || 'Cette mission est déjà active ou a déjà été terminée.' };
 }
 
+async function createContextualNpcQuest(player, npc) {
+  const specialty = clean(npc.specialty || npc.role || 'services locaux', 120);
+  const questTitle = 'La demande de ' + npc.name;
+  const objectives = [
+    { title: 'Comprendre la demande', description: 'Écouter les détails de la demande de ' + npc.name + ' et identifier précisément le problème à résoudre.' },
+    { title: 'Rassembler les éléments', description: 'Explorer le lieu indiqué et réunir les informations ou ressources nécessaires sans conclure prématurément.' },
+    { title: 'Faire son rapport', description: 'Revenir auprès de ' + npc.name + ' et présenter les résultats afin qu’il puisse vérifier le travail accompli.' }
+  ];
+  const quest = await createNpcQuest({
+    npcId: npc.id, player, title: questTitle,
+    description: npc.name + ', ' + (npc.role || 'un habitant') + ', sollicite ton aide. Sa spécialité est ' + specialty + '. Il expose un problème lié à la vie locale et attend une enquête suivie d’un compte rendu. Les détails et les conséquences seront précisés au fil des découvertes.',
+    objectives, type: 'SIDE', rank: player.rank || 'E',
+    rewardXp: 90, rewardCol: 45,
+    conditions: { giverMustBePresent: true, requireEvidenceBeforeReport: true }
+  });
+  return quest;
+}
+
 async function getNpcOffers(player) {
   const npcs = await NPC.findAll({ where: { location: player.location, subLocation: player.subLocation } });
   const ids = npcs.map(n => n.id);
@@ -76,4 +94,4 @@ async function getNpcOffers(player) {
   return Quest.findAll({ where: { questGiverId: ids }, order: [['createdAt','DESC']], limit: 15 });
 }
 
-module.exports = { createNpcQuest, offerQuestToPlayer, getNpcOffers, normalizeObjectives };
+module.exports = { createNpcQuest, createContextualNpcQuest, offerQuestToPlayer, getNpcOffers, normalizeObjectives };
