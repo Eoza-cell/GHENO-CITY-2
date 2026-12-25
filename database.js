@@ -514,8 +514,16 @@ const Skill = sequelize.define('Skill', {
     category: { type: DataTypes.STRING, defaultValue: 'general' },
     range: { type: DataTypes.STRING, defaultValue: 'contact' },
     cooldownTurns: { type: DataTypes.INTEGER, defaultValue: 0 },
-    prerequisites: { type: DataTypes.TEXT, defaultValue: '[]' },
-    effects: { type: DataTypes.TEXT, defaultValue: '{}' },
+    prerequisites: {
+      type: DataTypes.TEXT, defaultValue: '[]',
+      get() { try { return JSON.parse(this.getDataValue('prerequisites') || '[]'); } catch { return []; } },
+      set(value) { this.setDataValue('prerequisites', JSON.stringify(value || [])); }
+    },
+    effects: {
+      type: DataTypes.TEXT, defaultValue: '{}',
+      get() { try { return JSON.parse(this.getDataValue('effects') || '{}'); } catch { return {}; } },
+      set(value) { this.setDataValue('effects', JSON.stringify(value || {})); }
+    },
     limitations: { type: DataTypes.TEXT, defaultValue: '' },
     masteryDescription: { type: DataTypes.TEXT, defaultValue: '' },
     visualDescription: { type: DataTypes.TEXT, defaultValue: '' },
