@@ -896,6 +896,56 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       await sock.sendMessage(jid, { text: "❖ Ton personnage est hors d'état d'agir. Sa position et ses PV restent inchangés jusqu'à une prise en charge, une récupération ou une règle de retour en jeu." });
       return;
   }
+  // Academy enrollment is a database action, never a narrative assumption.
+  if (/\\b(inscrire|inscription|m inscrire|integrer|admission)\\b/.test(normalizedActionForGuard) &&
+      /\\b(academie|academique|lycee|ecole)\\b/.test(normalizedActionForGuard)) {
+      try {
+          const academy = require('./atr-academy-system');
+          const schools = await School.findAll({ where: { kingdomName: player.location }, limit: 20 });
+          const requestedSchool = schools.find(s => normalizedActionForGuard.includes(normalizeSceneText(s.name)));
+          const result = await academy.enrollPlayer(player, requestedSchool?.name || '');
+          if (result.error) {
+              await sock.sendMessage(jid, { text: '🏫 ' + result.error });
+          } else if (result.already) {
+              await sock.sendMessage(jid, { text: '🎓 Ton inscription est déjà enregistrée à *' + result.enrollment.schoolName + '*\\nClasse : ' + result.enrollment.classGroup + '\\nChambre : ' + result.enrollment.roomNumber + '\\nConsulte /emploi_du_temps.' });
+          } else {
+              await sock.sendMessage(jid, { text: '🎓 *INSCRIPTION CONFIRMÉE*\\n' + result.school.name + '\\nClasse : ' + result.enrollment.classGroup + '\\nChambre : *' + result.enrollment.roomNumber + '*\\n\\nTon dossier est enregistré. Tu as cinq cours par jour du lundi au vendredi. Utilise /emploi_du_temps pour consulter tes matières et horaires.' });
+          }
+      } catch (academyError) {
+          console.error('[ACADEMY] Enrollment intent failed:', academyError.message);
+          await sock.sendMessage(jid, { text: 'Le secrétariat ne peut pas traiter ton dossier pour le moment. Aucune inscription n’a été enregistrée.' });
+      }
+      return;
+  }
+
+  // A quest-giver physically present may commission a persistent multi-stage mission.
+  if (/\\b(demande|demander|propose|proposer|confie|veux)\\b.{0,35}\\b(mission|quete|travail|tache)\\b/.test(normalizedActionForGuard)) {
+      try {
+          const nearbyGivers = await NPC.findAll({
+              where: { location: player.location, subLocation: player.subLocation, questGiver: true },
+              order: [['name', 'ASC']], limit: 10
+          });
+          if (nearbyGivers.length) {
+              const questEngine = require('./npc-quest-engine');
+              const giver = nearbyGivers.find(n => normalizedActionForGuard.includes(normalizeSceneText(n.name))) || nearbyGivers[0];
+              const activeQuests = await player.getQuests({ where: { questGiverId: giver.id } });
+              const active = activeQuests.find(q => ['in_progress','active'].includes(String(q.PlayerQuest?.status || '').toLowerCase()));
+              if (active) {
+                  await sock.sendMessage(jid, { text: '📜 *' + active.title + '*\\nCette mission de ' + giver.name + ' est déjà dans ton journal.\\n' + (active.description || active.objective || '') });
+              } else {
+                  const createdQuest = await questEngine.createContextualNpcQuest(player, giver);
+                  const objectives = (createdQuest.objectives || []).map((o, i) => (i + 1) + '. ' + o.title + ' — ' + o.description).join('\\n');
+                  await sock.sendMessage(jid, { text: '📜 *MISSION CONFIÉE PAR ' + giver.name.toUpperCase() + '*\\n' + createdQuest.title + '\\n\\n' + createdQuest.description + '\\n\\n*Étapes :*\\n' + objectives + '\\n\\nLa mission est enregistrée dans ton journal. Chaque étape devra être accomplie et vérifiée.' });
+              }
+              return;
+          }
+      } catch (npcQuestError) {
+          console.error('[NPC QUEST] Creation failed:', npcQuestError.message);
+          await sock.sendMessage(jid, { text: 'Le PNJ ne peut pas formaliser cette mission pour le moment. Aucune quête n’a été créée.' });
+          return;
+      }
+  }
+
   // Deterministic mission-board intent: explicit requests must not be left to narrator improvisation.
   if (/\b(je veux|je cherche|je voudrais|donne moi|propose moi|accepter)\b.{0,35}\b(mission|quete)\b|\b(mission|quete)\b.{0,25}\b(disponible|proposer|donner)\b/.test(normalizedActionForGuard)) {
       try {
