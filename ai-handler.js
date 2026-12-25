@@ -957,7 +957,8 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           const owned = await player.getQuests();
           const ownedIds = new Set(owned.map(q => q.id));
           const rankOrder = ['G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
-          const playerRank = rankOrder.indexOf(String(player.rank || 'G').toUpperCase());
+          const rawPlayerRank = rankOrder.indexOf(String(player.rank || 'G').toUpperCase());
+          const playerRank = rawPlayerRank < 0 ? 1 : rawPlayerRank;
           const localOffers = sideQuests.filter(q => !ownedIds.has(q.id)
               && (!q.rank_required || rankOrder.indexOf(String(q.rank_required).toUpperCase()) <= Math.max(0, playerRank))
               && (!q.location || String(q.location).toLowerCase() === String(player.location || '').toLowerCase())
