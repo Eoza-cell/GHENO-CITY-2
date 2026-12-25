@@ -127,6 +127,10 @@ const Player = sequelize.define('Player', {
     type: DataTypes.STRING,
     defaultValue: 'Aucune',
   },
+  familyRollCompleted: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+  },
   derivative: {
     type: DataTypes.STRING,
     defaultValue: 'Aucun',
