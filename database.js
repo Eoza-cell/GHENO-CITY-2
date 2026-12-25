@@ -747,6 +747,9 @@ async function setupDatabase() {
     await mediaSequelize.authenticate();
     console.log('Main and Media Connections established.');
 
+    // Register persistent academy enrollment before schema synchronization.
+    require('./atr-academy-system');
+
     // Explicitly handle missing columns because sync({ alter: true }) can be unreliable
     const queryInterface = sequelize.getQueryInterface();
     const tableDefinitions = {
@@ -805,6 +808,9 @@ async function setupDatabase() {
     // La base média est indépendante et doit être synchronisée dans les deux cas.
     await mediaSequelize.sync();
     console.log(`[DB] Synchronisation terminée (principal: ${sequelize.getDialect()}, médias: sqlite).`);
+
+    // Idempotent, additive technique catalog; existing player skills are preserved.
+    await require('./atr-skill-catalog').seedAtrSkills();
 
     // The living world is initialized after canonical kingdoms and NPCs are seeded.
 
