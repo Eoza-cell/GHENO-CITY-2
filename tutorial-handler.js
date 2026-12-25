@@ -406,12 +406,12 @@ async function handleTutorialAction(sock, message, player, actionText) {
         // Deterministic local referee for the onboarding sparring match.
         // Clear physical actions must never depend on an external LLM being available.
         const normalizedAction = String(actionText || '').toLowerCase()
-            .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-        const isAttack = /\\b(attaque|attaquer|frappe|frapper|tape|taper|poignarde|poignarder|estoc|taillade|coup|assene|fonce sur|fondre sur)\\b/.test(normalizedAction);
-        const isDefence = /\\b(par(e|er)|bloque|bloquer|esquive|esquiver|protege|proteger|me baisse|me couvre|me defend)\\b/.test(normalizedAction);
-        const isMovement = /\\b(avance|avancer|approche|approcher|recule|reculer|deplace|deplacer|me releve|me redresse|me positionne|me place|contourne|contourner|bondis|cours|marche|saisis|prends|garde ma dague)\\b/.test(normalizedAction);
-        const mentionsInstructor = /\\b(instructeur|son torse|son flanc|son epaule|lui|face a lui|vers lui)\\b/.test(normalizedAction);
-        const clearAction = (isAttack && (mentionsInstructor || /\\b(attaque|frappe|poignarde)\\b/.test(normalizedAction)))
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const isAttack = /\b(attaque|attaquer|frappe|frapper|tape|taper|poignarde|poignarder|estoc|taillade|coup|assene|fonce sur|fondre sur)\b/.test(normalizedAction);
+        const isDefence = /\b(par(e|er)|bloque|bloquer|esquive|esquiver|protege|proteger|me baisse|me couvre|me defend)\b/.test(normalizedAction);
+        const isMovement = /\b(avance|avancer|approche|approcher|recule|reculer|deplace|deplacer|me releve|me redresse|me positionne|me place|contourne|contourner|bondis|cours|marche|saisis|prends|garde ma dague)\b/.test(normalizedAction);
+        const mentionsInstructor = /\b(instructeur|son torse|son flanc|son epaule|lui|face a lui|vers lui)\b/.test(normalizedAction);
+        const clearAction = (isAttack && (mentionsInstructor || /\b(attaque|frappe|poignarde)\b/.test(normalizedAction)))
             || isDefence || isMovement;
 
         if (clearAction) {
@@ -448,17 +448,17 @@ async function handleTutorialAction(sock, message, player, actionText) {
                 ...(tutorialComplete ? { tutorialStep: 3, mode: 'normal' } : {})
             });
 
-            if (healthChange !== 0) narrative += `\\n\\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
+            if (healthChange !== 0) narrative += `\n\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
             narrative += tutorialComplete
-                ? "\\n\\n*🏆 Les trois exercices sont terminés. Tu peux maintenant commencer ton aventure avec /menu.*"
-                : `\\n\\n*Exercice ${nextExchange}/3 terminé.*`;
+                ? "\n\n*🏆 Les trois exercices sont terminés. Tu peux maintenant commencer ton aventure avec /menu.*"
+                : `\n\n*Exercice ${nextExchange}/3 terminé.*`;
 
             await sendWithImage(sock, jid, { narrative });
             console.log(`[TUTORIAL REFEREE] player=${player.name} exchange=${nextExchange}/3 type=${isAttack ? 'attack' : isDefence ? 'defence' : 'movement'} completed=${tutorialComplete}`);
             return;
         }
 
-        if (/^next\\b|^suivant\\b|^[?.!]+$/.test(normalizedAction.trim())) {
+        if (/^next\b|^suivant\b|^[?.!]+$/.test(normalizedAction.trim())) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
             return;
         }
