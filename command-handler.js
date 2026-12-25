@@ -347,8 +347,12 @@ commands.set('competences', async (sock, message, args) => {
         skillText += "⚔️ *TECHNIQUES ET SORTS ACTIFS:*\n";
         activeSkills.slice(0, 15).forEach(s => {
             skillText += `├ *${s.name.toUpperCase()}*\n`;
-            skillText += `│ 💠 Coût: ${s.manaCost} PM\n`;
-            skillText += `└ 📜 ${s.description}\n\n`;
+            skillText += `│ 💠 Coût: ${s.manaCost} PM | Portée : ${s.range || 'non définie'}\n`;
+            skillText += `│ 🧭 Catégorie : ${s.category || s.type || 'générale'} | Recharge : ${s.cooldownTurns || 0} tour(s)\n`;
+            skillText += `│ 📜 ${s.description}\n`;
+            if (s.limitations) skillText += `│ ⚠️ Limites : ${s.limitations}\n`;
+            if (s.masteryDescription) skillText += `│ 🎯 Maîtrise : ${s.masteryDescription}\n`;
+            skillText += `└\n\n`;
         });
         if (activeSkills.length > 15) skillText += `_... et ${activeSkills.length - 15} autres techniques actives._\n\n`;
     }
