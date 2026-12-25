@@ -139,80 +139,109 @@ function sceneHudSvg(width, height, player, npc) {
 }
 
 async function buildSceneVisual({ player, npcs = [] }) {
-  const background = findBackground(player);
-  const visibleNpcs = (Array.isArray(npcs) ? npcs : []).filter(n => n && (n.imageUrl || getNpcPortrait(n)));
-  if (!background && !visibleNpcs.length) return null;
-
-  const outfitName = player.equippedOutfit || 'base-outfit';
-  const npcKey = visibleNpcs.map(n => n.id || n.name).join(',');
-  const visualKey = (background ? background.key : 'no-bg') + '|npcs:' + npcKey + '|outfit:' + outfitName;
-
+  // Prefer the exact place from the user's visual atlas; keep the existing
+  // AETHERYS pack as a safe fallback until every atlas image is committed.
+  let background = null;
   try {
-    const backgroundBuffer = background ? await fs.promises.readFile(background.file) : null;
-    const layers = [];
-    const labels = [];
-
-    // Only use assets with a real alpha channel as character cut-outs.
-    // Opaque portraits are deliberately not pasted as rectangles over the scene.
-    for (const npc of visibleNpcs.slice(0, 6)) {
-      const sources = [npc.imageUrl, getNpcPortrait(npc), getAtrV2Asset('npcs', normalize(npc.name).replace(/ /g, '-'))].filter(Boolean);
-      let sprite = null;
-      for (const source of [...new Set(sources)]) {
-        try {
-          const raw = await readVisual(source);
-          if (!raw) continue;
-          const meta = await sharp(raw).metadata();
-          if (!meta.hasAlpha) continue;
-          sprite = await sharp(raw).resize({
-            width: Math.round((backgroundBuffer ? 1280 : 900) * 0.24),
-            height: Math.round((backgroundBuffer ? 720 : 900) * 0.62),
-            fit: 'contain',
-            withoutEnlargement: true
-          }).png().toBuffer();
-          break;
-        } catch (assetError) {
-          console.warn('[WORLD VISUAL] Sprite ignoré:', assetError.message);
-        }
+    const { findAtlasEntry, getAtlasImage } = require('./atr-atlas');
+    const atlasEntry = findAtlasEntry(player.subLocation) ||
+      findAtlasEntry(player.zone) || findAtlasEntry(player.location);
+    if (atlasEntry) {
+      const atlasAsset = getAtlasImage(atlasEntry.kingdom, atlasEntry.name);
+      if (atlasAsset && atlasAsset.file) {
+        background = { key: 'atr-atlas:' + atlasEntry.page, file: atlasAsset.file };
       }
-      if (sprite) {
-        const width = backgroundBuffer ? 1280 : 900;
-        const height = backgroundBuffer ? 720 : 900;
-        const count = Math.max(1, Math.min(6, visibleNpcs.length));
-        const slot = layers.length;
-        const x = Math.round((width / (count + 1)) * (slot + 1) - width * 0.12);
-        layers.push({ input: sprite, left: Math.max(0, Math.min(width - 1, x)), top: Math.max(0, height - Math.round(height * 0.64)) });
-        labels.push(npc.name);
-      }
-    }
-
-    if (backgroundBuffer) {
-      const width = 1280, height = 720;
-      const overlays = [
-        ...layers,
-        { input: sceneHudSvg(width, height, player, labels.length ? { name: labels.join(', ') } : null), top: 0, left: 0 }
-      ];
-      return {
-        buffer: await sharp(backgroundBuffer).resize(width, height, { fit: 'cover' }).composite(overlays).jpeg({ quality: 90 }).toBuffer(),
-        key: visualKey,
-        caption: '📍 *' + player.location + ' — ' + player.subLocation + '*\n' +
-          (labels.length ? '👥 *Présences :* ' + labels.join(', ') + '\n' : '') +
-          '👗 *Style de ' + player.name + ' :* ' + outfitName
-      };
-    }
-
-    if (layers.length) {
-      const width = 900, height = 900;
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#101827"/></svg>';
-      return {
-        buffer: await sharp(Buffer.from(svg)).composite(layers).png().toBuffer(),
-        key: visualKey,
-        caption: '👥 *Présences :* ' + labels.join(', ')
-      };
     }
   } catch (error) {
-    console.error('[WORLD VISUAL] Impossible de construire le visuel:', error.message);
+    console.warn('[WORLD VISUAL] Atlas ATR indisponible, fallback AETHERYS:', error.message);
   }
-  return null;
+  if (!background) background = findBackground(player);
+
+  // These are all NPCs physically stored in the player's exact room, not
+  // merely the NPCs mentioned by the current action or selected for dialogue.
+  const presentNpcs = (Array.isArray(npcs) ? npcs : [])
+    .filter(n => n && n.name)
+    .slice(0, 5);
+  if (!background && !presentNpcs.some(n => n.imageUrl || getNpcPortrait(n))) return null;
+
+  const outfitName = player.equippedOutfit || 'Tenue habituelle';
+  const visualKey = (background ? background.key : 'no-bg') +
+    '|npcs:' + presentNpcs.map(n => n.id || n.name).join(',') +
+    '|outfit:' + outfitName;
+
+  const esc = value => String(value || '').replace(/[&<>"]/g, ch =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  try {
+    const width = 1280, height = 720;
+    let base;
+    if (background) {
+      const raw = await fs.promises.readFile(background.file);
+      base = await sharp(raw).rotate().resize(width, height, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer();
+    } else {
+      const fallbackSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#172b3b"/><stop offset="1" stop-color="#080e18"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/></svg>';
+      base = Buffer.from(fallbackSvg);
+    }
+
+    // Scene header.
+    const header = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="104">' +
+      '<rect width="1280" height="104" fill="#071019" fill-opacity=".84"/>' +
+      '<rect width="8" height="104" fill="#35c8ff"/>' +
+      '<text x="32" y="43" fill="#f1f8ff" font-family="Arial" font-size="30" font-weight="700">' + esc(player.subLocation || player.zone || player.location) + '</text>' +
+      '<text x="34" y="76" fill="#a8c0d2" font-family="Arial" font-size="18">' + esc(player.location || 'Aetheris') + '  •  ' + esc(player.name) + '</text></svg>'
+    );
+
+    const composites = [{ input: header, left: 0, top: 0 }];
+    const shownNames = [];
+    const cardWidth = 190, cardHeight = 198, gap = 18;
+    const count = Math.min(presentNpcs.length, 5);
+    const totalWidth = count * cardWidth + Math.max(0, count - 1) * gap;
+    const firstX = Math.max(24, Math.round((width - totalWidth) / 2));
+
+    for (let i = 0; i < count; i++) {
+      const npc = presentNpcs[i];
+      const source = npc.imageUrl || getNpcPortrait(npc);
+      const x = firstX + i * (cardWidth + gap);
+      const top = height - cardHeight - 20;
+      let portrait = null;
+      if (source) {
+        try {
+          const raw = await readVisual(source);
+          if (raw) portrait = await sharp(raw).rotate()
+            .resize(cardWidth - 12, 142, { fit: 'cover', position: 'attention' })
+            .jpeg({ quality: 88 }).toBuffer();
+        } catch (portraitError) {
+          console.warn('[WORLD VISUAL] Portrait PNJ ignoré (' + npc.name + '):', portraitError.message);
+        }
+      }
+
+      const cardSvg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="' + cardWidth + '" height="' + cardHeight + '">' +
+        '<rect x="1" y="1" width="' + (cardWidth-2) + '" height="' + (cardHeight-2) + '" rx="15" fill="#071019" fill-opacity=".94" stroke="#6b9bb5" stroke-opacity=".85" stroke-width="2"/>' +
+        '<rect x="7" y="7" width="' + (cardWidth-14) + '" height="142" rx="10" fill="#172638"/>' +
+        '<rect x="7" y="154" width="' + (cardWidth-14) + '" height="37" rx="7" fill="#10202d"/>' +
+        '<text x="16" y="178" fill="#f3f8ff" font-family="Arial" font-size="15" font-weight="700">' + esc(npc.name).slice(0, 22) + '</text>' +
+        '<text x="16" y="208" fill="#8fc8e4" font-family="Arial" font-size="12">' + esc(npc.role || 'Présent sur les lieux').slice(0, 28) + '</text>' +
+        '</svg>'
+      );
+      composites.push({ input: cardSvg, left: x, top });
+      if (portrait) composites.push({ input: portrait, left: x + 7, top: top + 7 });
+      shownNames.push(npc.name);
+    }
+
+    const result = await sharp(base).composite(composites).jpeg({ quality: 88 }).toBuffer();
+    const extraCount = Math.max(0, presentNpcs.length - shownNames.length);
+    return {
+      buffer: result,
+      key: visualKey,
+      caption: '📍 *' + (player.location || 'Aetheris') + ' — ' + (player.subLocation || player.zone || 'Lieu inconnu') + '*\n' +
+        (shownNames.length ? '👥 *PNJ présents :* ' + shownNames.join(', ') + (extraCount ? ' et ' + extraCount + ' autre(s)' : '') + '\n' : '👥 *Aucun PNJ enregistré dans cette scène.*\n') +
+        '👗 *Tenue :* ' + outfitName
+    };
+  } catch (error) {
+    console.error('[WORLD VISUAL] Impossible de construire le visuel:', error.message);
+    return null;
+  }
 }
 
 module.exports = { SCENE_PAGES, findBackground, buildSceneVisual, sceneHudSvg };
