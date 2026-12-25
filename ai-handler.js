@@ -1215,7 +1215,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   try {
       const questsForScene = await player.getQuests();
       const activeMilitiaQuest = questsForScene.find(q =>
-          ['active', 'in_progress'].includes(String(q.PlayerQuest?.status || '').toLowerCase()) &&
+          !['completed', 'failed', 'abandoned'].includes(String(q.PlayerQuest?.status || '').toLowerCase()) &&
           /capitaine/.test(normalizeSceneText(q.objective || q.description || '')) &&
           /milice/.test(normalizeSceneText(q.objective || q.description || ''))
       );
@@ -1260,33 +1260,37 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // receiving the correct NPC context.
           // Mentioning a mannequin and a skill must not auto-complete the test.
           // The normal scene resolver assesses the actual action and its outcome.
-          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\b/.test(normalizedActionForGuard);
+          const directCaptainIntent = /\\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\\b/.test(normalizedActionForGuard);
+          const directCaptainTestIntent = /\\b(prouver|maitriser|maitrise|montrer|demonstration|technique|classe|executer|execution)\\b/.test(normalizedActionForGuard);
           const currentMilitiaProgress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
-          // The deterministic entry dialogue is only for the first contact.
-          // Once the captain has given the test, follow-up actions go to the
-          // normal action resolver instead of replaying the same instruction.
-          if (directCaptainIntent && currentMilitiaProgress < 25) {
+          // First contact opens the evaluation. Later explicit requests to demonstrate
+          // mastery receive a concrete practical instruction instead of falling back
+          // into an open-ended AI conversation.
+          if (directCaptainIntent && (currentMilitiaProgress < 25 || directCaptainTestIntent)) {
               let progress = currentMilitiaProgress;
-              await questUtils.advanceQuest(player, activeQuestTitle, 25,
-                  'Le joueur s’est présenté au Capitaine Roderic Valen et a commencé l’évaluation.');
-              progress = 25;
+              if (progress < 25) {
+                  await questUtils.advanceQuest(player, activeQuestTitle, 25,
+                      'Le joueur s’est présenté au Capitaine Roderic Valen et a commencé l’évaluation.');
+                  progress = 25;
+              }
+              const firstContact = currentMilitiaProgress < 25;
               const directReply = [
                   '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
                   '',
-                  '*Capitaine Roderic Valen* lève les yeux de son registre et referme calmement le dossier devant lui.',
+                  '*Capitaine Roderic Valen* referme son registre et désigne le mannequin d’entraînement renforcé dans la cour intérieure.',
                   '',
-                  '« Eoza, c’est bien cela ? J’ai reçu l’ordre de vérifier les nouveaux éveillés. Tu es ici pour démontrer la maîtrise de ta classe. Très bien, nous allons commencer tout de suite. »',
+                  firstContact
+                      ? '« Tu es ici pour démontrer la maîtrise de ta classe. Très bien, nous allons commencer. »'
+                      : '« Tu veux me montrer ta maîtrise ? Alors passons à la pratique. Les paroles et les postures ne suffisent pas : je dois observer une technique réellement exécutée. »',
                   '',
-                  'Il désigne un mannequin d’entraînement renforcé installé dans la cour intérieure.',
-                  '',
-                  '« Première épreuve : montre-moi une technique que tu maîtrises réellement. Je veux voir son contrôle, sa précision et ta capacité à arrêter ton mouvement au bon moment. Utilise une technique que tu connais déjà ; n’en invente pas une. Quand tu seras prêt, exécute-la sur le mannequin. Je jugerai le résultat. »',
+                  '« Première épreuve : choisis une technique que ton personnage connaît déjà et exécute-la sur le mannequin. Je jugerai le contrôle, la précision, la dépense d’énergie et ta capacité à maîtriser le mouvement. N’invente pas de compétence : si tu n’en as pas encore appris, dis-le et je te donnerai un exercice fondamental adapté à ta classe. »',
                   '',
                   '📜 *Mission :* ' + activeMilitiaQuest.title,
-                  '🎯 *Objectif :* ' + (activeMilitiaQuest.objective || activeMilitiaQuest.description || 'Démontrer la maîtrise de ta classe.'),
+                  '🎯 *Épreuve en cours :* démonstration pratique devant le capitaine.',
                   '📊 *Progression enregistrée :* ' + progress + '%',
                   '',
                   '❖ ═════════════════════════════════ ❖'
-              ].join('\n');
+              ].join('\\n');
               // Persist deterministic MJ replies exactly like model-generated scene turns.
               // Without this boundary, the next player action can be aggregated with
               // older actions and the narrator may restart the scene from stale context.
