@@ -212,6 +212,21 @@ async function simulateNpcAutonomy(options = {}) {
     updates.currentGoal = currentGoal;
     await state.update(updates);
 
+    // Keep the autonomous ambition visible to dialogue, memory and scene systems.
+    // Loaded lazily to avoid a module-load cycle with world-engine.js.
+    const { NPCProfile, NPCMemory } = require('./world-engine');
+    const profile = await NPCProfile.findByPk(npc.id);
+    if (profile) await profile.update({ ambitions: JSON.stringify([ambition.title, ambition.motive]) });
+    const memory = await NPCMemory.findByPk(npc.id);
+    if (memory) {
+      const memories = parse(memory.memories, []);
+      memories.push({ type: 'autonomous_goal', entry: action + ' — objectif : ' + ambition.title + ' (' + progress + '%).', at: now.toISOString() });
+      await memory.update({
+        goals: JSON.stringify([ambition.title, ambition.step]),
+        memories: JSON.stringify(memories.slice(-40))
+      });
+    }
+
     // Mirror combat-relevant growth onto the existing NPC record so current scene
     // and battle systems can read the stronger attributes without changing their APIs.
     await npc.update({
