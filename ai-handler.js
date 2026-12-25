@@ -1409,12 +1409,29 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       hints.push(`⚠️ MÉMOIRE RÉCENTE : ${player.name} a récemment vécu : ${recentGains.map(g => g.entry).join(' | ')}.`);
   }
 
-  const questCandidates = await Quest.findAll({ limit: 100 });
+  const questCandidates = await Quest.findAll({ limit: 400 });
   const playerRankIndex = rankIndex(player.rank);
   const availableQuests = questCandidates
-      .filter(q => rankIndex(q.rank_required) <= Math.max(1, playerRankIndex))
-      .sort((a, b) => rankIndex(a.rank_required) - rankIndex(b.rank_required))
-      .slice(0, 8);
+      .filter(q => {
+          const requiredFamily = q.conditions?.requiredFamily;
+          return rankIndex(q.rank_required) <= Math.max(1, playerRankIndex) &&
+              (!requiredFamily || String(requiredFamily) === String(player.family || 'Aucune'));
+      })
+      .sort((a, b) => {
+          const aNoble = a.conditions?.requiredFamily ? 1 : 0;
+          const bNoble = b.conditions?.requiredFamily ? 1 : 0;
+          return bNoble - aNoble || rankIndex(a.rank_required) - rankIndex(b.rank_required);
+      })
+      .slice(0, 12);
+
+  const nobleHouse = String(player.family || 'Aucune');
+  if (nobleHouse === 'Gheno') {
+      hints.push("👑 MAISON ROYALE GHENO : le personnage appartient à la dynastie du roi Raizen Gheno. Les missions royales nécessitent une audience ou une convocation au Palais Royal d’Eldoria. Ne lui accorde pas automatiquement l’autorité du roi.");
+  } else if (['Evon', 'Katsu', 'Valerion', 'Auremont', 'Solmire'].includes(nobleHouse)) {
+      hints.push("🏛️ MAISON NOBLE : le personnage appartient à la maison " + nobleHouse + ". Les missions propres à sa maison sont prioritaires, mais il doit gagner la confiance de ses dirigeants et respecter les règles de la cour.");
+  } else {
+      hints.push("🏘️ SANS MAISON NOBLE : le personnage n’appartient à aucune lignée noble. Il peut travailler pour les maisons, mais ne doit pas recevoir leurs privilèges héréditaires ni leurs quêtes réservées.");
+  }
 
   hints.push("⚠️ LOIS DE CAUSALITÉ & ANTI-TRICHE : Le monde est un écosystème logique. Un joueur ne peut PAS nager 3h sans compétence spéciale (il se noie en 5min s'il est Rang F).");
   hints.push("⚠️ SENSORIALITÉ : Un joueur ne ressent pas les autres à distance sans compétence.");
