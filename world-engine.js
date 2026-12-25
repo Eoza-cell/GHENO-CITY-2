@@ -193,6 +193,7 @@ const capitalSubplaces={
 
 async function initializeWorld(){
  for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife]) await m.sync();
+ await require('./npc-autonomy').initializeNpcAutonomy();
  // Les continents et royaumes proviennent du catalogue historique du bot.
  const kingdoms = await Kingdom.findAll({order:[['continent','ASC'],['name','ASC']]});
  const byContinent = new Map();
@@ -592,6 +593,7 @@ async function tickWorld(){
  }
  await Event.update({status:'resolved'},{where:{status:'active',endsAt:{[Op.lt]:now}}});
  if(Math.random()<.1){const places=await Location.findAll({limit:30});if(places.length){const p=places[Math.floor(Math.random()*places.length)];const title='Incident local à '+p.name;const eventKey=key(title)+'_'+Date.now();await Event.create({eventKey,title,category:'local',locationKey:p.key,description:'Un événement perturbe temporairement la vie quotidienne de '+p.name+'.',severity:2,consequences:JSON.stringify([{location:p.name}])});await WorldJournal.create({entry:title,importance:2,category:'world_event'});}}
+ await require('./npc-autonomy').simulateNpcAutonomy({limit:1000});
 }
 async function marketQuote(name){const item=await Item.findOne({where:{name:{[Op.like]:'%'+name+'%'}}});if(!item)return null;const [m]=await safeFindOrCreate(Market,{where:{itemName:item.name},defaults:{itemName:item.name,basePrice:item.price||10,currentPrice:item.price||10}});return {name:item.name,price:m.currentPrice,supply:m.supply,demand:m.demand};}
 
