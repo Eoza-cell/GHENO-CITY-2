@@ -279,6 +279,63 @@ const server = http.createServer(async (req, res) => {
         return res.end(page);
     }
 
+    if (req.url.startsWith('/family-wheel')) {
+        const page = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATR — Roue du Destin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#263653,#080d18 68%);color:#f4f0e7;font-family:Arial,sans-serif;display:grid;place-items:center;padding:22px}
+main{width:min(100%,560px);text-align:center}.eyebrow{letter-spacing:.22em;color:#d8bd78;font-size:11px;font-weight:800}h1{font-family:Georgia,serif;font-size:clamp(27px,7vw,42px);margin:10px 0 4px}.sub{color:#aebbd0;font-size:14px;margin:0 0 20px}
+.wheel-wrap{position:relative;width:min(88vw,460px);aspect-ratio:1;margin:0 auto 20px;filter:drop-shadow(0 20px 28px #0009)}
+canvas{width:100%;height:100%;display:block}.pointer{position:absolute;z-index:2;top:-7px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:19px solid transparent;border-right:19px solid transparent;border-top:42px solid #fff0bd;filter:drop-shadow(0 3px 3px #000)}
+.result{min-height:62px;padding:14px;border:1px solid #8c7546;border-radius:14px;background:#111b2bdc;font-size:18px;font-weight:800}.note{color:#9aa9bf;font-size:12px;line-height:1.5;margin:12px auto;max-width:420px}
+</style></head><body><main><div class="eyebrow">AFTER THE REBIRTH • ELION</div><h1>La Roue du Destin</h1><p class="sub">Les lignées nobles et le hasard de la naissance</p>
+<div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel" width="900" height="900"></canvas></div>
+<div class="result" id="result">Le destin a parlé…</div><p class="note">Le résultat a déjà été tiré et sauvegardé par ATR. Cette animation le révèle ; elle ne relance pas le tirage. 75 % des personnages naissent sans maison noble.</p>
+</main>
+<script>
+(function(){
+const segments=[
+{name:'Sans famille',family:'Aucune',weight:75,color:'#596273'},
+{name:'EVON',family:'Evon',weight:6,color:'#b58a42'},
+{name:'KATSU',family:'Katsu',weight:5.5,color:'#b64242'},
+{name:'VALERION',family:'Valerion',weight:5,color:'#477fae'},
+{name:'GHENO',family:'Gheno',weight:2,color:'#d7b95c'},
+{name:'AUREMONT',family:'Auremont',weight:3.5,color:'#668c62'},
+{name:'SOLMIRE',family:'Solmire',weight:3,color:'#8063a8'}
+];
+const params=new URLSearchParams(location.search);
+const selected=params.get('family')||'Aucune';
+const chosen=segments.findIndex(s=>s.family.toLowerCase()===selected.toLowerCase());
+const index=chosen<0?0:chosen;
+const canvas=document.getElementById('wheel'),ctx=canvas.getContext('2d'),cx=450,cy=450,r=410;
+function draw(rotation){
+ctx.clearRect(0,0,900,900);
+ctx.save();ctx.translate(cx,cy);ctx.rotate(rotation);
+let angle=-Math.PI/2;
+segments.forEach(s=>{
+const sweep=s.weight/100*Math.PI*2;
+ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,angle,angle+sweep);ctx.closePath();ctx.fillStyle=s.color;ctx.fill();ctx.lineWidth=9;ctx.strokeStyle='#111827';ctx.stroke();
+ctx.save();ctx.rotate(angle+sweep/2);ctx.translate(r*.64,0);ctx.rotate(Math.PI/2);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+(s.family==='Aucune'?28:31)+'px Arial';ctx.shadowColor='#0009';ctx.shadowBlur=5;ctx.fillText(s.name,0,0);ctx.restore();
+angle+=sweep;
+});
+ctx.beginPath();ctx.arc(0,0,91,0,Math.PI*2);ctx.fillStyle='#f5e9c8';ctx.fill();ctx.lineWidth=14;ctx.strokeStyle='#172033';ctx.stroke();
+ctx.fillStyle='#172033';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 34px Georgia';ctx.fillText('ATR',0,-8);ctx.font='bold 16px Arial';ctx.fillText('DESTIN',0,27);ctx.restore();
+}
+let start=0,finish=0;
+let before=0;for(let i=0;i<index;i++)before+=segments[i].weight/100*Math.PI*2;
+const center=before+segments[index].weight/100*Math.PI;
+finish=Math.PI*2*6-(center);
+draw(0);
+const duration=5600,started=performance.now();
+function animate(now){const t=Math.min(1,(now-started)/duration),ease=1-Math.pow(1-t,4);draw(start+(finish-start)*ease);if(t<1)requestAnimationFrame(animate);else document.getElementById('result').textContent=selected==='Aucune'?'Résultat : Sans famille noble':'Résultat : Maison '+selected;}
+requestAnimationFrame(animate);
+})();
+</script></body></html>`;
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(page);
+    }
+
     if (req.url === '/version') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({
