@@ -31,67 +31,73 @@ function convertWikiaToGbfWikiUrl(url) {
  * @returns {string} Robust gbf.wiki URL
  */
 function getDeterministicGbfImage(item) {
-    const name = (item.name || '').toLowerCase();
+    const name = String(item.name || '').toLowerCase();
+    const type = String(item.type || item.category || '').toLowerCase();
+    const text = name + ' ' + type;
 
-    // 1. Swords / Blades / Katanas
-    if (name.includes('sabre') || name.includes('épée') || name.includes('sword') || name.includes('katana') || name.includes('lame') || name.includes('blade') || name.includes('rapière')) {
-        const swords = [
+    // Photographies réalistes pour les étals : nourriture, ingrédients et objets
+    // ne doivent jamais recevoir une illustration d'épée par défaut.
+    const photo = (id, w = 420) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=82`;
+    const foodPhotos = [
+        'photo-1547592180-85f173990554',
+        'photo-1546549032-9571cd6b27df',
+        'photo-1606787366850-de6330128bfc',
+        'photo-1540189549336-e6e99c3679fe'
+    ];
+    const spicePhotos = [
+        'photo-1596040033229-a9821ebd058d',
+        'photo-1532336414038-cf19250c5757',
+        'photo-1509358271058-acd22cc93898'
+    ];
+    const pantryPhotos = [
+        'photo-1509440159596-0249088772ff',
+        'photo-1604908176997-125f25cc6f3d',
+        'photo-1512621776951-a57141f2eefd'
+    ];
+    const choose = list => {
+        const hash = Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0);
+        return photo(list[hash % list.length]);
+    };
+
+    if (/food|nourriture|repas|plat|cuisine|viande|poisson|fruit|legume|pain|ration|consommable/.test(text)) {
+        return choose(foodPhotos);
+    }
+    if (/epice|condiment|piment|poivre|sel|sauce|herbe|aromate|soumbala|ingredient/.test(text)) {
+        return choose(spicePhotos);
+    }
+    if (/farine|riz|cereale|pain|huile|lait|fromage|conserve|provision|aliment/.test(text)) {
+        return choose(pantryPhotos);
+    }
+    if (/potion|elixir|fiole|flacon|remede|onguent|herboristerie/.test(text)) {
+        return photo('photo-1603909223429-69bb7101f420');
+    }
+    if (/livre|parchemin|carte|papier|encre/.test(text)) {
+        return photo('photo-1544947950-fa07a98d237f');
+    }
+    if (/materiau|minerai|cristal|bois|cuir|metal|lingot|pierre/.test(text)) {
+        return photo('photo-1518709268805-4e9042af9f23');
+    }
+    if (/outil|marteau|outil|corde|sac|lanterne|ustensile|objet/.test(text)) {
+        return photo('photo-1530124566582-a618bc2615dc');
+    }
+
+    // Équipement : conserver les illustrations fantasy spécialisées GBF.
+    if (/sabre|epee|sword|katana|lame|blade|rapiere/.test(text)) {
+        const images = [
             'https://gbf.wiki/images/thumb/7/71/Seven-Star_Sword.png/200px-Seven-Star_Sword.png',
             'https://gbf.wiki/images/thumb/e/e1/Luminiera_Sword_Omega.png/200px-Luminiera_Sword_Omega.png',
-            'https://gbf.wiki/images/thumb/f/ff/Murgleis.png/200px-Murgleis.png',
-            'https://gbf.wiki/images/thumb/1/19/Ichigo_Hitofuri.png/200px-Ichigo_Hitofuri.png'
+            'https://gbf.wiki/images/thumb/f/ff/Murgleis.png/200px-Murgleis.png'
         ];
-        const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        return swords[hash % swords.length];
+        const hash = Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0);
+        return images[hash % images.length];
     }
-
-    // 2. Daggers / Knives / Melee
-    if (name.includes('dague') || name.includes('dagger') || name.includes('stylet') || name.includes('griffes') || name.includes('gantelet')) {
-        const daggers = [
-            'https://gbf.wiki/images/thumb/a/aa/Bahamut_Dagger.png/200px-Bahamut_Dagger.png',
-            'https://gbf.wiki/images/thumb/e/e9/Leviathan_Gaze_Omega.png/200px-Leviathan_Gaze_Omega.png'
-        ];
-        const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        return daggers[hash % daggers.length];
-    }
-
-    // 3. Staves / Wands / Sceptres
-    if (name.includes('bâton') || name.includes('staff') || name.includes('sceptre') || name.includes('wand')) {
-        return 'https://gbf.wiki/images/thumb/7/75/Colossus_Cane_Omega.png/200px-Colossus_Cane_Omega.png';
-    }
-
-    // 4. Bows / Crossbows / Guns / Rifles
-    if (name.includes('arc') || name.includes('bow') || name.includes('fusil') || name.includes('gun') || name.includes('benedia')) {
-        const bows = [
-            'https://gbf.wiki/images/thumb/b/ba/Tiamat_Bolt_Omega.png/200px-Tiamat_Bolt_Omega.png',
-            'https://gbf.wiki/images/thumb/f/f5/Benedia.png/200px-Benedia.png'
-        ];
-        const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        return bows[hash % bows.length];
-    }
-
-    // 5. Spears / Lances / Glaives
-    if (name.includes('lance') || name.includes('spear') || name.includes('vouge') || name.includes('glaive')) {
-        return 'https://gbf.wiki/images/thumb/6/64/Purifying_Thunderbolt.png/200px-Purifying_Thunderbolt.png';
-    }
-
-    // 6. Axes / Hammers / Shields
-    if (name.includes('hache') || name.includes('axe') || name.includes('marteau') || name.includes('hammer') || name.includes('bouclier') || name.includes('shield')) {
-        return 'https://gbf.wiki/images/thumb/d/d4/Certificus.png/200px-Certificus.png';
-    }
-
-    // 7. Clothing / Armors / Capes / Accessories (Fell back to beautiful light and water weapons from GBF)
-    if (name.includes('armure') || name.includes('uniforme') || name.includes('cape') || name.includes('lin') || name.includes('gilet') || name.includes('kimonos') || name.includes('vêtement')) {
-        const armors = [
-            'https://gbf.wiki/images/thumb/e/e1/Luminiera_Sword_Omega.png/200px-Luminiera_Sword_Omega.png',
-            'https://gbf.wiki/images/thumb/7/71/Seven-Star_Sword.png/200px-Seven-Star_Sword.png'
-        ];
-        const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        return armors[hash % armors.length];
-    }
-
-    // Default fallback
-    return 'https://gbf.wiki/images/thumb/7/71/Seven-Star_Sword.png/200px-Seven-Star_Sword.png';
+    if (/dague|dagger|stylet|griffe|gantelet/.test(text)) return 'https://gbf.wiki/images/thumb/a/aa/Bahamut_Dagger.png/200px-Bahamut_Dagger.png';
+    if (/baton|staff|sceptre|wand/.test(text)) return 'https://gbf.wiki/images/thumb/7/75/Colossus_Cane_Omega.png/200px-Colossus_Cane_Omega.png';
+    if (/arc|bow|fusil|gun|benedia/.test(text)) return 'https://gbf.wiki/images/thumb/b/ba/Tiamat_Bolt_Omega.png/200px-Tiamat_Bolt_Omega.png';
+    if (/lance|spear|vouge|glaive/.test(text)) return 'https://gbf.wiki/images/thumb/6/64/Purifying_Thunderbolt.png/200px-Purifying_Thunderbolt.png';
+    if (/hache|axe|marteau|hammer|bouclier|shield/.test(text)) return 'https://gbf.wiki/images/thumb/d/d4/Certificus.png/200px-Certificus.png';
+    if (/armure|uniforme|cape|gilet|kimono|vetement|robe/.test(text)) return photo('photo-1598033129183-c4f50c736f10');
+    return photo('photo-1513519245088-0e12902e5a38');
 }
 
 /**
