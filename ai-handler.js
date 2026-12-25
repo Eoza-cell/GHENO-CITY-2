@@ -1260,8 +1260,8 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // receiving the correct NPC context.
           // Mentioning a mannequin and a skill must not auto-complete the test.
           // The normal scene resolver assesses the actual action and its outcome.
-          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\\b/.test(normalizedActionForGuard);
-          const directCaptainTestIntent = /\b(prouver|maitriser|maitrise|montrer|demonstration|technique|classe|executer|execution)\\b/.test(normalizedActionForGuard);
+          const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\b/.test(normalizedActionForGuard);
+          const directCaptainTestIntent = /\b(prouver|maitriser|maitrise|montrer|demonstration|technique|classe|executer|execution)\b/.test(normalizedActionForGuard);
           const currentMilitiaProgress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
           // First contact opens the evaluation. Later explicit requests to demonstrate
           // mastery receive a concrete practical instruction instead of falling back
