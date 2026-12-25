@@ -420,6 +420,30 @@ async function callGPTOSS(system, prompt, options = {}) {
     }
 }
 
+const providerCooldownUntil = new Map();
+async function callProviderWithCooldown(name, fn, cooldownMs = 60000) {
+    const now = Date.now();
+    const blockedUntil = providerCooldownUntil.get(name) || 0;
+    if (blockedUntil > now) {
+        console.warn('[AI] ' + name + ' ignoré temporairement après un échec récent (' + Math.ceil((blockedUntil - now) / 1000) + 's restantes).');
+        return null;
+    }
+    try {
+        const result = await fn();
+        if (isValidAIResponse(result)) {
+            providerCooldownUntil.delete(name);
+            return result;
+        }
+        providerCooldownUntil.set(name, Date.now() + cooldownMs);
+        console.warn('[AI] ' + name + ' placé en pause temporaire après une réponse vide/invalide.');
+        return null;
+    } catch (error) {
+        providerCooldownUntil.set(name, Date.now() + cooldownMs);
+        console.warn('[AI] ' + name + ' placé en pause temporaire:', error?.message || error);
+        return null;
+    }
+}
+
 async function callAIProviders(systemPrompt, userPrompt, options = {}) {
     const maxLength = 12000;
     const system = String(systemPrompt || '').slice(0, maxLength);
@@ -445,24 +469,21 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
             'chars; continuité de scène préservée:', Boolean(continuityBlock));
     }
 
-    // NVIDIA Nemotron est le narrateur principal ; Cohere et Gemini restent en secours.
-    const nvidiaResult = await callNvidia(system, prompt, options);
+    // NVIDIA Nemotron reste le narrateur principal ; les fournisseurs en échec
+    // sont temporairement mis en pause pour éviter de répéter des délais inutiles.
+    const nvidiaResult = await callProviderWithCooldown('NVIDIA', () => callNvidia(system, prompt, options));
     if (isValidAIResponse(nvidiaResult)) return nvidiaResult;
 
-    console.warn('[AI] NVIDIA indisponible ; bascule vers Cohere.');
-    const cohereResult = await callCohere(system, prompt, options);
+    const cohereResult = await callProviderWithCooldown('Cohere', () => callCohere(system, prompt, options));
     if (isValidAIResponse(cohereResult)) return cohereResult;
 
-    console.warn('[AI] NVIDIA et Cohere indisponibles ; bascule vers Gemini Flash.');
-    const geminiResult = await callGemini(system, prompt, options);
+    const geminiResult = await callProviderWithCooldown('Gemini', () => callGemini(system, prompt, options));
     if (isValidAIResponse(geminiResult)) return geminiResult;
 
-    console.warn('[AI] NVIDIA, Cohere et Gemini indisponibles ; bascule vers NVIDIA Nemotron via Puter.js.');
-    const nemotronResult = await callPuterNemotron(system, prompt, options);
+    const nemotronResult = await callProviderWithCooldown('Puter-Nemotron', () => callPuterNemotron(system, prompt, options));
     if (isValidAIResponse(nemotronResult)) return nemotronResult;
 
-    console.warn('[AI] Nemotron via Puter.js indisponible ; tentative Puter.js avec le modèle général configuré.');
-    const puterResult = await callPuter(system, prompt, options);
+    const puterResult = await callProviderWithCooldown('Puter', () => callPuter(system, prompt, options));
     if (isValidAIResponse(puterResult)) return puterResult;
 
     // For interactive RP actions, avoid waiting through the unrelated GPT-OSS
@@ -511,7 +532,7 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
     // Player actions need a fast fallback path; provider-specific timeouts
     // are enforced inside callAIProviders so one stalled endpoint cannot freeze RP.
     const timeoutMs = options.playerAction
-        ? Math.min(75000, Math.max(30000, configuredTimeout))
+        ? Math.min(35000, Math.max(25000, configuredTimeout))
         : configuredTimeout;
     let timer;
     try {
