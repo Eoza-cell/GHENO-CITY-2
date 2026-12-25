@@ -6,7 +6,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.1 : L'Éveil à Eldoria",
         description: "Tu t'éveilles dans la cité d'Eldoria. Ton essence spirituelle s'est stabilisée, mais l'Ordre exige que tu te présentes au Capitaine de la Milice.",
-        objective: "Présente-toi au Capitaine de la Milice à Eldoria et prouve la maîtrise de ta classe.",\n        objectives: ["Rejoindre le quartier de la Milice à Eldoria.", "Parler au Capitaine et découvrir les raisons de ta convocation.", "Passer une évaluation pratique adaptée à ta classe.", "Recevoir ton affectation et les premières informations sur les Béhérits."],
+        objective: "Présente-toi au Capitaine de la Milice à Eldoria et prouve la maîtrise de ta classe.",
+        objectives: ["Rejoindre le quartier de la Milice à Eldoria.", "Parler au Capitaine et découvrir les raisons de ta convocation.", "Passer une évaluation pratique adaptée à ta classe.", "Recevoir ton affectation et les premières informations sur les Béhérits."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 1,
@@ -19,7 +20,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.2 : La Menace des Béhérits",
         description: "Des créatures corrompues menacent les routes commerciales. Un fragment de Béhérit rouge a été repéré.",
-        objective: "Élimine le chef des pillards et récupère le fragment de Béhérit rouge.",\n        objectives: ["Interroger les marchands sur les attaques des routes commerciales.", "Se rendre au dernier lieu d'attaque et examiner les traces.", "Retrouver le camp des pillards et identifier leur chef.", "Affronter le chef des pillards et récupérer le fragment de Béhérit rouge.", "Rapporter le fragment à l'officier chargé de l'enquête."],
+        objective: "Élimine le chef des pillards et récupère le fragment de Béhérit rouge.",
+        objectives: ["Interroger les marchands sur les attaques des routes commerciales.", "Se rendre au dernier lieu d'attaque et examiner les traces.", "Retrouver le camp des pillards et identifier leur chef.", "Affronter le chef des pillards et récupérer le fragment de Béhérit rouge.", "Rapporter le fragment à l'officier chargé de l'enquête."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 2,
@@ -32,7 +34,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.3 : L'Ombre de Gheno",
         description: "Les pistes mènent aux bas-fonds criminels de Gheno. Le Syndicat de l'Ombre dissimule une relique ancienne.",
-        objective: "Infiltre le Marché Noir de Gheno et obtiens la clé du Compas d'Or.",\n        objectives: ["Trouver un contact capable d'ouvrir l'accès aux bas-fonds.", "Rejoindre le Marché Noir et observer ses factions.", "Obtenir des informations en dialoguant ou en négociant avec un intermédiaire.", "Localiser le détenteur de la clé et résoudre le conflit sans imposer une seule méthode.", "Récupérer la clé du Compas d'Or et quitter le marché."],
+        objective: "Infiltre le Marché Noir de Gheno et obtiens la clé du Compas d'Or.",
+        objectives: ["Trouver un contact capable d'ouvrir l'accès aux bas-fonds.", "Rejoindre le Marché Noir et observer ses factions.", "Obtenir des informations en dialoguant ou en négociant avec un intermédiaire.", "Localiser le détenteur de la clé et résoudre le conflit sans imposer une seule méthode.", "Récupérer la clé du Compas d'Or et quitter le marché."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 3,
@@ -45,7 +48,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.4 : L'Épreuve de l'Académie",
         description: "Pour prétendre affronter les Apôtres, tu dois passer l'Épreuve du Mana à l'Académie Impériale.",
-        objective: "Rejoins l'Académie Impériale et réussis l'examen d'Escrime de Mana devant le Directeur Magnus.",\n        objectives: ["Se présenter à l'accueil de l'Académie et faire vérifier son inscription.", "Rencontrer le Directeur Magnus et comprendre les règles de l'examen.", "Suivre une séance préparatoire ou obtenir les conseils d'un instructeur.", "Réussir une épreuve de contrôle du mana.", "Passer le duel d'évaluation et recevoir le résultat officiel."],
+        objective: "Rejoins l'Académie Impériale et réussis l'examen d'Escrime de Mana devant le Directeur Magnus.",
+        objectives: ["Se présenter à l'accueil de l'Académie et faire vérifier son inscription.", "Rencontrer le Directeur Magnus et comprendre les règles de l'examen.", "Suivre une séance préparatoire ou obtenir les conseils d'un instructeur.", "Réussir une épreuve de contrôle du mana.", "Passer le duel d'évaluation et recevoir le résultat officiel."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 4,
@@ -58,7 +62,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.5 : Le Sceau de l'Interstice",
         description: "Une faille dimensionnelle s'ouvre. Les morts marchent à la frontière de l'Interstice.",
-        objective: "Escorte le Directeur Magnus et scelle la faille dimensionnelle de l'Interstice.",\n        objectives: ["Retrouver Magnus et préparer le matériel de scellement.", "Traverser la zone instable en protégeant l'équipe.", "Interroger les témoins ou examiner les anomalies pour comprendre la faille.", "Repousser les créatures qui gardent le point d'ancrage.", "Activer le sceau et vérifier que la faille est stabilisée."],
+        objective: "Escorte le Directeur Magnus et scelle la faille dimensionnelle de l'Interstice.",
+        objectives: ["Retrouver Magnus et préparer le matériel de scellement.", "Traverser la zone instable en protégeant l'équipe.", "Interroger les témoins ou examiner les anomalies pour comprendre la faille.", "Repousser les créatures qui gardent le point d'ancrage.", "Activer le sceau et vérifier que la faille est stabilisée."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 5,
@@ -71,7 +76,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.6 : La Confrontation avec Griffith",
         description: "Griffith, le Chef des Apôtres, rassemble les armées démoniaques au sommet de la Tour de la Main.",
-        objective: "Ascends la Tour de la Main et affronte l'Apôtre Griffith.",\n        objectives: ["Obtenir des renseignements sur les défenses de la Tour de la Main.", "Atteindre le premier niveau et trouver un passage vers les étages supérieurs.", "Surmonter les épreuves et gardiens de la tour.", "Atteindre le sommet et confronter Griffith.", "Survivre à la confrontation et découvrir les conséquences de son issue."],
+        objective: "Ascends la Tour de la Main et affronte l'Apôtre Griffith.",
+        objectives: ["Obtenir des renseignements sur les défenses de la Tour de la Main.", "Atteindre le premier niveau et trouver un passage vers les étages supérieurs.", "Surmonter les épreuves et gardiens de la tour.", "Atteindre le sommet et confronter Griffith.", "Survivre à la confrontation et découvrir les conséquences de son issue."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 6,
@@ -84,7 +90,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.7 : Le Jugement des Âmes",
         description: "Ton âme doit être purifiée et pesée devant le Juge Orpheon à Nécropolis.",
-        objective: "Présente-toi au Trône du Jugement à Nécropolis et soumets ton essence au Juge Orpheon.",\n        objectives: ["Trouver un guide capable de mener jusqu'au Trône du Jugement.", "Traverser l'Allée des Tombeaux et écouter les âmes qui y résident.", "Présenter les preuves de son parcours au Juge Orpheon.", "Répondre à son jugement et affronter l'épreuve qu'il impose.", "Accepter ou contester la décision et en assumer les conséquences."],
+        objective: "Présente-toi au Trône du Jugement à Nécropolis et soumets ton essence au Juge Orpheon.",
+        objectives: ["Trouver un guide capable de mener jusqu'au Trône du Jugement.", "Traverser l'Allée des Tombeaux et écouter les âmes qui y résident.", "Présenter les preuves de son parcours au Juge Orpheon.", "Répondre à son jugement et affronter l'épreuve qu'il impose.", "Accepter ou contester la décision et en assumer les conséquences."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 7,
@@ -97,7 +104,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.8 : Le Secret de l'Idée du Mal",
         description: "Découvre la source du désespoir des mortels scellée dans le Miroir Déformé.",
-        objective: "Pénètre dans le Miroir Déformé et confronte le Héraut Void.",\n        objectives: ["Rassembler des témoignages sur les distorsions du Miroir.", "Trouver l'accès au Miroir Déformé.", "Résoudre les énigmes de reflets sans perdre ses repères.", "Découvrir la vérité cachée derrière les visions.", "Confronter le Héraut Void et décider du sort des révélations."],
+        objective: "Pénètre dans le Miroir Déformé et confronte le Héraut Void.",
+        objectives: ["Rassembler des témoignages sur les distorsions du Miroir.", "Trouver l'accès au Miroir Déformé.", "Résoudre les énigmes de reflets sans perdre ses repères.", "Découvrir la vérité cachée derrière les visions.", "Confronter le Héraut Void et décider du sort des révélations."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 8,
@@ -110,7 +118,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.9 : La Révolution de la Renaissance",
         description: "Rassemble les dirigeants des 17 Royaumes d'ATR pour l'ultime bataille contre l'Éclipse.",
-        objective: "Obtiens le ralliement de l'Empereur Valerius II et déclenche la mobilisation générale.",\n        objectives: ["Réunir des preuves de la menace qui approche.", "Rencontrer l'Empereur Valerius II et présenter la situation.", "Négocier avec plusieurs représentants de royaumes aux intérêts divergents.", "Résoudre au moins une opposition diplomatique majeure.", "Obtenir le ralliement impérial et transmettre l'ordre de mobilisation."],
+        objective: "Obtiens le ralliement de l'Empereur Valerius II et déclenche la mobilisation générale.",
+        objectives: ["Réunir des preuves de la menace qui approche.", "Rencontrer l'Empereur Valerius II et présenter la situation.", "Négocier avec plusieurs représentants de royaumes aux intérêts divergents.", "Résoudre au moins une opposition diplomatique majeure.", "Obtenir le ralliement impérial et transmettre l'ordre de mobilisation."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 9,
@@ -123,7 +132,8 @@ const MANDATORY_MAIN_QUESTS = [
     {
         title: "Ch.10 : L'Apothéose de Caelum",
         description: "L'ultime chapitre de la Causalité. Brise le cycle de la Renaissance et affronte l'Entité Primordiale.",
-        objective: "Défie l'Entité Primordiale au Zénith Absolu et accomplis ton destin ultime.",\n        objectives: ["Atteindre le Zénith Absolu et découvrir les règles de ce lieu.", "Rassembler les éléments nécessaires pour briser le cycle.", "Affronter les gardiens de la causalité.", "Confronter l'Entité Primordiale.", "Faire un choix final et en vivre les conséquences dans le monde."],
+        objective: "Défie l'Entité Primordiale au Zénith Absolu et accomplis ton destin ultime.",
+        objectives: ["Atteindre le Zénith Absolu et découvrir les règles de ce lieu.", "Rassembler les éléments nécessaires pour briser le cycle.", "Affronter les gardiens de la causalité.", "Confronter l'Entité Primordiale.", "Faire un choix final et en vivre les conséquences dans le monde."],
         type: "main_mandatory",
         chain: "La Renaissance de la Causalité",
         step: 10,
@@ -318,7 +328,8 @@ async function updateNPCRelationship(playerWhatsappId, npcId, npcName, changes =
 }
 
 module.exports = {
-    MANDATORY_MAIN_QUESTS,\n    WORLD_SIDE_QUESTS,
+    MANDATORY_MAIN_QUESTS,
+    WORLD_SIDE_QUESTS,
     getOrAssignMandatoryMainQuest,
     verifyRegionAccess,
     getNPCRelationship,
