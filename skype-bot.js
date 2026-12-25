@@ -657,6 +657,9 @@ if (require.main === module) {
     .then(() => {
       console.log('[CORE] Base de données prête. Lancement prioritaire de WhatsApp...');
 
+      // Le monde et ses cycles démarrent même si WhatsApp est temporairement hors ligne.
+      startDayNightCycle();
+
       // Démarrer Baileys immédiatement après la base, sans attendre les tâches secondaires.
       try {
         startModelServer();
