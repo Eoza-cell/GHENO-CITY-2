@@ -1367,6 +1367,13 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   }
 
   const hints = [];
+  try {
+      const academyContext = await require('./atr-academy-system').getAcademyContext(player);
+      hints.push('DOSSIER ACADÉMIQUE — SOURCE DE VÉRITÉ : ' + academyContext +
+          ' Ne prétends jamais qu’une inscription, une chambre ou un cours existe si le dossier persistant ne le confirme pas. Si le joueur demande à s’inscrire, traite cela comme une action administrative réelle et utilise le système d’inscription ; ne simule pas une confirmation dans le récit.');
+  } catch (academyContextError) {
+      console.warn('[ACADEMY] Could not load student context:', academyContextError.message);
+  }
 
   if (canonicalQuestGiver) hints.push("CONTINUITÉ DE L'ÉPREUVE — INSTRUCTEUR : Capitaine Roderic Valen reste l'unique instructeur de cette évaluation. Garde son nom, son grade, sa personnalité exigeante et méthodique ainsi que le fil de son dialogue. Ne le transforme pas en garde et ne recommence pas son introduction. Identifie précisément l'étape active et réponds à l'action actuelle, pas à une ancienne. Mentionner le mannequin ou le nom d'une compétence ne signifie PAS que la démonstration a été exécutée ni réussie. Une validation exige une action explicitement réalisée, une technique réellement connue et une exécution plausible selon les statistiques, l'énergie et le contrôle. Si le joueur pose une question, observe ou exprime une intention, Roderic répond ou attend ; la progression ne bouge pas. En cas d'échec ou d'imprécision, décris le résultat et donne un conseil concret sans recommencer l'épreuve. N'invente ni nouvelle technique, ni réussite automatique, ni récompense.");
   if (hasMovement) hints.push("⚠️ UN JOUEUR SOUHAITE SE DÉPLACER. Priorise la description du nouveau lieu.");
