@@ -897,8 +897,8 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
       return;
   }
   // Academy enrollment is a database action, never a narrative assumption.
-  if (/\\b(inscrire|inscription|m inscrire|integrer|admission)\\b/.test(normalizedActionForGuard) &&
-      /\\b(academie|academique|lycee|ecole)\\b/.test(normalizedActionForGuard)) {
+  if (/\b(inscrire|inscription|m inscrire|integrer|admission)\b/.test(normalizedActionForGuard) &&
+      /\b(academie|academique|lycee|ecole)\b/.test(normalizedActionForGuard)) {
       try {
           const academy = require('./atr-academy-system');
           const schools = await School.findAll({ where: { kingdomName: player.location }, limit: 20 });
@@ -919,7 +919,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   }
 
   // A quest-giver physically present may commission a persistent multi-stage mission.
-  if (/\\b(demande|demander|propose|proposer|confie|veux)\\b.{0,35}\\b(mission|quete|travail|tache)\\b/.test(normalizedActionForGuard)) {
+  if (/\b(demande|demander|propose|proposer|confie|veux)\\b.{0,35}\\b(mission|quete|travail|tache)\b/.test(normalizedActionForGuard)) {
       try {
           const nearbyGivers = await NPC.findAll({
               where: { location: player.location, subLocation: player.subLocation, questGiver: true },
