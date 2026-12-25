@@ -1228,7 +1228,7 @@ commands.set('up', async (sock, message, args) => {
 commands.set('boutique', async (sock, message, args) => {
     const replyJid = message.key.remoteJid;
     let page = 1;
-    let filterType = null; // 'weapon', 'clothing', or null (all)
+    let filterType = null; // weapon, clothing, food, ingredient, consumable, material, object
     let searchKeyword = null;
 
     if (args && args.length > 0) {
@@ -1311,7 +1311,7 @@ commands.set('boutique', async (sock, message, args) => {
         }
         caption += `📊 Total : *${count.toLocaleString()}* articles légendaires dans la base de données !\n\n`;
         caption += `💡 *Astuce de navigation :*\n`;
-        caption += `Utilisez \`/boutique [recherche/catégorie] [page]\` pour feuilleter les milliers d'armes.\n`;
+        caption += `Utilisez \`/boutique [recherche/catégorie] [page]\` pour explorer les étals, équipements, aliments, condiments et objets.\n`;
         caption += `├ Ex: \`/boutique arme 2\`\n`;
         caption += `├ Ex: \`/boutique vetement 1\`\n`;
         caption += `├ Ex: \`/boutique dague\`\n`;
