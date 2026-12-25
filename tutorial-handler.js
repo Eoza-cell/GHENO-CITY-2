@@ -402,6 +402,66 @@ async function handleTutorialAction(sock, message, player, actionText) {
         // freeform fight. One instructor, one arena, and no surprise opponents.
         const turnsSoFar = Math.max(0, Number(player.tutorialTurns) || 0);
         const nextExchange = turnsSoFar + 1;
+
+        // Deterministic local referee for the onboarding sparring match.
+        // Clear physical actions must never depend on an external LLM being available.
+        const normalizedAction = String(actionText || '').toLowerCase()
+            .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+        const isAttack = /\\b(attaque|attaquer|frappe|frapper|tape|taper|poignarde|poignarder|estoc|taillade|coup|assene|fonce sur|fondre sur)\\b/.test(normalizedAction);
+        const isDefence = /\\b(par(e|er)|bloque|bloquer|esquive|esquiver|protege|proteger|me baisse|me couvre|me defend)\\b/.test(normalizedAction);
+        const isMovement = /\\b(avance|avancer|approche|approcher|recule|reculer|deplace|deplacer|me releve|me redresse|me positionne|me place|contourne|contourner|bondis|cours|marche|saisis|prends|garde ma dague)\\b/.test(normalizedAction);
+        const mentionsInstructor = /\\b(instructeur|son torse|son flanc|son epaule|lui|face a lui|vers lui)\\b/.test(normalizedAction);
+        const clearAction = (isAttack && (mentionsInstructor || /\\b(attaque|frappe|poignarde)\\b/.test(normalizedAction)))
+            || isDefence || isMovement;
+
+        if (clearAction) {
+            let narrative = '';
+            let healthChange = 0;
+            if (isAttack) {
+                if (nextExchange === 1) {
+                    narrative = "Tu engages ton attaque. L'Instructeur pivote au dernier instant et détourne ta trajectoire avec sa garde. Ta dague ne touche pas sa cible. Il te repousse d'un pas et lance : « Ne mise pas tout sur la vitesse. Lis d'abord ma posture. »";
+                    healthChange = -2;
+                } else if (nextExchange === 2) {
+                    narrative = "Tu relances une attaque. L'Instructeur esquive latéralement et laisse volontairement une ouverture, puis arrête son mouvement avant de te toucher : « Tu regardes la cible, mais tu oublies ses appuis. Corrige ton angle. »";
+                } else {
+                    narrative = "Tu attaques une dernière fois. L'Instructeur pare proprement, puis abaisse sa garde. « Bien. Tu as identifié une cible, engagé ton mouvement et gardé le contrôle. L'exercice est terminé. »";
+                }
+            } else if (isDefence) {
+                narrative = nextExchange === 1
+                    ? "Tu adoptes une garde. L'Instructeur teste ta défense d'un mouvement bref ; tu encaisses la pression sans perdre l'équilibre. « Bien. Garde les yeux sur les épaules, pas sur l'arme. »"
+                    : nextExchange === 2
+                        ? "Tu ajustes ta défense au bon moment. L'Instructeur interrompt son geste et acquiesce : « Tu commences à anticiper. Ne reste pas figé. »"
+                        : "Tu maintiens ta garde et contrôles la distance. L'Instructeur recule : « C'est suffisant. Tu sais maintenant défendre ta position. »";
+            } else {
+                narrative = nextExchange === 1
+                    ? "Tu te relèves et avances dans l'arène, ta dague en main. L'Instructeur se décale pour te faire face : « Bien. Stabilise tes appuis avant d'attaquer. »"
+                    : nextExchange === 2
+                        ? "Tu changes d'angle et ajustes la distance. L'Instructeur suit ton déplacement sans te quitter des yeux : « Mieux. Maintenant, transforme ce placement en action. »"
+                        : "Tu prends une dernière position stable. L'Instructeur baisse sa garde : « Tu as compris les bases du déplacement et du placement. Exercice terminé. »";
+            }
+
+            const nextHealth = Math.max(1, Math.min(Number(player.maxHealth) || 100, Number(player.health) + healthChange));
+            const tutorialComplete = nextExchange >= 3;
+            await player.update({
+                tutorialTurns: nextExchange,
+                ...(healthChange !== 0 ? { health: nextHealth } : {}),
+                ...(tutorialComplete ? { tutorialStep: 3, mode: 'normal' } : {})
+            });
+
+            if (healthChange !== 0) narrative += `\\n\\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
+            narrative += tutorialComplete
+                ? "\\n\\n*🏆 Les trois exercices sont terminés. Tu peux maintenant commencer ton aventure avec /menu.*"
+                : `\\n\\n*Exercice ${nextExchange}/3 terminé.*`;
+
+            await sendWithImage(sock, jid, { narrative });
+            console.log(`[TUTORIAL REFEREE] player=${player.name} exchange=${nextExchange}/3 type=${isAttack ? 'attack' : isDefence ? 'defence' : 'movement'} completed=${tutorialComplete}`);
+            return;
+        }
+
+        if (/^next\\b|^suivant\\b|^[?.!]+$/.test(normalizedAction.trim())) {
+            await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
+            return;
+        }
         const systemPrompt = `
 Tu es l'Instructeur officiel de la simulation de GHENO CITY.
 PERSONNAGES ET LIEU FIXES : le seul adversaire est l'Instructeur déjà présenté. Le combat se déroule dans la même arène d'entraînement. N'introduis jamais de colosse, cartel, garde, deuxième adversaire ou nouveau lieu. Ne change jamais l'identité de l'Instructeur.
