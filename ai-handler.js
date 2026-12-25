@@ -1696,9 +1696,6 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
         return "- " + details.join(" | ");
       }).join("\\n")
     : "Aucune technique enregistrée dans la BD.";
-  const inventoryState = Array.isArray(player.inventory)
-    ? player.inventory.map(item => typeof item === 'string' ? item : (item.name || item.label || JSON.stringify(item))).join(', ')
-    : String(player.inventory || 'Inventaire non renseigné');
   const equippedWeaponState = player.equippedWeapon || player.weapon || player.mainWeapon || 'Aucune arme équipée explicitement';
 
   const allKingdoms = await Kingdom.findAll();
