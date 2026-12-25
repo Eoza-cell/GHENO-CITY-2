@@ -129,7 +129,7 @@ commands.set('famille', async (sock, message) => {
     return sock.sendMessage(replyJid, { text: '👑 *HÉRITAGE FAMILIAL*\n\nTa lignée : *' + player.family + '*\nCet héritage est définitif : la roue ne peut pas être relancée.\n🍀 Chance actuelle : ' + player.luck + '\n\nLes bonus de ta famille sont déjà inscrits dans tes statistiques.' });
   }
 
-  const result = pickFamily(player.luck);
+  const result = pickFamily();
   const updates = {};
   for (const [stat, amount] of Object.entries(result.bonus)) updates[stat] = Math.min(9999, Number(player[stat] || 0) + amount);
   updates.family = result.name;
@@ -137,14 +137,14 @@ commands.set('famille', async (sock, message) => {
   await player.update(updates);
 
   const wheel = await renderWheel(result);
-  const bonusText = Object.entries(result.bonus).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ');
+  const bonusText = Object.entries(result.bonus || {}).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ') || 'Aucun bonus de lignée';
   const caption = '🎡 *LA ROUE DU DESTIN — HÉRITAGE SCELLÉ*\n\n' +
     'La roue ralentit… les sceaux s’alignent…\n\n' +
     '👑 *Famille : ' + result.name + '*\n' +
     '✦ ' + result.trait + '\n' +
     '📈 Bonus permanents : ' + bonusText + '\n' +
     '🍀 Chance prise en compte : ' + player.luck + '\n\n' +
-    'Le tirage est aléatoire et enregistré. Chaque héritier ne peut tourner la roue qu’une seule fois.';
+    '75 % des personnages naissent sans maison noble. Le tirage est sauvegardé et ne peut pas être relancé.';
   await sock.sendMessage(replyJid, { image: wheel, caption });
 });
 commands.set('roue', commands.get('famille'));
@@ -3819,8 +3819,8 @@ async function handleCommand(sock, message, downloadMediaMessage) {
 
       if (player.registrationStep === 'awaiting_origin') {
           if (input.length < 2 || input.length > 60) return sendRegistration(3, "⚠️ Indique une origine de 2 à 60 caractères.");
-          await player.update({ family: input, registrationStep: 'awaiting_race' });
-          await sendRegistration(4, "🧬 *ÉTAPE 5/8 — RACE*\\nChoisis : Humain, Elfe, Nain, Homme-bête, Démon, Esprit ou Dragon.");
+          await player.update({ location: input, family: 'Aucune', registrationStep: 'awaiting_race' });
+          await sendRegistration(4, "🧬 *ÉTAPE 5/8 — RACE*\\nChoisis : Humain, Elfe, Nain, Homme-bête, Démon, Esprit ou Dragon.\\nTa famille noble sera tirée séparément avec la roue du destin après ta création.");
           return;
       }
 
