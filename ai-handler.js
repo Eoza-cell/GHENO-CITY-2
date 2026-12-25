@@ -1515,7 +1515,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const activeQuests = playerQuests.filter(q => ['in_progress', 'active'].includes(q.PlayerQuest.status));
   const questState = activeQuests.length > 0 ? "Quêtes: " + activeQuests.map(q => `${q.title}(Objectif:${q.objective}, Progrès:${q.PlayerQuest.progress}%, Récompenses:${q.reward_col}Col/${q.reward_xp}XP)`).join(',') : "Pas de quête";
 
-  const availableQuestState = "Quêtes Dispo: " + availableQuests.map(q => `${q.title} (Rang ${q.rank_required} | Coop: ${q.isMultiplayer ? "oui" : "non"} | Lieu: ${q.subLocation || "non précisé"})`).join(', ');
+  const availableQuestState = "Quêtes Dispo: " + availableQuests.filter(q => !q.conditions?.requiredFamily || String(q.conditions.requiredFamily) === String(player.family || "Aucune")).map(q => `${q.title} (Rang ${q.rank_required} | Coop: ${q.isMultiplayer ? "oui" : "non"} | Lieu: ${q.subLocation || "non précisé"})`).join(', ');
 
   const dungeons = await Dungeon.findAll({ limit: 1 });
   const dungeonState = "Donjon: " + dungeons.map(d => `${d.name}(${d.rank})`).join(',');
