@@ -138,6 +138,7 @@ commands.set('famille', async (sock, message) => {
   await player.update(updates);
 
   const wheel = await renderWheel(result);
+  const wheelUrl = (process.env.RENDER_EXTERNAL_URL || 'https://gheno-city-2-pp9s.onrender.com').replace(/\\/$/, '') + '/family-wheel?family=' + encodeURIComponent(result.name);
   const bonusText = Object.entries(result.bonus || {}).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ') || 'Aucun bonus de lignée';
   const caption = '🎡 *LA ROUE DU DESTIN — HÉRITAGE SCELLÉ*\n\n' +
     'La roue ralentit… les sceaux s’alignent…\n\n' +
@@ -145,7 +146,7 @@ commands.set('famille', async (sock, message) => {
     '✦ ' + result.trait + '\n' +
     '📈 Bonus permanents : ' + bonusText + '\n' +
     '🍀 Chance prise en compte : ' + player.luck + '\n\n' +
-    '75 % des personnages naissent sans maison noble. Le tirage est sauvegardé et ne peut pas être relancé.';
+    '75 % des personnages naissent sans maison noble. Le tirage est sauvegardé et ne peut pas être relancé.\\n🌐 Roue animée : ' + wheelUrl;
   await sock.sendMessage(replyJid, { image: wheel, caption });
 });
 commands.set('roue', commands.get('famille'));
@@ -3863,8 +3864,9 @@ async function handleCommand(sock, message, downloadMediaMessage) {
                   statUpdates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, lineage.name === 'Aucune' ? 'Origine libre' : 'Héritage ' + lineage.name].filter(Boolean).join(' • ');
                   await player.update(statUpdates);
                   const lineageWheel = await renderWheel(lineage);
+                  const lineageWheelUrl = (process.env.RENDER_EXTERNAL_URL || 'https://gheno-city-2-pp9s.onrender.com').replace(/\\/$/, '') + '/family-wheel?family=' + encodeURIComponent(lineage.name);
                   const lineageBonus = Object.entries(lineage.bonus || {}).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ') || 'Aucun bonus de lignée';
-                  const lineageCaption = '🎡 *ROUE DU DESTIN — TIRAGE UNIQUE*\\n\\n👑 *' + (lineage.name === 'Aucune' ? 'Sans famille noble' : 'Maison ' + lineage.name) + '*\\n' + lineage.trait + '\\n🏛️ ' + lineage.status + '\\n📍 ' + lineage.seat + '\\n📈 ' + lineageBonus + '\\n🎲 Probabilité : ' + Number(lineage.probability || 0).toFixed(2) + '%\\n\\n75 % des personnages naissent sans maison noble. Résultat enregistré définitivement.';
+                  const lineageCaption = '🎡 *ROUE DU DESTIN — TIRAGE UNIQUE*\\n\\n👑 *' + (lineage.name === 'Aucune' ? 'Sans famille noble' : 'Maison ' + lineage.name) + '*\\n' + lineage.trait + '\\n🏛️ ' + lineage.status + '\\n📍 ' + lineage.seat + '\\n📈 ' + lineageBonus + '\\n🎲 Probabilité : ' + Number(lineage.probability || 0).toFixed(2) + '%\\n\\n75 % des personnages naissent sans maison noble. Résultat enregistré définitivement.\\n🌐 Roue animée : ' + lineageWheelUrl;
                   await sock.sendMessage(replyJid, { image: lineageWheel, caption: lineageCaption });
               }
           } else await sendRegistration(6, "⚠️ Description trop courte ou trop longue (5–1000 caractères).");
