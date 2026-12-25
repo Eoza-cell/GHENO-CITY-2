@@ -809,7 +809,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
     // Execute every quest marker emitted by the narrator. Previously these
     // markers were stripped from the response but never applied to PlayerQuest,
     // which made active missions appear permanently stuck.
-    const questActionRegex = /\[\s*(START_MULTIPLAYER_QUEST|START_QUEST|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\s*:\s*([^\]]+)\]/gi;
+    const questActionRegex = /\[\s*(START_MULTIPLAYER_QUEST|START_QUEST|ADVANCE_QUEST_OBJECTIVE|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\s*:\s*([^\]]+)\]/gi;
     let questActionMatch;
     while ((questActionMatch = questActionRegex.exec(text)) !== null) {
         const type = questActionMatch[1].toUpperCase();
@@ -830,6 +830,9 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                 } else {
                     line = await questUtils.startQuest(player, title);
                 }
+            } else if (type === 'ADVANCE_QUEST_OBJECTIVE') {
+                const objectiveIndex = Number(args[1]);
+                line = await questUtils.advanceQuestObjective(player, title, objectiveIndex, true, args.slice(2).join(' | '));
             } else if (type === 'PROGRESS_QUEST' || type === 'PROGRES_QUETE' || type === 'PROGRESS_MULTIPLAYER_QUEST') {
                 const progress = args[1] || '0';
                 if (type === 'PROGRESS_MULTIPLAYER_QUEST') {
@@ -869,7 +872,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
         .replace(/\[\s*CREATE_QUEST_JSON\s*:\s*\{[\s\S]*?\}\s*\]/gi, '')
         .replace(/```json[\s\S]*?CREATE_QUEST_JSON[\s\S]*?```/gi, '')
         .replace(/\{\s*["']CREATE_QUEST_JSON["']\s*:\s*\{[\s\S]*?\}\s*\}/gi, '')
-        .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*(?:START_QUEST|DEBUT_QUETE|START_MULTIPLAYER_QUEST|PROGRESS_MULTIPLAYER_QUEST|COMPLETE_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST|ADVANCE_QUEST_OBJECTIVE|LEARN_SKILL|APPRENDRE_COMPETENCE|TECHNIQUE|ITEM_ADD|ITEMS?|OBJET_AJOUT|new_sub_location|new_location|SPAWN_NPC|SPAWN_MONSTER|ANNONCE)\s*:[^\]]*\]/gi, '')
         .replace(/\/save\s+(?:[A-Za-z0-9À-ÿ _.'-]+\s*:\s*)?(?:HP|PV|VIE|MP|PM|MANA|XP|EXP|EXPERIENCE|COL|GOLD|OR|SP|FOR|STRENGTH|AGI|AGILITY|INT|INTELLIGENCE|DEF|DEFENSE|LUK|LUCK|ENERGY|ENERGIE|STAMINA|ENDURANCE)\s*[+-]\s*\d+/gi, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
@@ -1934,7 +1937,7 @@ ACADÉMIES, ROYAUMES ET VIE SOCIALE
 - Un rang supérieur conserve un avantage réel. Battre un adversaire nettement supérieur exige préparation, stratégie concrète, exploitation d'une faiblesse, ressources et risques crédibles. Aucune victoire miraculeuse sur une idée vague.
 
 MÉCANIQUE DE JEU — MARQUEURS INTERNES :
-Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [PROGRESS_MULTIPLAYER_QUEST: titre | 40], [COMPLETE_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
+Après la narration, écris les marqueurs mécaniques nécessaires sur des lignes séparées. Ne crée pas de marqueur pour embellir le texte : il doit correspondre à une conséquence réelle. Utilise [HP -12], [Nom exact: HP -12], [MP -8], [XP +20], [COL +15], [NPC_HP: Nom exact du PNJ | -18], [MONSTER_HP: Nom exact du monstre | -18]. Les progrès durables utilisent [FOR +1], [AGI +1], [INT +1], [DEF +1] ou [LUK +1], uniquement après un entraînement ou un exploit justifié. Les quêtes à objectifs utilisent [ADVANCE_QUEST_OBJECTIVE: titre exact | numéro objectif] uniquement après validation concrète de l'étape en cours. Les quêtes utilisent [START_QUEST: titre], [PROGRESS_QUEST: titre | 40] seulement pour les quêtes sans checklist, [COMPLETED_QUEST: titre] uniquement lorsque tous les objectifs sont validés, [START_MULTIPLAYER_QUEST: titre], [PROGRESS_MULTIPLAYER_QUEST: titre | 40], [COMPLETE_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}] et [UPDATE_QUEST: titre | branche | notes]. Lorsqu'un PNJ présent et crédible propose une mission, crée-la réellement avec CREATE_QUEST_JSON, en précisant questGiverName et isMultiplayer si plusieurs joueurs sont concernés. Les marqueurs sont retirés avant l'envoi au joueur.
 
 ORDRE DE FIABILITÉ :
 Les faits persistants et la cohérence priment sur l'immersion. La narration reste libre dans ce cadre : elle peut être brève, calme, ouverte ou descriptive selon l'action. Aucun rythme ni événement n'est obligatoire.`;
@@ -2453,7 +2456,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
 11. Ne réponds JAMAIS avec des étiquettes techniques comme "User Safety: safe", "assistant:", "system:", ni avec une analyse de sécurité. Réponds uniquement par la narration RP.
 12. DIALOGUE VIVANT : lorsqu'un joueur s'adresse à un PNJ présent, fais réagir ce PNJ lui-même. Décris un mouvement observable adapté à son caractère (regard, posture, geste, déplacement, expression), puis sa réponse. Ne fais pas parler un PNJ absent et ne transforme pas chaque échange en longue cinématique.
 13. COMBAT : arbitre chaque résultat selon les statistiques réelles, le rang, les compétences, l'équipement, la distance, la fatigue, la surprise et l'environnement. Aucun succès automatique.
-14. SAUVEGARDE : après la narration, ajoute les marqueurs mécaniques justifiés sur des lignes séparées : [HP -N], [Nom exact: HP -N], [MP -N], [XP +N], [COL +N], [FOR +N], [AGI +N], [INT +N], [DEF +N], [LUK +N], [NPC_HP: Nom PNJ | -N], [MONSTER_HP: Nom monstre | -N], [START_QUEST: titre], [PROGRESS_QUEST: titre | 40], [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}], [UPDATE_QUEST: titre | branche | notes], [LEARN_SKILL: nom]. Ces marqueurs sont cachés au joueur et ne doivent correspondre qu'à des conséquences réellement décrites.
+14. SAUVEGARDE : après la narration, ajoute les marqueurs mécaniques justifiés sur des lignes séparées : [HP -N], [Nom exact: HP -N], [MP -N], [XP +N], [COL +N], [FOR +N], [AGI +N], [INT +N], [DEF +N], [LUK +N], [NPC_HP: Nom PNJ | -N], [MONSTER_HP: Nom monstre | -N], [START_QUEST: titre], [ADVANCE_QUEST_OBJECTIVE: titre exact | numéro objectif], [PROGRESS_QUEST: titre | 40] pour les quêtes sans checklist, [COMPLETED_QUEST: titre], [START_MULTIPLAYER_QUEST: titre], [CREATE_QUEST_JSON: {\"title\":\"...\",\"description\":\"...\",\"objective\":\"...\",\"rank_required\":\"∆\",\"reward_xp\":30,\"reward_col\":20,\"type\":\"side\",\"isMultiplayer\":false}], [UPDATE_QUEST: titre | branche | notes], [LEARN_SKILL: nom]. Ces marqueurs sont cachés au joueur et ne doivent correspondre qu'à des conséquences réellement décrites.
 15. Les PNJ présents réagissent selon leurs PV, force, agilité et défense.
 16. INDIVIDUALITÉ : respecte les biographies, valeurs, peurs, ambitions, habitudes, voix, humeur, stress, relations et souvenirs fournis pour chaque PNJ. Aucun PNJ n'est un figurant interchangeable.
 17. AUTONOMIE : pendant que le joueur agit, les PNJ peuvent poursuivre leurs tâches, discuter entre eux, enseigner, s'entraîner, surveiller, commercer, enquêter, refuser ou intervenir selon leur rôle et leur caractère. Ne les fais pas attendre systématiquement le joueur.
