@@ -33,6 +33,9 @@ async function startQuest(player, title) {
     const quest = await findQuest(title);
     if (!quest) return null;
 
+    const questConditions = quest.conditions || {};
+    if (questConditions.requiredFamily && String(player.family || 'Aucune') !== String(questConditions.requiredFamily)) return null;
+
     const existing = await getPlayerQuest(player, quest);
     if (existing && existing.status === 'in_progress') return null;
     if (existing && existing.status === 'completed') return null;
