@@ -163,10 +163,18 @@ async function callNvidia(system, prompt, options = {}) {
     }
 
     const model = options.nvidiaModel || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
-    const timeoutMs = Math.max(15000, Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '95000', 10));
-    const maxTokens = Math.min(16384, Math.max(256, Number.parseInt(
+    // Keep player actions responsive: a stalled NVIDIA stream must not block
+    // the WhatsApp conversation for 95 seconds before the fallback can run.
+    const requestedTimeout = Number.parseInt(process.env.NVIDIA_TIMEOUT_MS || '25000', 10);
+    const timeoutMs = options.playerAction
+        ? Math.min(22000, Math.max(8000, requestedTimeout))
+        : Math.max(15000, requestedTimeout);
+    const requestedTokens = Number.parseInt(
         options.maxOutputTokens || process.env.NVIDIA_MAX_TOKENS || '8192', 10
-    )));
+    );
+    const maxTokens = Math.min(16384, Math.max(256,
+        options.playerAction ? Math.min(3072, requestedTokens) : requestedTokens
+    ));
 
     try {
         console.log('[AI] NVIDIA NIM streaming → ' + model);
@@ -181,7 +189,9 @@ async function callNvidia(system, prompt, options = {}) {
                 temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 1,
                 top_p: 0.95,
                 max_tokens: maxTokens,
-                reasoning_budget: Math.min(maxTokens, Math.max(0, Number.parseInt(process.env.NVIDIA_REASONING_BUDGET || '8192', 10))),
+                reasoning_budget: Math.min(maxTokens, Math.max(0, Number.parseInt(
+                    options.playerAction ? '768' : (process.env.NVIDIA_REASONING_BUDGET || '8192'), 10
+                ))),
                 stream: true,
                 seed: 42,
                 chat_template_kwargs: { enable_thinking: true }
@@ -498,9 +508,11 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
 // A single RP action must never wait through every provider's full timeout chain.
 async function callAI(systemPrompt, userPrompt, options = {}) {
     const configuredTimeout = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '105000', 10));
-    // NVIDIA Nemotron can take over a minute on a cold/loaded free endpoint.
-    // Do not cancel the request at 25 seconds before its completed stream arrives.
-    const timeoutMs = options.playerAction ? Math.max(105000, configuredTimeout) : configuredTimeout;
+    // Player actions need a fast fallback path; provider-specific timeouts
+    // are enforced inside callAIProviders so one stalled endpoint cannot freeze RP.
+    const timeoutMs = options.playerAction
+        ? Math.min(75000, Math.max(30000, configuredTimeout))
+        : configuredTimeout;
     let timer;
     try {
         return await Promise.race([
