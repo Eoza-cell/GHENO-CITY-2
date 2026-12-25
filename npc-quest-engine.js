@@ -70,19 +70,54 @@ async function offerQuestToPlayer(player, questId) {
 }
 
 async function createContextualNpcQuest(player, npc) {
-  const specialty = clean(npc.specialty || npc.role || 'services locaux', 120);
-  const questTitle = 'La demande de ' + npc.name;
-  const objectives = [
-    { title: 'Comprendre la demande', description: 'Écouter les détails de la demande de ' + npc.name + ' et identifier précisément le problème à résoudre.' },
-    { title: 'Rassembler les éléments', description: 'Explorer le lieu indiqué et réunir les informations ou ressources nécessaires sans conclure prématurément.' },
-    { title: 'Faire son rapport', description: 'Revenir auprès de ' + npc.name + ' et présenter les résultats afin qu’il puisse vérifier le travail accompli.' }
-  ];
+  const profile = clean([npc.role, npc.specialty, npc.description].filter(Boolean).join(' — '), 500);
+  const profileText = clean([npc.role, npc.specialty].filter(Boolean).join(' '), 240).toLowerCase();
+  let title = 'Une affaire à régler pour ' + npc.name;
+  let description = npc.name + ', ' + (npc.role || 'un habitant') + ', sollicite ton aide. ' + clean(npc.description || '', 700) + ' Sa spécialité : ' + clean(npc.specialty || 'affaires locales', 120) + '. Il attend une intervention suivie et un rapport vérifiable.';
+  let objectives;
+  let type = 'SIDE';
+  if (/capitaine|milice|garde|soldat|officier/.test(profileText)) {
+    title = 'Patrouille et rapport d’Eldoria — ' + npc.name;
+    objectives = [
+      { title: 'Recevoir les consignes', description: 'Écouter les instructions de ' + npc.name + ' et relever la zone, les risques et les règles de patrouille.' },
+      { title: 'Inspecter le secteur', description: 'Parcourir le secteur indiqué, observer les traces et identifier les faits sans engager inutilement un affrontement.' },
+      { title: 'Rendre compte', description: 'Revenir auprès de ' + npc.name + ' et présenter les observations permettant à la milice de décider de la suite.' }
+    ];
+  } else if (/professeur|enseignant|directeur|maitre|maîtresse|academ|école|lycee/.test(profileText)) {
+    title = 'Travail pratique de l’académie — ' + npc.name;
+    type = 'ACADEMY';
+    objectives = [
+      { title: 'Obtenir le sujet', description: 'Écouter le cours ou le sujet confié par ' + npc.name + ' et noter les critères d’évaluation.' },
+      { title: 'Réaliser les recherches', description: 'Consulter les ressources et interroger les personnes ou archives autorisées pour réunir des éléments fiables.' },
+      { title: 'Présenter le travail', description: 'Remettre le résultat à ' + npc.name + ' et répondre à ses questions de vérification.' }
+    ];
+  } else if (/marchand|boutiquier|commerc|artisan|forgeron/.test(profileText)) {
+    title = 'Commande spéciale — ' + npc.name;
+    objectives = [
+      { title: 'Clarifier la commande', description: 'Vérifier auprès de ' + npc.name + ' les quantités, la destination et les conditions de livraison.' },
+      { title: 'Réunir les fournitures', description: 'Trouver les marchandises ou matériaux demandés auprès de sources adaptées.' },
+      { title: 'Livrer et vérifier', description: 'Rapporter les fournitures à ' + npc.name + ' et faire contrôler la commande avant validation.' }
+    ];
+  } else if (/medecin|médecin|soigneur|alchimiste|herboriste/.test(profileText)) {
+    title = 'Réapprovisionnement de l’infirmerie — ' + npc.name;
+    objectives = [
+      { title: 'Évaluer les besoins', description: 'Demander à ' + npc.name + ' quels remèdes ou ingrédients manquent et dans quelles conditions ils seront utilisés.' },
+      { title: 'Trouver les ingrédients', description: 'Identifier et réunir les composants requis en respectant les consignes de conservation.' },
+      { title: 'Remettre les composants', description: 'Présenter les ingrédients à ' + npc.name + ' pour vérification et inventaire.' }
+    ];
+  } else {
+    objectives = [
+      { title: 'Comprendre la demande', description: 'Écouter les détails de la demande de ' + npc.name + ' et identifier précisément le problème à résoudre.' },
+      { title: 'Rassembler les éléments', description: 'Explorer le lieu indiqué et réunir les informations ou ressources nécessaires sans conclure prématurément.' },
+      { title: 'Faire son rapport', description: 'Revenir auprès de ' + npc.name + ' et présenter les résultats afin qu’il puisse vérifier le travail accompli.' }
+    ];
+  }
   const quest = await createNpcQuest({
-    npcId: npc.id, player, title: questTitle,
-    description: npc.name + ', ' + (npc.role || 'un habitant') + ', sollicite ton aide. Sa spécialité est ' + specialty + '. Il expose un problème lié à la vie locale et attend une enquête suivie d’un compte rendu. Les détails et les conséquences seront précisés au fil des découvertes.',
-    objectives, type: 'SIDE', rank: player.rank || 'E',
+    npcId: npc.id, player, title,
+    description: description + ' Profil du donneur : ' + profile,
+    objectives, type, rank: player.rank || 'E',
     rewardXp: 90, rewardCol: 45,
-    conditions: { giverMustBePresent: true, requireEvidenceBeforeReport: true }
+    conditions: { giverMustBePresent: true, requireEvidenceBeforeReport: true, generatedFromNpcProfile: true }
   });
   return quest;
 }
