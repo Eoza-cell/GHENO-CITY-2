@@ -964,7 +964,16 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
               && (!q.subLocation || String(q.subLocation).toLowerCase() === String(player.subLocation || '').toLowerCase()))
               .slice(0, 3);
           let reply = '❖ ═══ ◈ BUREAU DES MISSIONS ◈ ═══ ❖\\n';
-          reply += '📜 *Mission principale en cours*\\n*' + quest.title + '*\\n' + (quest.objective || quest.description || 'Objectif à confirmer.');
+          reply += '📜 *Mission principale en cours*\\n*' + quest.title + '*\\n' + (quest.description || quest.objective || 'Objectif à confirmer.');
+          const mainObjectives = Array.isArray(quest.objectives) ? quest.objectives : [];
+          const mainProgress = Array.isArray(playerQuest?.metadata?.objectiveProgress) ? playerQuest.metadata.objectiveProgress : [];
+          if (mainObjectives.length) {
+              reply += '\\n\\n*Étapes de la mission :*';
+              mainObjectives.forEach((step, index) => {
+                  const label = typeof step === 'string' ? step : (step.title || step.description || 'Objectif');
+                  reply += '\\n' + (mainProgress[index] ? '✅ ' : (index === mainProgress.findIndex(v => v !== true) ? '🔹 ' : '🔒 ')) + (index + 1) + '. ' + label;
+              });
+          }
           reply += '\\nProgression enregistrée : ' + Number(playerQuest?.progress || 0) + '%';
           reply += '\\nRécompense : ' + Number(quest.reward_col || 0) + ' Col • ' + Number(quest.reward_xp || 0) + ' XP';
           if (localOffers.length) {
@@ -2385,7 +2394,7 @@ Quêtes Actives : ${questState}
 - Une réponse courte (« je lui réponds », « oui », « je continue ») poursuit le même échange et la même étape. Ne recrée jamais l'arrivée, le décor ou l'interlocuteur.
 - Un PNJ déjà identifié dans la scène conserve son identité, son nom, son rôle et sa position. Ne le remplace pas par un autre sergent ou un garde anonyme.
 - Fais avancer l'objectif à chaque action pertinente : dialogue, vérification, test, résultat, récompense ou nouvel objectif. Si une étape exige une preuve ou une épreuve, déclenche-la dans la narration au lieu de boucler sur la même question.
-- N'écris un marqueur de progression qu'après une action réellement validée. Utilise exactement [PROGRESS_QUEST: titre exact | 25 | étape validée] puis 50, 75 et 100 selon l'avancement réel. Utilise [COMPLETED_QUEST: titre exact] uniquement lorsque tous les objectifs sont accomplis.
+- Pour une quête avec plusieurs objectifs, valide uniquement l'étape active et écris [ADVANCE_QUEST_OBJECTIVE: titre exact | numéro] après preuve concrète. Ne saute jamais d'étape et n'utilise pas PROGRESS_QUEST pour contourner la checklist. Pour une quête simple sans checklist, PROGRESS_QUEST reste possible. COMPLETED_QUEST est permis seulement lorsque toutes les étapes sont validées par le moteur.
 - Ne démarre pas une deuxième fois une quête déjà active. Ne valide jamais une quête par simple répétition d'une phrase du joueur.
 - Si la base ne fournit pas assez d'informations pour une étape, pose une seule question utile ou crée une suite cohérente à partir de l'objectif existant, sans réinitialiser la scène.
 
