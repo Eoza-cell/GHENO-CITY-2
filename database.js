@@ -1641,6 +1641,8 @@ async function setupDatabase() {
     // Existing player progress and old quests are never reset or overwritten.
     const { seedAtrQuestCatalog } = require('./atr-quest-catalog');
     await seedAtrQuestCatalog(Quest);
+    const { seedNobleHouseQuests } = require('./atr-noble-houses');
+    await seedNobleHouseQuests(Quest);
 
     console.log('[DB] Normalizing all player stats to safeguard rank caps...');
     const rankCaps = { '∆': 400, 'F': 50, 'E': 100, 'D': 150, 'C': 250, 'B': 400, 'A-': 500, 'A': 600, 'A+': 750, 'S-': 900, 'S': 1100, 'S+': 1400, 'SS': 1800, 'SSS': 2400, 'EX': 5000 };
