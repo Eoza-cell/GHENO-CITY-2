@@ -147,7 +147,8 @@ async function completeQuest(player, title, sock) {
 
     const pq = await getPlayerQuest(player, quest);
     // Completion cannot create a quest or bypass its objective.
-    const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];\n    const objectiveProgress = Array.isArray(pq?.metadata?.objectiveProgress) ? pq.metadata.objectiveProgress : [];\n    const allObjectivesDone = !objectives.length || objectives.every((_, index) => objectiveProgress[index] === true);\n    if (!pq || pq.status !== 'in_progress' || Number(pq.progress || 0) < 100 || !allObjectivesDone) {
+    const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];
+    const objectiveProgress = Array.isArray(pq?.metadata?.objectiveProgress) ? pq.metadata.objectiveProgress : [];\n    const allObjectivesDone = !objectives.length || objectives.every((_, index) => objectiveProgress[index] === true);\n    if (!pq || pq.status !== 'in_progress' || Number(pq.progress || 0) < 100 || !allObjectivesDone) {
         console.warn(`[QUEST] Completion blocked for ${player.name}: "${quest.title}" is not active at 100%.`);
         return null;
     }
