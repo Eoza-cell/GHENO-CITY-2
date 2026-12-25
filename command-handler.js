@@ -3855,7 +3855,18 @@ async function handleCommand(sock, message, downloadMediaMessage) {
                   registrationStep: null,
                   awaitingProfilePic: true
               });
-              await sendRegistration(7, `✅ *ÉTAPE 8/8 — VALIDATION*\\n\\n*${player.name}* — ${player.race} de ${player.family}.\\n📸 Envoie une image de référence ou écris *passer*.`);
+              await sendRegistration(7, `✅ *ÉTAPE 8/8 — VALIDATION*\\n\\n*${player.name}* — ${player.race}, origine : ${player.location}.\\n📸 Envoie une image de référence ou écris *passer*.`);
+              if (!player.familyRollCompleted) {
+                  const lineage = pickFamily();
+                  const statUpdates = { family: lineage.name, familyRollCompleted: true };
+                  for (const [stat, amount] of Object.entries(lineage.bonus || {})) statUpdates[stat] = Math.min(9999, Number(player[stat] || 0) + amount);
+                  statUpdates.derivative = [player.derivative && player.derivative !== 'Aucun' ? player.derivative : null, lineage.name === 'Aucune' ? 'Origine libre' : 'Héritage ' + lineage.name].filter(Boolean).join(' • ');
+                  await player.update(statUpdates);
+                  const lineageWheel = await renderWheel(lineage);
+                  const lineageBonus = Object.entries(lineage.bonus || {}).map(([stat, amount]) => '+' + amount + ' ' + stat).join(' • ') || 'Aucun bonus de lignée';
+                  const lineageCaption = '🎡 *ROUE DU DESTIN — TIRAGE UNIQUE*\\n\\n👑 *' + (lineage.name === 'Aucune' ? 'Sans famille noble' : 'Maison ' + lineage.name) + '*\\n' + lineage.trait + '\\n🏛️ ' + lineage.status + '\\n📍 ' + lineage.seat + '\\n📈 ' + lineageBonus + '\\n🎲 Probabilité : ' + Number(lineage.probability || 0).toFixed(2) + '%\\n\\n75 % des personnages naissent sans maison noble. Résultat enregistré définitivement.';
+                  await sock.sendMessage(replyJid, { image: lineageWheel, caption: lineageCaption });
+              }
           } else await sendRegistration(6, "⚠️ Description trop courte ou trop longue (5–1000 caractères).");
           return;
       }
