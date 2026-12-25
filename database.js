@@ -1263,7 +1263,7 @@ async function setupDatabase() {
     const kingdomsToSeed = [
         {
             name: 'Empire Impérial d\'Elion', continent: 'Aetheria',
-            description: 'Royaume humain central gouverné par le roi Raizen Gheno depuis Eldoria. Les grandes maisons nobles Evon, Katsu, Valerion et Gheno, ainsi que les maisons Auremont et Solmire, influencent la cour, l'armée, les académies et les routes commerciales. Villes: Eldoria (Capitale), Solis, Riverbend, Green-Fields, Portes d\'Elion.',
+            description: 'Royaume humain central gouverné par le roi Raizen Gheno depuis Eldoria. Les grandes maisons nobles Evon, Katsu, Valerion et Gheno, ainsi que les maisons Auremont et Solmire, influencent la cour, l\'armée, les académies et les routes commerciales. Villes: Eldoria (Capitale), Solis, Riverbend, Green-Fields, Portes d\'Elion.',
             status: 'peace', influence: 95, militaryPower: 90, leader: 'Roi Raizen Gheno'
         },
         {
