@@ -1637,6 +1637,11 @@ async function setupDatabase() {
         if (proceduralQuests.length > 0) await Quest.bulkCreate(proceduralQuests, { ignoreDuplicates: true });
     }
 
+    // Curated catalog is seeded on every boot, independently of legacy quest counts.
+    // Existing player progress and old quests are never reset or overwritten.
+    const { seedAtrQuestCatalog } = require('./atr-quest-catalog');
+    await seedAtrQuestCatalog(Quest);
+
     console.log('[DB] Normalizing all player stats to safeguard rank caps...');
     const rankCaps = { '∆': 400, 'F': 50, 'E': 100, 'D': 150, 'C': 250, 'B': 400, 'A-': 500, 'A': 600, 'A+': 750, 'S-': 900, 'S': 1100, 'S+': 1400, 'SS': 1800, 'SSS': 2400, 'EX': 5000 };
     console.log('[DB Normalization] Chargement des joueurs...');
