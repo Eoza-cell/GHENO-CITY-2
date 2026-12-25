@@ -45,7 +45,7 @@ function buildSchedule(seed = 0) {
 async function findAvailableSchool(player, requestedName = '') {
   const name = String(requestedName || '').trim();
   if (name) {
-    const exact = await School.findOne({ where: { name: { [Op.iLike]: '%' + name + '%' } } });
+    const exact = await School.findOne({ where: { name: { [Op.like]: '%' + name + '%' } } });
     if (exact) return exact;
   }
   const schools = await School.findAll({ order: [['name', 'ASC']] });
@@ -58,6 +58,11 @@ async function enrollPlayer(player, requestedName = '') {
   if (existing) return { already: true, enrollment: existing };
   const school = await findAvailableSchool(player, requestedName);
   if (!school) return { error: 'Aucun établissement correspondant n’est disponible dans ce royaume. Précise le nom de l’académie et rends-toi à son accueil.' };
+  const currentPlace = String(player.subLocation || '').toLowerCase();
+  const schoolPlace = String(school.subLocation || school.name || '').toLowerCase();
+  if (!currentPlace.includes(schoolPlace) && !schoolPlace.includes(currentPlace) && !currentPlace.includes(String(school.name || '').toLowerCase())) {
+    return { error: 'Tu as trouvé ' + school.name + '. L’inscription doit être faite à son accueil (' + school.subLocation + '). Rends-toi d’abord sur place.' };
+  }
   const year = Math.max(1, Math.min(5, Number(player.academicYear || 1)));
   const count = await AcademyEnrollment.count({ where: { schoolId: school.id, academicYear: year } });
   const classGroup = year + String.fromCharCode(65 + Math.floor(count / 24));
