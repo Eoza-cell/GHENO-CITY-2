@@ -252,6 +252,10 @@ const Player = sequelize.define('Player', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  characterPortrait: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
   currentDungeonId: {
     type: DataTypes.INTEGER,
     allowNull: true,
@@ -597,6 +601,19 @@ const WorldJournal = sequelize.define('WorldJournal', {
     timestamp: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 });
 
+const PlayerMemory = sequelize.define('PlayerMemory', {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    playerWhatsappId: { type: DataTypes.STRING, allowNull: false },
+    category: { type: DataTypes.STRING, defaultValue: 'event' },
+    content: { type: DataTypes.TEXT, allowNull: false },
+    action: { type: DataTypes.TEXT, allowNull: true },
+    impacts: { type: DataTypes.TEXT, allowNull: true },
+    location: { type: DataTypes.STRING, allowNull: true },
+    subLocation: { type: DataTypes.STRING, allowNull: true },
+    importance: { type: DataTypes.INTEGER, defaultValue: 2 },
+    metadata: { type: DataTypes.TEXT, defaultValue: '{}', get() { try { return JSON.parse(this.getDataValue('metadata') || '{}'); } catch (_) { return {}; } }, set(value) { this.setDataValue('metadata', JSON.stringify(value || {})); } }
+}, { indexes: [{ fields: ['playerWhatsappId', 'importance'] }, { fields: ['playerWhatsappId', 'createdAt'] }] });
+
 const NPC = sequelize.define('NPC', {
     name: { type: DataTypes.STRING, unique: true },
     role: { type: DataTypes.STRING },
@@ -766,6 +783,7 @@ async function setupDatabase() {
     const queryInterface = sequelize.getQueryInterface();
     const tableDefinitions = {
       Players: Player.rawAttributes,
+      PlayerMemories: PlayerMemory.rawAttributes,
       Monsters: Monster.rawAttributes,
       NPCs: NPC.rawAttributes,
       NPCRelationships: NPCRelationship.rawAttributes,
@@ -1698,7 +1716,7 @@ async function setupDatabase() {
 module.exports = {
   sequelize,
   mediaSequelize,
-  Player, Dungeon, Quest, PlayerQuest, Bank, Item, Creds, Skill, Kingdom, Conflict, School, Duel, NPC, NPCRelationship, Monster, PlayerSkill, RPMessage, WorldJournal, Entity, Pact, Club, PlayerClub, House, TournamentParticipant, MediaAsset,
+  Player, Dungeon, Quest, PlayerQuest, Bank, Item, Creds, Skill, Kingdom, Conflict, School, Duel, NPC, NPCRelationship, Monster, PlayerSkill, RPMessage, WorldJournal, PlayerMemory, Entity, Pact, Club, PlayerClub, House, TournamentParticipant, MediaAsset,
   setupDatabase,
   safeFindOrCreate,
 };
