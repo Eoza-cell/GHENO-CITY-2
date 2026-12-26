@@ -162,10 +162,17 @@ async function buildSceneVisual({ player, npcs = [] }) {
   const presentNpcs = (Array.isArray(npcs) ? npcs : [])
     .filter(n => n && n.name)
     .slice(0, 5);
-  if (!background && !presentNpcs.some(n => n.imageUrl || getNpcPortrait(n))) return null;
+  const portraitSlug = /^[a-z0-9-]{1,90}$/i.test(String(player.characterPortrait || ''))
+    ? String(player.characterPortrait) : '';
+  const playerPortraitFile = portraitSlug
+    ? path.join(__dirname, 'assets', 'atr_v2', 'atr_v2_npcs_' + portraitSlug + '.webp')
+    : null;
+  const hasPlayerPortrait = Boolean(playerPortraitFile && fs.existsSync(playerPortraitFile));
+  if (!background && !hasPlayerPortrait && !presentNpcs.some(n => n.imageUrl || getNpcPortrait(n))) return null;
 
   const outfitName = player.equippedOutfit || 'Tenue habituelle';
   const visualKey = (background ? background.key : 'no-bg') +
+    '|player:' + (hasPlayerPortrait ? portraitSlug : 'no-portrait') +
     '|npcs:' + presentNpcs.map(n => n.id || n.name).join(',') +
     '|outfit:' + outfitName;
 
@@ -193,14 +200,28 @@ async function buildSceneVisual({ player, npcs = [] }) {
 
     const composites = [{ input: header, left: 0, top: 0 }];
     const shownNames = [];
+    const castCards = [
+      ...(hasPlayerPortrait ? [{
+        name: player.name || 'Personnage joueur',
+        role: 'PERSONNAGE JOUEUR',
+        source: playerPortraitFile,
+        isPlayer: true
+      }] : []),
+      ...presentNpcs.map(npc => ({
+        name: npc.name,
+        role: npc.role || 'Présent sur les lieux',
+        source: npc.imageUrl || getNpcPortrait(npc),
+        isPlayer: false
+      }))
+    ];
     const cardWidth = 190, cardHeight = 198, gap = 18;
-    const count = Math.min(presentNpcs.length, 5);
+    const count = Math.min(castCards.length, 6);
     const totalWidth = count * cardWidth + Math.max(0, count - 1) * gap;
     const firstX = Math.max(24, Math.round((width - totalWidth) / 2));
 
     for (let i = 0; i < count; i++) {
-      const npc = presentNpcs[i];
-      const source = npc.imageUrl || getNpcPortrait(npc);
+      const castMember = castCards[i];
+      const source = castMember.source;
       const x = firstX + i * (cardWidth + gap);
       const top = height - cardHeight - 20;
       let portrait = null;
@@ -215,18 +236,20 @@ async function buildSceneVisual({ player, npcs = [] }) {
         }
       }
 
+      const borderColor = castMember.isPlayer ? '#61e8d5' : '#6b9bb5';
       const cardSvg = Buffer.from(
         '<svg xmlns="http://www.w3.org/2000/svg" width="' + cardWidth + '" height="' + cardHeight + '">' +
-        '<rect x="1" y="1" width="' + (cardWidth-2) + '" height="' + (cardHeight-2) + '" rx="15" fill="#071019" fill-opacity=".94" stroke="#6b9bb5" stroke-opacity=".85" stroke-width="2"/>' +
+        '<defs><linearGradient id="cardEdge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + borderColor + '"/><stop offset="1" stop-color="' + (castMember.isPlayer ? '#a77cff' : '#6b9bb5') + '"/></linearGradient></defs>' +
+        '<rect x="1" y="1" width="' + (cardWidth-2) + '" height="' + (cardHeight-2) + '" rx="15" fill="#071019" fill-opacity=".96" stroke="url(#cardEdge)" stroke-width="' + (castMember.isPlayer ? '3' : '2') + '"/>' +
         '<rect x="7" y="7" width="' + (cardWidth-14) + '" height="142" rx="10" fill="#172638"/>' +
         '<rect x="7" y="154" width="' + (cardWidth-14) + '" height="37" rx="7" fill="#10202d"/>' +
-        '<text x="16" y="178" fill="#f3f8ff" font-family="Arial" font-size="15" font-weight="700">' + esc(npc.name).slice(0, 22) + '</text>' +
-        '<text x="16" y="208" fill="#8fc8e4" font-family="Arial" font-size="12">' + esc(npc.role || 'Présent sur les lieux').slice(0, 28) + '</text>' +
+        '<text x="16" y="178" fill="#f3f8ff" font-family="Arial" font-size="15" font-weight="700">' + esc(castMember.name).slice(0, 22) + '</text>' +
+        '<text x="16" y="208" fill="' + (castMember.isPlayer ? '#61e8d5' : '#8fc8e4') + '" font-family="Arial" font-size="12">' + esc(castMember.role).slice(0, 28) + '</text>' +
         '</svg>'
       );
       composites.push({ input: cardSvg, left: x, top });
       if (portrait) composites.push({ input: portrait, left: x + 7, top: top + 7 });
-      shownNames.push(npc.name);
+      if (!castMember.isPlayer) shownNames.push(castMember.name);
     }
 
     const result = await sharp(base).composite(composites).jpeg({ quality: 88 }).toBuffer();
