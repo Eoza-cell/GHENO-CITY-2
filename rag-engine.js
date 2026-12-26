@@ -109,10 +109,11 @@ const state = {
 };
 
 const ENTITY_TYPES = new Set(['npc', 'location', 'faction', 'institution', 'kingdom', 'school', 'quest', 'region', 'place']);
-const CANON_TYPES = new Set(['npc', 'location', 'faction', 'institution', 'kingdom', 'school', 'quest', 'region', 'place',
+const CANON_TYPES = new Set(['action_rule', 'npc', 'location', 'faction', 'institution', 'kingdom', 'school', 'quest', 'region', 'place',
     'law', 'discipline', 'order', 'event', 'conflict', 'skill']);
 
 const TYPE_LABEL = {
+    action_rule: 'Règle de résolution d’action',
     npc: 'Personnage', location: 'Lieu', faction: 'Faction', institution: 'Institution', kingdom: 'Royaume',
     school: 'École', quest: 'Quête', region: 'Région', place: 'Lieu', law: 'Loi', discipline: 'Discipline',
     order: 'Ordre social', event: 'Événement', conflict: 'Conflit', skill: 'Technique',
@@ -120,6 +121,7 @@ const TYPE_LABEL = {
 };
 
 const TYPE_CAP = {
+    action_rule: 5,
     law: 3, discipline: 2, skill: 3, event: 3, conflict: 2, location: 3, npc: 3, faction: 2, institution: 2,
     quest: 2, kingdom: 2, region: 1, school: 2, order: 2, place: 2, memory: 4, episode: 3, npcmemory: 3
 };
@@ -265,6 +267,28 @@ async function loadStaticDocs() {
         text: joinParts(q.description, q.objective && `Objectif : ${q.objective}`, q.questGiverName && `Donneur : ${q.questGiverName}.`),
         tags: `quête mission ${q.type || ''} ${q.questGiverName || ''} rang ${q.rank_required || ''}`, importance: 2 });
 
+    // Référentiel procédural du mode action. Ces documents guident l'interprétation,
+    // mais ne remplacent jamais les validateurs et mutations déterministes du moteur.
+    const actionRules = [
+        ['action_order', 'Ordre et granularité des actions', 'action enchaînement séquence intention résultat', 'Découper une action composée dans l’ordre décrit. Distinguer intention, tentative et résultat. Résoudre chaque étape réalisable sans transformer l’action du joueur. Une étape impossible n’annule pas automatiquement les autres étapes déjà possibles.'],
+        ['movement_position', 'Déplacement et positions', 'déplacement mouvement marche course fuite approche distance position', 'Respecter la position officielle, les obstacles, la distance et le temps de déplacement. Ne pas téléporter un personnage. Un déplacement annoncé ne signifie pas que la destination est atteinte si un obstacle, une distance ou une interruption l’empêche. La position persistée en base reste prioritaire sur la narration.'],
+        ['combat_range', 'Combat, portée et ligne d’action', 'combat attaque frappe arme portée distance contact cible', 'Avant de décrire une attaque, vérifier la portée, la cible, l’accès et la cohérence du mouvement. Une attaque de contact ne touche pas une cible hors de portée. Une cible peut se déplacer ou interrompre l’approche. Ne jamais garantir une touche par la seule formulation du joueur.'],
+        ['combat_defense', 'Défense et réactions', 'combat défense esquive parade blocage garde contre attaque', 'Distinguer esquive, parade, blocage, garde et recul. Une défense doit correspondre à la trajectoire, au timing et à la position. Une défense réussie n’est pas automatique ; décrire la conséquence plausible sans inventer de dégâts ou de statistiques.'],
+        ['combat_sequence', 'Enchaînements et initiative', 'combat combo enchaînement vitesse initiative réaction tour', 'Respecter l’ordre temporel des actions et les possibilités de réaction. Une action rapide ne donne pas plusieurs tours gratuits. Ne pas faire agir un personnage avant qu’il ait une possibilité crédible de percevoir et répondre. Maintenir la continuité des postures et positions.'],
+        ['stealth', 'Discrétion, observation et détection', 'discrétion furtif cacher se cacher écouter observer espionner détecter', 'La discrétion dépend du bruit, de la visibilité, de la couverture, de la distance et de la vigilance des témoins. Ne pas déclarer automatiquement qu’un personnage est invisible ou indétectable. Les PNJ ne connaissent que ce qu’ils peuvent percevoir ou apprendre.'],
+        ['social', 'Dialogue, persuasion et mensonge', 'dialogue parler convaincre persuader négocier mentir intimider relation', 'Un dialogue n’impose pas l’accord d’un PNJ. La réaction dépend de sa personnalité, de ses objectifs, de ses connaissances, de ses relations et du contexte. Distinguer ce que le PNJ sait, croit, soupçonne et ignore.'],
+        ['environment', 'Interactions avec le décor', 'objet porte ouvrir fermer casser pousser tirer environnement obstacle', 'Vérifier qu’un objet ou élément existe dans la scène et que le personnage peut l’atteindre. Décrire les interactions selon le matériau, l’état, les contraintes et les conséquences déjà établies. Ne pas créer un objet utile uniquement pour valider l’action.'],
+        ['resources', 'Compétences, équipement et ressources', 'compétence technique sort magie mana arme inventaire équipement objet', 'Une technique ou un objet doit exister dans les données officielles et être utilisable dans les conditions présentes. Les coûts et effets chiffrés sont calculés par le moteur. Le RAG ne doit jamais créer une compétence, un objet, une dépense ou un bonus.'],
+        ['injury_state', 'États et conséquences', 'blessure fatigue épuisement inconscient immobilisé état santé', 'Respecter les états officiels du personnage. Une narration ne peut ni soigner, ni blesser, ni restaurer une ressource sans marqueur validé et traitement par le moteur. À incapacité officielle, aucune action volontaire impossible ne doit être racontée comme réussie.'],
+        ['quest_truth', 'Quêtes et progression', 'quête mission objectif progression terminer valider', 'Une quête ne progresse ou ne se termine que par les fonctions officielles de quête et des conditions vérifiées. Une narration de réussite ne suffit pas à modifier le journal de quête. Ne pas inventer de récompense ni valider un objectif non accompli.'],
+        ['npc_agency', 'Autonomie et connaissances des PNJ', 'pnj personnage non joueur ambition mémoire relation comportement', 'Chaque PNJ agit selon sa personnalité, ses ambitions, ses relations, ses souvenirs et ce qu’il peut réellement savoir. Ne pas donner à un PNJ une connaissance omnisciente de l’action ou des secrets du joueur. Les changements durables doivent être enregistrés par les systèmes du monde.'],
+        ['time_weather', 'Temps et environnement', 'temps heure nuit jour météo voyage durée attendre', 'Le temps du monde et la météo officiels sont fournis par les systèmes persistants. Une action peut faire évoluer la scène, mais ne doit pas inventer une date, une heure ou une météo contradictoire avec les données du moteur.'],
+        ['consequence_fairness', 'Cohérence et équité des conséquences', 'échec réussite conséquence risque probabilité difficulté', 'Les conséquences doivent être proportionnées aux capacités, à la situation et aux règles officielles. Un échec peut avoir une conséquence narrative sans mutation chiffrée. En cas de données manquantes, rester descriptif et ne pas inventer de calcul.']
+    ];
+    for (const [key, title, tags, text] of actionRules) {
+        push({ id: 'action_rule:' + key, type: 'action_rule', title, text, tags, importance: 4 });
+    }
+
     state.npcNameById = npcNameById;
     return docs;
 }
@@ -362,6 +386,15 @@ function bm25(queryTerms) {
 // Expansion par concepts : relie le vocabulaire du joueur à celui du lore (« coup de pied » -> loi sur les violences).
 // Complète la recherche par mots-clés quand les embeddings ne sont pas activés.
 const CONCEPTS = [
+    [/\\b(esquive|esquiver|parer|parade|bloquer|blocage|garde|contre attaque|riposte)\\w*/, 'action_rule defense combat portée position'],
+    [/\\b(courir|courant|marche|marcher|avancer|reculer|approcher|fuir|poursuivre|sauter|grimper)\\w*/, 'action_rule movement position distance environnement'],
+    [/\\b(furtif|discret|cacher|cache|espionner|ecouter|observer|surveiller|se dissimuler)\\w*/, 'action_rule stealth perception pnjs'],
+    [/\\b(parle|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer|demander)\\w*/, 'action_rule social npc relation connaissances'],
+    [/\\b(ouvrir|fermer|pousser|tirer|casser|ramasser|saisir|utiliser|interagir)\\w*/, 'action_rule environment object position'],
+    [/\\b(fatigue|epuise|blesse|inconscient|immobilise|soigner|recuperer)\\w*/, 'action_rule injury_state resources'],
+    [/\\b(temps|attendre|nuit|matin|soir|voyager|voyage)\\w*/, 'action_rule time_weather movement'],
+    [/\\b(enchainer|enchaînement|combo|feinte|prise|agripper|immobiliser)\\w*/, 'action_rule combat_sequence combat_defense combat_range'],
+
     [/\b(coup|frappe|frapper|pied|poing|gifle|attaque|attaquer|tue|tuer|bagarre|agress|blesse|menace|insulte|egorge|poignarde)\w*/,
         'frapper violence agression menacer blesser loi justice garde milice prison amende crime'],
     [/\b(vol|voler|voleur|pickpocket|derobe|cambriol|contrebande|racket|soudoie|corrompre)\w*/,
@@ -410,6 +443,15 @@ function linkEntities(actionFold, contextFold) {
 }
 
 function intentBoosts(actionFold) {
+    b.action_rule = 1.0;
+    const actionRule = (re, factor = 2.0) => { if (re.test(actionFold)) b.action_rule = Math.max(b.action_rule, factor); };
+    actionRule(/\\b(attaque|attaquer|frappe|frapper|combat|esquive|esquiver|parade|parer|bloquer|garde|riposte|feinte|combo|portee|distance|arme)\\w*/, 2.8);
+    actionRule(/\\b(deplace|deplacement|marche|courir|fuir|approche|grimper|sauter|voyage|destination)\\w*/, 2.3);
+    actionRule(/\\b(discretion|furtif|cacher|espionner|ecouter|observer|surveiller)\\w*/, 2.5);
+    actionRule(/\\b(parler|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer)\\w*/, 2.3);
+    actionRule(/\\b(objet|porte|ouvrir|fermer|pousser|tirer|casser|ramasser|interagir)\\w*/, 2.0);
+    actionRule(/\\b(quete|mission|objectif|recompense|terminer|progresser)\\w*/, 2.0);
+
     const b = {};
     const hit = (re, types, factor) => { if (re.test(actionFold)) for (const t of types) b[t] = Math.max(b[t] || 1, factor); };
     hit(/\b(vol|voler|frappe|frapper|coup|attaque|attaquer|tue|tuer|bagarre|agress|arme|menace|insulte|corrompre|soudoie|contrebande|arrete|prison)\w*/, ['law', 'institution', 'conflict'], 1.6);
