@@ -74,6 +74,71 @@ commands.set('pnj', async (sock, message, args = []) => {
   return sock.sendMessage(jid, { image: fs.readFileSync(file), caption: '👤 *' + match.replace(/-/g, ' ').toUpperCase() + '*\nPNJ officiel — Aetheris / ATR' });
 });
 
+commands.set('diagnostic_visuels', async (sock, message) => {
+  const jid = message.key.remoteJid;
+  const root = path.join(__dirname, 'assets', 'atr_v2');
+  let files = [];
+  try { files = fs.readdirSync(root).filter(name => /^atr_v2_(world|npcs|bosses)_[a-z0-9-]+\.webp$/i.test(name)); } catch (_) {}
+  const count = category => files.filter(name => name.startsWith('atr_v2_' + category + '_')).length;
+  const player = await Player.findOne({ where: { whatsappId: getJid(message) } });
+  const scene = player ? findBackground(player) : null;
+  const lines = [
+    '🧪 *DIAGNOSTIC DES VISUELS ATR*',
+    '',
+    'Décors : ' + count('world'),
+    'Portraits PNJ : ' + count('npcs'),
+    'Portraits boss : ' + count('bosses'),
+    'Total ATR V2 : ' + files.length,
+    'Dossier : ' + (fs.existsSync(root) ? 'présent' : 'absent'),
+    'Scène actuelle : ' + (scene ? 'visuel trouvé (' + (scene.key || 'décor') + ')' : 'aucun décor reconnu'),
+    '',
+    'Commandes : /visuel [lieu], /map, /lieux, /pnj [nom], /boss [nom].',
+    'Si un portrait précis manque, le diagnostic permet de distinguer un fichier absent d’un lieu non reconnu.'
+  ];
+  await sock.sendMessage(jid, { text: lines.join('\n') });
+});
+commands.set('visuels', commands.get('diagnostic_visuels'));
+
+commands.set('pnj_vivant', async (sock, message, args = []) => {
+  const jid = message.key.remoteJid;
+  const query = args.join(' ').trim();
+  if (!query) return sock.sendMessage(jid, { text: 'Utilisation : /pnj_vivant [nom du PNJ]. Exemple : /pnj_vivant Kael' });
+  const npc = await NPC.findOne({ where: { name: { [Op.like]: '%' + query + '%' } } });
+  if (!npc) return sock.sendMessage(jid, { text: 'Aucun PNJ nommé « ' + query + ' » dans la base.' });
+  const { NPCCharacterState } = require('./npc-autonomy');
+  const { NPCProfile, NPCMemory } = require('./world-engine');
+  const [state, profile, memory] = await Promise.all([
+    NPCCharacterState.findByPk(npc.id),
+    NPCProfile.findByPk(npc.id),
+    NPCMemory.findByPk(npc.id)
+  ]);
+  if (!state) return sock.sendMessage(jid, { text: 'Le profil autonome de ' + npc.name + ' sera créé au prochain cycle du monde. Réessaie après le cycle.' });
+  let ambition = {};
+  let memories = [];
+  try { ambition = JSON.parse(state.ambition || '{}'); } catch (_) {}
+  try { memories = JSON.parse(memory?.memories || '[]'); } catch (_) {}
+  const recent = memories.slice(-3).map(item => '• ' + (item.entry || item.type || 'Souvenir')).join('\n');
+  const text = [
+    '👤 *DOSSIER PNJ — ' + npc.name.toUpperCase() + '*',
+    '',
+    'Rôle : ' + (npc.role || 'Inconnu') + ' | Classe : ' + (state.characterClass || 'Aventurier'),
+    'Niveau : ' + state.level + ' | Rang : ' + state.rank + ' | XP : ' + state.xp,
+    'PV : ' + state.health + '/' + state.maxHealth + ' | Or : ' + state.gold,
+    'Force : ' + state.strength + ' | Agilité : ' + state.agility + ' | Intelligence : ' + state.intelligence + ' | Défense : ' + state.defense,
+    '',
+    '🎯 Ambition : ' + (ambition.title || 'Non définie'),
+    'Motivation : ' + (ambition.motive || 'Inconnue'),
+    'Objectif actuel : ' + (state.currentGoal || 'Aucun'),
+    'Progression : ' + (state.goalProgress || 0) + '%',
+    'Dernière initiative : ' + (state.lastAction || 'Aucune'),
+    'Personnalité : ' + (profile?.socialStyle || 'Non documentée'),
+    '',
+    '🧠 *Souvenirs récents*',
+    recent || 'Aucun souvenir autonome enregistré.'
+  ].join('\n');
+  await sock.sendMessage(jid, { text });
+});
+
 commands.set('boss', async (sock, message, args = []) => {
   const jid = message.key.remoteJid;
   const query = args.join(' ').trim().toLowerCase();
@@ -996,7 +1061,7 @@ commands.set('map', async (sock, message) => {
     const atlas = getAtlasImage(player.location, player.subLocation);
     const sceneArt = atlas?.file ? { file: atlas.file, label: atlas.entry?.name || player.subLocation } : findBackground(player);
     if (sceneArt?.file && fs.existsSync(sceneArt.file)) {
-        await sock.sendMessage(replyJid, { image: fs.readFileSync(sceneArt.file), mimetype: 'image/jpeg',
+        await sock.sendMessage(replyJid, { image: fs.readFileSync(sceneArt.file),
           caption: '🗺️ *' + String(sceneArt.label || sceneArt.key || player.subLocation).toUpperCase() + '*\n' + player.location + '\n\n' + mapText });
         return;
     }
@@ -1021,11 +1086,11 @@ commands.set('visuel', async (sock, message, args = []) => {
     if (file && fs.existsSync(file)) {
         const label = atlas?.entry?.name || query || player.subLocation || fallback?.key || 'Aetheris';
         const realm = atlas?.entry?.kingdom || player?.location || 'Aetheris';
-        return sock.sendMessage(replyJid, { image: fs.readFileSync(file), mimetype: 'image/jpeg',
+        return sock.sendMessage(replyJid, { image: fs.readFileSync(file),
           caption: '🖼️ *' + label + '*\n' + realm + '\nIllustration officielle disponible dans ATR.' });
     }
     const names = getAtlasEntries().map(e => '• ' + e.name + ' — ' + e.kingdom).join('\n');
-    return sock.sendMessage(replyJid, { text: 'Aucun visuel dédié n’est disponible pour « ' + (query || player.location) + ' ».\\n\\nLieux indexés :\\n' + names + '\\n\\nLes décors ATR V2 sont utilisés automatiquement dans /lieux et /action lorsqu’un lieu correspond.' });
+    return sock.sendMessage(replyJid, { text: 'Aucun visuel dédié n’est disponible pour « ' + (query || player.location) + ' ».\n\nLieux indexés :\n' + names + '\n\nLes décors ATR V2 sont utilisés automatiquement dans /lieux et /action lorsqu’un lieu correspond.' });
 });
 
 // Command: /maison
