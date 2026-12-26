@@ -386,14 +386,14 @@ function bm25(queryTerms) {
 // Expansion par concepts : relie le vocabulaire du joueur à celui du lore (« coup de pied » -> loi sur les violences).
 // Complète la recherche par mots-clés quand les embeddings ne sont pas activés.
 const CONCEPTS = [
-    [/\\b(esquive|esquiver|parer|parade|bloquer|blocage|garde|contre attaque|riposte)\\w*/, 'action_rule defense combat portée position'],
-    [/\\b(courir|courant|marche|marcher|avancer|reculer|approcher|fuir|poursuivre|sauter|grimper)\\w*/, 'action_rule movement position distance environnement'],
-    [/\\b(furtif|discret|cacher|cache|espionner|ecouter|observer|surveiller|se dissimuler)\\w*/, 'action_rule stealth perception pnjs'],
-    [/\\b(parle|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer|demander)\\w*/, 'action_rule social npc relation connaissances'],
-    [/\\b(ouvrir|fermer|pousser|tirer|casser|ramasser|saisir|utiliser|interagir)\\w*/, 'action_rule environment object position'],
-    [/\\b(fatigue|epuise|blesse|inconscient|immobilise|soigner|recuperer)\\w*/, 'action_rule injury_state resources'],
-    [/\\b(temps|attendre|nuit|matin|soir|voyager|voyage)\\w*/, 'action_rule time_weather movement'],
-    [/\\b(enchainer|enchaînement|combo|feinte|prise|agripper|immobiliser)\\w*/, 'action_rule combat_sequence combat_defense combat_range'],
+    [/\b(esquive|esquiver|parer|parade|bloquer|blocage|garde|contre attaque|riposte)\w*/, 'action_rule defense combat portée position'],
+    [/\b(courir|courant|marche|marcher|avancer|reculer|approcher|fuir|poursuivre|sauter|grimper)\w*/, 'action_rule movement position distance environnement'],
+    [/\b(furtif|discret|cacher|cache|espionner|ecouter|observer|surveiller|se dissimuler)\w*/, 'action_rule stealth perception pnjs'],
+    [/\b(parle|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer|demander)\w*/, 'action_rule social npc relation connaissances'],
+    [/\b(ouvrir|fermer|pousser|tirer|casser|ramasser|saisir|utiliser|interagir)\w*/, 'action_rule environment object position'],
+    [/\b(fatigue|epuise|blesse|inconscient|immobilise|soigner|recuperer)\w*/, 'action_rule injury_state resources'],
+    [/\b(temps|attendre|nuit|matin|soir|voyager|voyage)\w*/, 'action_rule time_weather movement'],
+    [/\b(enchainer|enchaînement|combo|feinte|prise|agripper|immobiliser)\w*/, 'action_rule combat_sequence combat_defense combat_range'],
 
     [/\b(coup|frappe|frapper|pied|poing|gifle|attaque|attaquer|tue|tuer|bagarre|agress|blesse|menace|insulte|egorge|poignarde)\w*/,
         'frapper violence agression menacer blesser loi justice garde milice prison amende crime'],
@@ -443,16 +443,15 @@ function linkEntities(actionFold, contextFold) {
 }
 
 function intentBoosts(actionFold) {
+    const b = {};
     b.action_rule = 1.0;
     const actionRule = (re, factor = 2.0) => { if (re.test(actionFold)) b.action_rule = Math.max(b.action_rule, factor); };
-    actionRule(/\\b(attaque|attaquer|frappe|frapper|combat|esquive|esquiver|parade|parer|bloquer|garde|riposte|feinte|combo|portee|distance|arme)\\w*/, 2.8);
-    actionRule(/\\b(deplace|deplacement|marche|courir|fuir|approche|grimper|sauter|voyage|destination)\\w*/, 2.3);
-    actionRule(/\\b(discretion|furtif|cacher|espionner|ecouter|observer|surveiller)\\w*/, 2.5);
-    actionRule(/\\b(parler|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer)\\w*/, 2.3);
-    actionRule(/\\b(objet|porte|ouvrir|fermer|pousser|tirer|casser|ramasser|interagir)\\w*/, 2.0);
-    actionRule(/\\b(quete|mission|objectif|recompense|terminer|progresser)\\w*/, 2.0);
-
-    const b = {};
+    actionRule(/\b(attaque|attaquer|frappe|frapper|combat|esquive|esquiver|parade|parer|bloquer|garde|riposte|feinte|combo|portee|distance|arme)\w*/, 2.8);
+    actionRule(/\b(deplace|deplacement|marche|courir|fuir|approche|grimper|sauter|voyage|destination)\w*/, 2.3);
+    actionRule(/\b(discretion|furtif|cacher|espionner|ecouter|observer|surveiller)\w*/, 2.5);
+    actionRule(/\b(parler|dialogue|convaincre|persuader|negocier|mentir|intimider|menacer)\w*/, 2.3);
+    actionRule(/\b(objet|porte|ouvrir|fermer|pousser|tirer|casser|ramasser|interagir)\w*/, 2.0);
+    actionRule(/\b(quete|mission|objectif|recompense|terminer|progresser)\w*/, 2.0);
     const hit = (re, types, factor) => { if (re.test(actionFold)) for (const t of types) b[t] = Math.max(b[t] || 1, factor); };
     hit(/\b(vol|voler|frappe|frapper|coup|attaque|attaquer|tue|tuer|bagarre|agress|arme|menace|insulte|corrompre|soudoie|contrebande|arrete|prison)\w*/, ['law', 'institution', 'conflict'], 1.6);
     hit(/\b(mission|quete|recrut|requete|capitaine|engage|inscri|rejoindre|enrol)\w*/, ['quest', 'npc', 'institution'], 1.5);
@@ -462,7 +461,6 @@ function intentBoosts(actionFold) {
     hit(/\b(souviens|rappelle|avant|dernier|hier|promis|promesse|deja)\w*/, ['memory', 'episode', 'npcmemory'], 1.6);
     return b;
 }
-
 function jaccard(a, b) {
     const A = new Set(a), B = new Set(b);
     let common = 0;
