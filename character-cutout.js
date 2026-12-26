@@ -57,7 +57,11 @@ async function getSubjectCutout(input, cacheHint) {
 
   const source = typeof input === 'string' ? input : Buffer.from(input);
   const metadata = await sharp(source).metadata();
-  if (metadata.hasAlpha) {
+  const imageStats = metadata.hasAlpha ? await sharp(source).stats() : null;
+  const alreadyTransparent = Boolean(
+    metadata.hasAlpha && imageStats?.channels?.[3] && imageStats.channels[3].min < 255
+  );
+  if (alreadyTransparent) {
     const existing = await sharp(source).rotate().png().toBuffer();
     await fs.promises.writeFile(cached, existing);
     return existing;
