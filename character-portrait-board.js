@@ -21,7 +21,7 @@ function getCharacterPortraitChoices() {
 async function buildCharacterPortraitBoard() {
   const choices = getCharacterPortraitChoices();
   if (!choices.length) return { buffer: null, choices: [] };
-  const width = 1200, height = 930, cardW = 360, cardH = 390, gap = 24;
+  const width = 1200, height = 980, cardW = 360, cardH = 390, gap = 24;
   const startX = 36, startY = 150;
   const baseSvg = Buffer.from(`
     <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
