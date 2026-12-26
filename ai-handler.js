@@ -322,7 +322,7 @@ function findMatchingPlayer(targetName, player, nearbyPlayers) {
     return partial.length === 1 ? partial[0] : null;
 }
 
-async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
+async function parseStatsFromText(text, player, nearbyPlayers, sock, jid, actionText = '') {
     const updates = [];
     const playersToUpdate = new Set();
     const feedbackList = [];
@@ -832,7 +832,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid) {
                 }
             } else if (type === 'ADVANCE_QUEST_OBJECTIVE') {
                 const objectiveIndex = Number(args[1]);
-                line = await questUtils.advanceQuestObjective(player, title, objectiveIndex, true, args.slice(2).join(' | '));
+                line = await questUtils.advanceQuestObjective(player, title, objectiveIndex, true, args.slice(2).join(' | '), { actionText, narration: text });
             } else if (type === 'PROGRESS_QUEST' || type === 'PROGRES_QUETE' || type === 'PROGRESS_MULTIPLAYER_QUEST') {
                 const progress = args[1] || '0';
                 if (type === 'PROGRESS_MULTIPLAYER_QUEST') {
@@ -1530,7 +1530,12 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
   const playerQuests = await player.getQuests();
   const activeQuests = playerQuests.filter(q => ['in_progress', 'active'].includes(q.PlayerQuest.status));
-  const questState = activeQuests.length > 0 ? "Quêtes: " + activeQuests.map(q => `${q.title}(Objectif:${q.objective}, Progrès:${q.PlayerQuest.progress}%, Récompenses:${q.reward_col}Col/${q.reward_xp}XP)`).join(',') : "Pas de quête";
+  const questState = activeQuests.length > 0 ? "QUÊTES ACTIVES — ÉTAT CANONIQUE POSTGRESQL :\\n" + activeQuests.map(q => {
+    const objectives = Array.isArray(q.objectives) ? q.objectives : [];
+    const progress = Array.isArray(q.PlayerQuest.metadata?.objectiveProgress) ? q.PlayerQuest.metadata.objectiveProgress : [];
+    const checklist = objectives.map((objective, index) => (progress[index] === true ? '[VALIDÉ]' : '[À FAIRE]') + ' ' + (index + 1) + '. ' + (typeof objective === 'string' ? objective : objective.title || objective.description || 'Objectif')).join('\\n');
+    return q.title + ' | ' + Number(q.PlayerQuest.progress || 0) + '% | Statut:' + q.PlayerQuest.status + (q.PlayerQuest.branch ? ' | Branche:' + q.PlayerQuest.branch : '') + (q.PlayerQuest.notes ? ' | Notes:' + q.PlayerQuest.notes : '') + (checklist ? '\\n' + checklist : '');
+  }).join('\\n\\n') : "Aucune quête active.";
 
   const availableQuestState = "Quêtes Dispo: " + availableQuests.filter(q => !q.conditions?.requiredFamily || String(q.conditions.requiredFamily) === String(player.family || "Aucune")).map(q => `${q.title} (Rang ${q.rank_required} | Coop: ${q.isMultiplayer ? "oui" : "non"} | Lieu: ${q.subLocation || "non précisé"})`).join(', ');
 
@@ -2441,8 +2446,10 @@ Quêtes Actives : ${questState}
 - La quête active est le fil directeur de la scène. Avant de répondre, identifie son objectif, son pourcentage et la dernière action réellement accomplie.
 - Une réponse courte (« je lui réponds », « oui », « je continue ») poursuit le même échange et la même étape. Ne recrée jamais l'arrivée, le décor ou l'interlocuteur.
 - Un PNJ déjà identifié dans la scène conserve son identité, son nom, son rôle et sa position. Ne le remplace pas par un autre sergent ou un garde anonyme.
+- Lis la checklist PostgreSQL fournie plus haut : [VALIDÉ] signifie que le moteur l'a confirmée ; [À FAIRE] signifie qu'elle reste ouverte. Ne réécris jamais cet état de mémoire.
 - Fais avancer l'objectif à chaque action pertinente : dialogue, vérification, test, résultat, récompense ou nouvel objectif. Si une étape exige une preuve ou une épreuve, déclenche-la dans la narration au lieu de boucler sur la même question.
-- Pour une quête avec plusieurs objectifs, valide uniquement l'étape active et écris [ADVANCE_QUEST_OBJECTIVE: titre exact | numéro] après preuve concrète. Ne saute jamais d'étape et n'utilise pas PROGRESS_QUEST pour contourner la checklist. Pour une quête simple sans checklist, PROGRESS_QUEST reste possible. COMPLETED_QUEST est permis seulement lorsque toutes les étapes sont validées par le moteur.
+- Pour une quête à objectifs, après une preuve concrète, envoie [ADVANCE_QUEST_OBJECTIVE: titre exact | numéro | preuve courte]. Le moteur recoupe l'action du joueur, la narration et les données persistantes avant de cocher l'objectif. Si la preuve est refusée, n'annonce pas que l'objectif est validé.
+- N'utilise jamais PROGRESS_QUEST pour modifier le pourcentage d'une quête qui possède une checklist. Pour une quête simple sans checklist, PROGRESS_QUEST reste possible. COMPLETED_QUEST ne donne aucune récompense tant que toutes les étapes ne sont pas réellement validées par le moteur.
 - Ne démarre pas une deuxième fois une quête déjà active. Ne valide jamais une quête par simple répétition d'une phrase du joueur.
 - Si la base ne fournit pas assez d'informations pour une étape, pose une seule question utile ou crée une suite cohérente à partir de l'objectif existant, sans réinitialiser la scène.
 
@@ -2760,7 +2767,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
 
     // Scene/image prompts are intentionally disabled for normal RP turns.
     // Extract dynamic statistics changes from the text
-    const { playersToUpdate, feedbackList, cleanedText } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid);
+    const { playersToUpdate, feedbackList, cleanedText } = await parseStatsFromText(content, player, nearbyPlayers, sock, jid, actionText);
     if (cleanedText) content = cleanedText;
 
     // Append survival decay warnings to the feedback list so they are clearly explained to the player
