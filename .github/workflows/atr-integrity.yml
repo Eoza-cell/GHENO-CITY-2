@@ -1,0 +1,27 @@
+name: ATR Integrity Checks
+
+on:
+  push:
+    branches:
+      - jules-living-world-overhaul
+  pull_request:
+    branches:
+      - jules-living-world-overhaul
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check modified ATR modules
+        run: |
+          node --check database.js
+          node --check upstash-memory.js
+          node --check quest-utils.js
+          node --check ai-handler.js
+          node --check tutorial-handler.js
+          node --check character-portrait-board.js
+          node --check profile-generator.js
