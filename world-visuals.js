@@ -240,7 +240,7 @@ async function buildSceneVisual({ player, npcs = [] }) {
               .png().toBuffer();
           }
         } catch (portraitError) {
-          console.warn('[WORLD VISUAL] Portrait PNJ ignoré (' + npc.name + '):', portraitError.message);
+          console.warn('[WORLD VISUAL] Portrait ignoré (' + castMember.name + '):', portraitError.message);
         }
       }
 
