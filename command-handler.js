@@ -840,8 +840,8 @@ commands.set('equiper', async (sock, message, args) => {
     });
 });
 
-// Command: /retirer
-commands.set('retirer', async (sock, message) => {
+// Command: /retirer_tenue — retirer la tenue équipée sans toucher au compte bancaire.
+commands.set('retirer_tenue', async (sock, message) => {
     const jid = getJid(message);
     const replyJid = message.key.remoteJid;
     const player = await Player.findOne({ where: { whatsappId: jid } });
@@ -855,6 +855,7 @@ commands.set('retirer', async (sock, message) => {
     });
     await sock.sendMessage(replyJid, { text: "👕 *TENUE RETIRÉE*\nTon personnage revient à son apparence de base." });
 });
+commands.set('enlever_tenue', commands.get('retirer_tenue'));
 
 // Command: /tenue — wardrobe dashboard
 commands.set('tenue', async (sock, message) => {
