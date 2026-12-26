@@ -227,25 +227,47 @@ commands.set('world', async (sock, message) => {
 
 commands.set('academies', async (sock, message) => {
   const replyJid = message.key.remoteJid;
+  // Prefer the original page when present; otherwise use committed ATR V2 artwork.
   const references = [
-    { page: 75, title: 'Académie de la Lame d’Argent & Lycée de l’Éther' },
-    { page: 78, title: 'Académie Solaire des Dunes' },
-    { page: 82, title: 'Citadelle de Forge-Profonde' },
-    { page: 83, title: 'Clan de la Griffe Sauvage' },
-    { page: 85, title: 'Collège Elfique de Sylva-Lumia' },
-    { page: 86, title: 'Sanctuaire de l’Abîme, Ordre de la Justice Céleste & Lycée du Pandémonium' }
+    { page: 75, title: 'Académie de la Lame d’Argent & Lycée de l’Éther', assets: [{ name: 'empire-elion', label: 'Empire d’Elion — Lame d’Argent' }, { name: 'lycee-ether', label: 'Lycée de l’Éther' }] },
+    { page: 78, title: 'Académie Solaire des Dunes', assets: [] },
+    { page: 82, title: 'Citadelle de Forge-Profonde', assets: [] },
+    { page: 83, title: 'Clan de la Griffe Sauvage', assets: [] },
+    { page: 85, title: 'Collège Elfique de Sylva-Lumia', assets: [{ name: 'forets-mystiques', label: 'Forêt de l’Éveil — Sylva-Lumia' }] },
+    { page: 86, title: 'Sanctuaire de l’Abîme & Lycée du Pandémonium', assets: [{ name: 'dominion-noir', label: 'Dominion Noir de Vharos' }] }
   ];
   let sent = 0;
+  const unavailable = [];
   for (const item of references) {
-    const file = getPageAsset(item.page);
-    if (!file || !fs.existsSync(file)) continue;
-    await sock.sendMessage(replyJid, {
-      image: fs.readFileSync(file),
-      caption: '🏫 *' + item.title + '*\nRéférence visuelle officielle — dossier AETHERYS'
-    });
-    sent++;
+    const legacy = getPageAsset(item.page);
+    if (legacy && fs.existsSync(legacy)) {
+      await sock.sendMessage(replyJid, {
+        image: fs.readFileSync(legacy),
+        caption: '🏫 *' + item.title + '*\nRéférence visuelle officielle — dossier AETHERYS'
+      });
+      sent++;
+      continue;
+    }
+    let fallbackSent = false;
+    for (const asset of item.assets) {
+      const file = getAtrV2Asset('world', asset.name);
+      if (!file || !fs.existsSync(file)) continue;
+      await sock.sendMessage(replyJid, {
+        image: fs.readFileSync(file),
+        caption: '🏫 *' + asset.label + '*\nIllustration officielle ATR V2 — visuel de référence du lieu.'
+      });
+      sent++;
+      fallbackSent = true;
+    }
+    if (!fallbackSent) unavailable.push(item.title);
   }
-  if (!sent) await sock.sendMessage(replyJid, { text: 'Les planches des académies ne sont pas encore chargées. Vérifie les logs de préparation du pack AETHERYS.' });
+  if (!sent) {
+    await sock.sendMessage(replyJid, { text: 'Aucun visuel d’académie n’est disponible sur cette version du serveur. Les autres commandes du bot restent utilisables.' });
+    return;
+  }
+  if (unavailable.length) {
+    await sock.sendMessage(replyJid, { text: '📚 *Dossiers sans illustration dédiée chargée :*\n' + unavailable.map(name => '• ' + name).join('\n') + '\n\nLes images affichées sont les références officielles disponibles, pas des illustrations inventées.' });
+  }
 });
 commands.set('uniformes', commands.get('academies'));
 
