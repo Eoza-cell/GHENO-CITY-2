@@ -23,6 +23,7 @@ jobs:
           node --check quest-utils.js
           node --check ai-handler.js
           node --check tutorial-handler.js
+          node --check instructor-rag.js
           node --check character-portrait-board.js
           node --check character-cutout.js
           node --check profile-generator.js
