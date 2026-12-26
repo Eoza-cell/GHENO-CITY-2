@@ -1530,7 +1530,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
 
   const playerQuests = await player.getQuests();
   const activeQuests = playerQuests.filter(q => ['in_progress', 'active'].includes(q.PlayerQuest.status));
-  const questState = activeQuests.length > 0 ? "QUÊTES ACTIVES — ÉTAT CANONIQUE POSTGRESQL :\\n" + activeQuests.map(q => {
+  const questState = activeQuests.length > 0 ? "QUÊTES ACTIVES — ÉTAT CANONIQUE POSTGRESQL : " + String.fromCharCode(10) + activeQuests.map(q => {
     const objectives = Array.isArray(q.objectives) ? q.objectives : [];
     const progress = Array.isArray(q.PlayerQuest.metadata?.objectiveProgress) ? q.PlayerQuest.metadata.objectiveProgress : [];
     const checklist = objectives.map((objective, index) => (progress[index] === true ? '[VALIDÉ]' : '[À FAIRE]') + ' ' + (index + 1) + '. ' + (typeof objective === 'string' ? objective : objective.title || objective.description || 'Objectif')).join(String.fromCharCode(10));
