@@ -3012,10 +3012,63 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
                     continue;
                 }
                 const portraitBuffer = fs.readFileSync(portraitPath);
-                const motionClip = createPortraitMotionClip(portraitBuffer, speakingNpc.name);
+
+                // Extract only the NPC's spoken words. Narration/action text is
+                // deliberately excluded from the speech bubble.
+                const npcDialogueLine = contentLines.find(line => {
+                    const match = line.trim().match(/^(?:[-•]\\s*)?(?:\\*\\*)?([^:—–-]{2,60}?)(?:\\*\\*)?\\s*(?::|—|–|-)(?:\\s|$)/);
+                    return match && normalizeSpeaker(match[1]) === normalizeSpeaker(speakingNpc.name);
+                });
+                let spokenWords = '';
+                if (npcDialogueLine) {
+                    const separator = npcDialogueLine.search(/[:—–-]/);
+                    spokenWords = separator >= 0 ? npcDialogueLine.slice(separator + 1).trim() : '';
+                    const quoted = spokenWords.match(/[«“"]([^»”"]{1,500})[»”"]/);
+                    if (quoted) spokenWords = quoted[1];
+                    else spokenWords = spokenWords.replace(/^['*_]+|['*_]+$/g, '').trim();
+                    spokenWords = spokenWords.replace(/\\s+/g, ' ').slice(0, 220);
+                }
+
+                let dialoguePortrait = portraitBuffer;
+                if (spokenWords) {
+                    try {
+                        const sharp = require('sharp');
+                        const escapeSvg = value => String(value).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+                        const words = spokenWords.split(' ');
+                        const wrapped = [];
+                        let current = '';
+                        for (const word of words) {
+                            const candidate = current ? current + ' ' + word : word;
+                            if (candidate.length > 34 && current) {
+                                wrapped.push(current);
+                                current = word;
+                            } else current = candidate;
+                        }
+                        if (current) wrapped.push(current);
+                        const visibleLines = wrapped.slice(0, 5);
+                        const lineSvg = visibleLines.map((line, index) =>
+                            '<text x="42" y="' + (1010 + index * 43) + '" fill="#f7fbff" font-family="Arial" font-size="29">' + escapeSvg(line) + '</text>'
+                        ).join('');
+                        const bubbleSvg = Buffer.from(
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280">' +
+                            '<rect x="24" y="930" width="672" height="300" rx="28" fill="#071019" fill-opacity=".78" stroke="#9bdcff" stroke-opacity=".75" stroke-width="2"/>' +
+                            '<rect x="24" y="930" width="8" height="300" rx="4" fill="#35c8ff"/>' +
+                            '<text x="42" y="982" fill="#8edcff" font-family="Arial" font-size="24" font-weight="700">' + escapeSvg(speakingNpc.name) + '</text>' +
+                            lineSvg + '</svg>'
+                        );
+                        dialoguePortrait = await sharp(portraitBuffer)
+                            .resize(720, 1280, { fit: 'contain', background: '#0b1020' })
+                            .composite([{ input: bubbleSvg, left: 0, top: 0 }])
+                            .jpeg({ quality: 90 }).toBuffer();
+                    } catch (bubbleError) {
+                        console.warn('[ATR DIALOGUE] Bulle non générée pour ' + speakingNpc.name + ':', bubbleError.message);
+                    }
+                }
+
+                const motionClip = createPortraitMotionClip(dialoguePortrait, speakingNpc.name);
                 if (motionClip) {
                     await sendAtrVideo(sock, jid, motionClip,
-                        '🎭 *' + speakingNpc.name + '* • réaction');
+                        '🎭 *' + speakingNpc.name + '*');
                     console.log('[ATR ANIMATION] Mouvement cinématique envoyé pour ' + speakingNpc.name + '.');
                 } else {
                     await sock.sendMessage(jid, {
