@@ -6,6 +6,7 @@ const { generateProfileCard } = require('./profile-generator');
 const { sendWithImage } = require('./message-handler');
 const { callAI } = require('./ai-utils');
 const { Skill, Op } = require('./database');
+const { buildCharacterPortraitBoard, getCharacterPortraitChoices } = require('./character-portrait-board');
 
 async function startTutorial(sock, jid, player) {
     // The first registration form already collected name, identity, age and appearance.
@@ -82,12 +83,41 @@ async function handleTutorialAction(sock, message, player, actionText) {
         const description = String(actionText || '').trim().slice(0, 600);
         await player.update({
             characterDescription: description || 'Apparence encore inconnue.',
-            tutorialStep: 0.4
+            tutorialStep: 0.35
         });
+        try {
+            const board = await buildCharacterPortraitBoard();
+            if (board.buffer && board.choices.length) {
+                await sock.sendMessage(jid, {
+                    image: board.buffer,
+                    caption: "🎨 *PHASE 3/5 — CHOIX DU VISAGE*\\n\\nVoici plusieurs portraits de référence. Réponds avec un numéro de 1 à " + board.choices.length + ". Ton descriptif physique reste enregistré ; ce portrait servira de base visuelle."
+                });
+            } else {
+                await player.update({ tutorialStep: 0.4 });
+                await sock.sendMessage(jid, { text: "🎨 Aucun portrait du pack n'est disponible pour le moment. Ton apparence écrite est conservée.\\n\\n📁 *PHASE 4/5 — ORIGINE*\\nQuelle est l'origine de ton personnage ?\\n1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore." });
+            }
+        } catch (visualError) {
+            console.warn('[CHARACTER CREATOR] Portrait board unavailable:', visualError.message);
+            await player.update({ tutorialStep: 0.4 });
+            await sock.sendMessage(jid, { text: "Ton apparence est enregistrée.\\n\\n📁 *PHASE 4/5 — ORIGINE*\\nQuelle est l'origine de ton personnage ?\\n1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore." });
+        }
+        return;
+    }
+
+    if (player.tutorialStep === 0.35) {
+        const choices = getCharacterPortraitChoices();
+        const match = String(actionText || '').trim().match(/^([1-6])$/);
+        const selected = match ? choices.find(item => item.number === Number(match[1])) : null;
+        if (!selected) {
+            await sock.sendMessage(jid, { text: "⚠️ Choix invalide. Réponds par un numéro visible sur la planche (1 à " + choices.length + ")." });
+            return;
+        }
+        await player.update({ characterPortrait: selected.slug, tutorialStep: 0.4 });
         await sock.sendMessage(jid, { text:
-            "📁 *PHASE 4/5 — ORIGINE*\n\n" +
-            "Quelle est l'origine de ton personnage ?\n\n" +
-            "1️⃣ Humain\n2️⃣ Elfe\n3️⃣ Nain\n4️⃣ Homme-bête\n5️⃣ Autre origine autorisée par le lore\n\n" +
+            "🖼️ *Portrait enregistré :* " + String(selected.number).padStart(2, '0') + "\\n\\n" +
+            "📁 *PHASE 4/5 — ORIGINE*\\n\\n" +
+            "Quelle est l'origine de ton personnage ?\\n\\n" +
+            "1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore\\n\\n" +
             "💡 Tu peux écrire directement le nom de l'origine."
         });
         return;
