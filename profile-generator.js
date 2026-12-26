@@ -400,7 +400,7 @@ async function addOverlay(baseImg, player, width, height) {
         }
 
         const silhouettePath = path.join(__dirname, 'assets/silhouette.jpg');
-        if (!player.profilePicUrl && fs.existsSync(silhouettePath)) {
+        if (!player.profilePicUrl && !characterVisual && fs.existsSync(silhouettePath)) {
             const silhouetteResized = await sharp(silhouettePath).resize(240, 360).toBuffer();
             const clothingLayer = await sharp(silhouetteResized)
                 .threshold(200).negate().tint(outfitColor).modulate({ opacity: 0.6 }).toBuffer();
