@@ -22,6 +22,7 @@ jobs:
           node --check upstash-memory.js
           node --check quest-utils.js
           node --check ai-handler.js
+          node --check rag-engine.js
           node --check tutorial-handler.js
           node --check instructor-rag.js
           node --check character-portrait-board.js
