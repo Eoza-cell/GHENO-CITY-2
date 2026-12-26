@@ -4,6 +4,7 @@ const axios = require('axios');
 const fs = require('fs');
 const { escapeXml } = require('./utils');
 const { generate3DVisual } = require('./three-renderer');
+const { getSubjectCutout } = require('./character-cutout');
 
 /**
  * Evaluates active Conflicts and WorldJournal plot events to calculate dynamic story-driven stat modifiers and conditions.
@@ -376,17 +377,29 @@ async function addOverlay(baseImg, player, width, height) {
         if (player.characterPortrait && /^[a-z0-9-]{1,90}$/i.test(player.characterPortrait)) {
             const portraitPath = path.join(__dirname, 'assets', 'atr_v2', 'atr_v2_npcs_' + player.characterPortrait + '.webp');
             if (fs.existsSync(portraitPath)) {
-                const portrait = await sharp(portraitPath).rotate()
-                    .resize(300, 410, { fit: 'cover', position: 'attention' })
+                const cutout = await getSubjectCutout(portraitPath, 'portrait:' + player.characterPortrait);
+                const portrait = await sharp(cutout).rotate()
+                    .resize(300, 410, { fit: 'contain', position: 'centre' })
+                    .png().toBuffer();
+                const aura = await sharp(portrait)
+                    .tint({ r: 70, g: 238, b: 220 })
+                    .blur(13)
                     .png().toBuffer();
                 const frameSvg = Buffer.from(`<svg width="320" height="430" xmlns="http://www.w3.org/2000/svg">
-                    <defs><linearGradient id="aura" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#42f5d7"/><stop offset="1" stop-color="#a66cff"/></linearGradient></defs>
+                    <defs>
+                      <linearGradient id="aura" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#42f5d7"/><stop offset="1" stop-color="#a66cff"/></linearGradient>
+                      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".07"/><stop offset="1" stop-color="#07101d" stop-opacity=".22"/></linearGradient>
+                    </defs>
                     <rect x="2" y="2" width="316" height="426" rx="22" fill="#07101d" stroke="url(#aura)" stroke-width="5"/>
-                    <rect x="10" y="10" width="300" height="410" rx="16" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/>
+                    <rect x="10" y="10" width="300" height="410" rx="16" fill="url(#glass)" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/>
                     <path d="M24 34h42M24 34v42M296 396h-42M296 396v-42" stroke="#ffffff" stroke-width="3" fill="none"/>
                 </svg>`);
                 characterVisual = await sharp({ create: { width: 320, height: 430, channels: 4, background: { r: 4, g: 9, b: 20, alpha: 1 } } })
-                    .composite([{ input: portrait, left: 10, top: 10 }, { input: frameSvg, left: 0, top: 0 }])
+                    .composite([
+                      { input: aura, left: 10, top: 10, blend: 'over' },
+                      { input: portrait, left: 10, top: 10, blend: 'over' },
+                      { input: frameSvg, left: 0, top: 0, blend: 'over' }
+                    ])
                     .png().toBuffer();
             }
         }
