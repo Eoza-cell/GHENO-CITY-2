@@ -366,14 +366,38 @@ async function addOverlay(baseImg, player, width, height) {
     `;
 
     try {
-        const modelType = (player.gender || "").toLowerCase().includes('f') ? 'female' : 'male';
-        const threeBuffer = await generate3DVisual(modelType, 0x00ffff, outfitColor);
-        const threeResized = await sharp(threeBuffer).resize(280, 420, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).toBuffer();
-
         const compositeOperations = [
-            { input: Buffer.from(overlaySvg), top: 0, left: 0 },
-            { input: threeResized, top: 170, left: 790 }
+            { input: Buffer.from(overlaySvg), top: 0, left: 0 }
         ];
+
+        // Use the portrait selected during character creation, with a stylized
+        // frame and aura treatment. Keep the 3D silhouette as a safe fallback.
+        let characterVisual = null;
+        if (player.characterPortrait && /^[a-z0-9-]{1,90}$/i.test(player.characterPortrait)) {
+            const portraitPath = path.join(__dirname, 'assets', 'atr_v2', 'atr_v2_npcs_' + player.characterPortrait + '.webp');
+            if (fs.existsSync(portraitPath)) {
+                const portrait = await sharp(portraitPath).rotate()
+                    .resize(300, 410, { fit: 'cover', position: 'attention' })
+                    .png().toBuffer();
+                const frameSvg = Buffer.from(`<svg width="320" height="430" xmlns="http://www.w3.org/2000/svg">
+                    <defs><linearGradient id="aura" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#42f5d7"/><stop offset="1" stop-color="#a66cff"/></linearGradient></defs>
+                    <rect x="2" y="2" width="316" height="426" rx="22" fill="#07101d" stroke="url(#aura)" stroke-width="5"/>
+                    <rect x="10" y="10" width="300" height="410" rx="16" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/>
+                    <path d="M24 34h42M24 34v42M296 396h-42M296 396v-42" stroke="#ffffff" stroke-width="3" fill="none"/>
+                </svg>`);
+                characterVisual = await sharp({ create: { width: 320, height: 430, channels: 4, background: { r: 4, g: 9, b: 20, alpha: 1 } } })
+                    .composite([{ input: portrait, left: 10, top: 10 }, { input: frameSvg, left: 0, top: 0 }])
+                    .png().toBuffer();
+            }
+        }
+        if (characterVisual) {
+            compositeOperations.push({ input: characterVisual, top: 165, left: 770 });
+        } else {
+            const modelType = (player.gender || "").toLowerCase().includes('f') ? 'female' : 'male';
+            const threeBuffer = await generate3DVisual(modelType, 0x00ffff, outfitColor);
+            const threeResized = await sharp(threeBuffer).resize(280, 420, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).toBuffer();
+            compositeOperations.push({ input: threeResized, top: 170, left: 790 });
+        }
 
         const silhouettePath = path.join(__dirname, 'assets/silhouette.jpg');
         if (!player.profilePicUrl && fs.existsSync(silhouettePath)) {
