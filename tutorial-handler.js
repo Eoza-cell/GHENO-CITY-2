@@ -90,16 +90,16 @@ async function handleTutorialAction(sock, message, player, actionText) {
             if (board.buffer && board.choices.length) {
                 await sock.sendMessage(jid, {
                     image: board.buffer,
-                    caption: "🎨 *PHASE 3/5 — CHOIX DU VISAGE*\\n\\nVoici plusieurs portraits de référence. Réponds avec un numéro de 1 à " + board.choices.length + ". Ton descriptif physique reste enregistré ; ce portrait servira de base visuelle."
+                    caption: "🎨 *PHASE 3/5 — CHOIX DU VISAGE*\n\nVoici plusieurs portraits de référence. Réponds avec un numéro de 1 à " + board.choices.length + ". Ton descriptif physique reste enregistré ; ce portrait servira de base visuelle."
                 });
             } else {
                 await player.update({ tutorialStep: 0.4 });
-                await sock.sendMessage(jid, { text: "🎨 Aucun portrait du pack n'est disponible pour le moment. Ton apparence écrite est conservée.\\n\\n📁 *PHASE 4/5 — ORIGINE*\\nQuelle est l'origine de ton personnage ?\\n1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore." });
+                await sock.sendMessage(jid, { text: "🎨 Aucun portrait du pack n'est disponible pour le moment. Ton apparence écrite est conservée.\n\n📁 *PHASE 4/5 — ORIGINE*\nQuelle est l'origine de ton personnage ?\n1️⃣ Humain\n2️⃣ Elfe\n3️⃣ Nain\n4️⃣ Homme-bête\n5️⃣ Autre origine autorisée par le lore." });
             }
         } catch (visualError) {
             console.warn('[CHARACTER CREATOR] Portrait board unavailable:', visualError.message);
             await player.update({ tutorialStep: 0.4 });
-            await sock.sendMessage(jid, { text: "Ton apparence est enregistrée.\\n\\n📁 *PHASE 4/5 — ORIGINE*\\nQuelle est l'origine de ton personnage ?\\n1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore." });
+            await sock.sendMessage(jid, { text: "Ton apparence est enregistrée.\n\n📁 *PHASE 4/5 — ORIGINE*\nQuelle est l'origine de ton personnage ?\n1️⃣ Humain\n2️⃣ Elfe\n3️⃣ Nain\n4️⃣ Homme-bête\n5️⃣ Autre origine autorisée par le lore." });
         }
         return;
     }
@@ -114,10 +114,10 @@ async function handleTutorialAction(sock, message, player, actionText) {
         }
         await player.update({ characterPortrait: selected.slug, tutorialStep: 0.4 });
         await sock.sendMessage(jid, { text:
-            "🖼️ *Portrait enregistré :* " + String(selected.number).padStart(2, '0') + "\\n\\n" +
-            "📁 *PHASE 4/5 — ORIGINE*\\n\\n" +
-            "Quelle est l'origine de ton personnage ?\\n\\n" +
-            "1️⃣ Humain\\n2️⃣ Elfe\\n3️⃣ Nain\\n4️⃣ Homme-bête\\n5️⃣ Autre origine autorisée par le lore\\n\\n" +
+            "🖼️ *Portrait enregistré :* " + String(selected.number).padStart(2, '0') + "\n\n" +
+            "📁 *PHASE 4/5 — ORIGINE*\n\n" +
+            "Quelle est l'origine de ton personnage ?\n\n" +
+            "1️⃣ Humain\n2️⃣ Elfe\n3️⃣ Nain\n4️⃣ Homme-bête\n5️⃣ Autre origine autorisée par le lore\n\n" +
             "💡 Tu peux écrire directement le nom de l'origine."
         });
         return;
@@ -491,10 +491,10 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
 
             let finalNarrative = narrative;
             if (healthChange !== 0) {
-                finalNarrative += `\\n\\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
+                finalNarrative += `\n\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
             }
             if (tutorialComplete) {
-                finalNarrative += "\\n\\n*FÉLICITATIONS ! Tu as terminé les trois exercices. Utilise /menu pour commencer.*";
+                finalNarrative += "\n\n*FÉLICITATIONS ! Tu as terminé les trois exercices. Utilise /menu pour commencer.*";
                 try {
                     const finalProfile = await generateProfileCard(player);
                     await sock.sendMessage(jid, { image: finalProfile, caption: "🏆 *AVENTURE COMMENCÉE ! Voici ton profil final.*" });
@@ -502,9 +502,9 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                     console.warn('[TUTORIAL] Final profile image unavailable:', error.message);
                 }
             } else if (!actionValid) {
-                finalNarrative += "\\n\\n*L'exercice reste en cours : précise ton mouvement pour continuer.*";
+                finalNarrative += "\n\n*L'exercice reste en cours : précise ton mouvement pour continuer.*";
             } else {
-                finalNarrative += `\\n\\n*Exercice ${nextTurns}/3 terminé.*`;
+                finalNarrative += `\n\n*Exercice ${nextTurns}/3 terminé.*`;
             }
 
             await sendWithImage(sock, jid, { narrative: finalNarrative });
