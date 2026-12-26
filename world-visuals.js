@@ -209,6 +209,7 @@ async function buildSceneVisual({ player, npcs = [] }) {
         isPlayer: true
       }] : []),
       ...presentNpcs.map(npc => ({
+        id: npc.id,
         name: npc.name,
         role: npc.role || 'Présent sur les lieux',
         source: npc.imageUrl || getNpcPortrait(npc),
@@ -230,7 +231,10 @@ async function buildSceneVisual({ player, npcs = [] }) {
         try {
           const raw = await readVisual(source);
           if (raw) {
-            const cutout = await getSubjectCutout(raw, 'scene-cast:' + (npc.id || npc.name) + ':' + visualKey);
+            const cutoutHint = castMember.isPlayer
+              ? 'scene-player:' + portraitSlug
+              : 'scene-cast:' + (castMember.id || castMember.name);
+            const cutout = await getSubjectCutout(raw, cutoutHint);
             portrait = await sharp(cutout).rotate()
               .resize(cardWidth - 12, 142, { fit: 'contain', position: 'centre' })
               .png().toBuffer();
