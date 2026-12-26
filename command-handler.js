@@ -15,7 +15,7 @@ const { generateLorePoster } = require('./lore-generator');
 const { generateWorldMapImage } = require('./world-map');
 const { getAtlasImage, findAtlasEntry, getAtlasEntries } = require('./atr-atlas');
 const { getPageAsset, getAtrV2Asset, getBossPortrait } = require('./aetherys-visual-pack');
-const { buildSceneVisual } = require('./world-visuals');
+const { buildSceneVisual, findBackground } = require('./world-visuals');
 const { generateMissionBoard } = require('./paper-generator');
 const { generateMainMenuImage } = require('./menu-generator');
 const { generateShopImage, generateDetailedItemCard } = require('./shop-generator');
@@ -994,17 +994,18 @@ commands.set('map', async (sock, message) => {
                `\n\n_Le monde s'est étendu. Traversez les mers via le mode /action._`;
 
     const atlas = getAtlasImage(player.location, player.subLocation);
-    if (atlas?.file) {
-        await sock.sendMessage(replyJid, { image: fs.readFileSync(atlas.file), mimetype: 'image/jpeg',
-          caption: '🗺️ *' + atlas.entry.name.toUpperCase() + '*\\n' + atlas.entry.kingdom + '\\n\\n' + mapText });
+    const sceneArt = atlas?.file ? { file: atlas.file, label: atlas.entry?.name || player.subLocation } : findBackground(player);
+    if (sceneArt?.file && fs.existsSync(sceneArt.file)) {
+        await sock.sendMessage(replyJid, { image: fs.readFileSync(sceneArt.file), mimetype: 'image/jpeg',
+          caption: '🗺️ *' + String(sceneArt.label || sceneArt.key || player.subLocation).toUpperCase() + '*\n' + player.location + '\n\n' + mapText });
         return;
     }
     try {
         const mapImage = await generateWorldMapImage();
-        await sock.sendMessage(replyJid, { image: mapImage, caption: mapText + '\\n\\n🖼️ Visuel local non disponible dans le pack installé.' });
+        await sock.sendMessage(replyJid, { image: mapImage, caption: mapText + '\n\n🖼️ Carte générale générée — aucune illustration locale dédiée trouvée.' });
     } catch (err) {
         console.error('[MAP] Échec génération carte:', err.message);
-        await sock.sendMessage(replyJid, { text: mapText + '\\n\\n🖼️ Visuel local non disponible dans le pack installé.' });
+        await sock.sendMessage(replyJid, { text: mapText + '\n\n🖼️ Aucune illustration locale dédiée trouvée pour cette position.' });
     }
 });
 
@@ -1015,13 +1016,16 @@ commands.set('visuel', async (sock, message, args = []) => {
     const query = args.join(' ').trim();
     if (!query && !player) return sock.sendMessage(replyJid, { text: 'Utilisation : /visuel Eldoria' });
     const atlas = query ? getAtlasImage(query, query) : getAtlasImage(player.location, player.subLocation);
-    if (!atlas?.entry) {
-        const names = getAtlasEntries().map(e => '• ' + e.name + ' — ' + e.kingdom).join('\\n');
-        return sock.sendMessage(replyJid, { text: 'Aucun visuel exact trouvé pour « ' + (query || player.location) + ' ».\\n\\nLieux présents dans ton atlas :\\n' + names });
+    const fallback = findBackground(query ? { location: query, subLocation: query } : player);
+    const file = atlas?.file || fallback?.file;
+    if (file && fs.existsSync(file)) {
+        const label = atlas?.entry?.name || query || player.subLocation || fallback?.key || 'Aetheris';
+        const realm = atlas?.entry?.kingdom || player?.location || 'Aetheris';
+        return sock.sendMessage(replyJid, { image: fs.readFileSync(file), mimetype: 'image/jpeg',
+          caption: '🖼️ *' + label + '*\n' + realm + '\nIllustration officielle disponible dans ATR.' });
     }
-    if (!atlas.file) return sock.sendMessage(replyJid, { text: 'Le visuel de ' + atlas.entry.name + ' est bien indexé, mais les fichiers du pack doivent être placés dans assets/world/atlas/. Installe ATR_ATLAS_IMAGES.zip dans le dépôt.' });
-    return sock.sendMessage(replyJid, { image: fs.readFileSync(atlas.file), mimetype: 'image/jpeg',
-      caption: '🖼️ *' + atlas.entry.name + '*\\n' + atlas.entry.kingdom + '\\nVisuel officiel de ton atlas ATR.' });
+    const names = getAtlasEntries().map(e => '• ' + e.name + ' — ' + e.kingdom).join('\n');
+    return sock.sendMessage(replyJid, { text: 'Aucun visuel dédié n’est disponible pour « ' + (query || player.location) + ' ».\\n\\nLieux indexés :\\n' + names + '\\n\\nLes décors ATR V2 sont utilisés automatiquement dans /lieux et /action lorsqu’un lieu correspond.' });
 });
 
 // Command: /maison
