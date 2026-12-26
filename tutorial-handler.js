@@ -494,9 +494,37 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 parsedSuccessfully = true;
             }
             if (!parsedSuccessfully) {
-                console.warn('[TUTORIAL] Invalid instructor response; exchange not advanced.');
-                await sock.sendMessage(jid, { text: "L'Instructeur reprend sa garde. Le système n'a pas pu arbitrer cette action. Reformule-la simplement ; aucun progrès ni PV n'a été modifié." });
-                return;
+                // Deterministic offline referee: AI providers can all be unavailable.
+                // Do not turn a valid player action into a dead-end because JSON is absent.
+                const intent = String(actionText || '').toLowerCase()
+                    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+                const hasAction = /\\b(attaque|frappe|coup|pied|poing|lance|tape|assene|assener|frapper|donne|pare|bloque|esquive|recule|avance|approche|eloigne|saisis|attrape|feinte|saute|roule|evite|invoque|incante|vise|tente|cours|charge)\\b/.test(intent);
+                if (hasAction) {
+                    const previous = trainingHistory[trainingHistory.length - 1];
+                    let reaction;
+                    if (/\\b(pare|bloque|esquive|evite|recule)\\b/.test(intent)) {
+                        reaction = "L'Instructeur observe ta défense et ajuste son angle. Il rompt le contact sans quitter ta portée, puis t'invite à enchaîner.";
+                    } else if (/\\b(attaque|frappe|coup|pied|poing|lance|tape|assene|frapper|donne|charge|vise)\\b/.test(intent)) {
+                        reaction = "L'Instructeur réagit à ton attaque : il dévie le mouvement de son avant-bras et pivote d'un pas pour sortir de l'axe. Le contact est contrôlé ; aucun dégât sérieux n'est infligé. Il reste face à toi, désormais légèrement décalé sur ta droite.";
+                    } else if (/\\b(approche|avance|cours)\\b/.test(intent)) {
+                        reaction = "Tu réduis la distance. L'Instructeur garde sa posture, se décale pour ne pas se laisser enfermer et te fait signe de poursuivre.";
+                    } else if (/\\b(feinte|saisis|attrape|saute|roule|invoque|incante)\\b/.test(intent)) {
+                        reaction = "L'Instructeur lit ton mouvement et adapte sa garde sans interrompre l'exercice. Il conserve sa position relative et attend la suite de ton enchaînement.";
+                    } else {
+                        reaction = "L'Instructeur suit ton mouvement, ajuste sa garde et maintient la distance d'entraînement.";
+                    }
+                    aiResponse = {
+                        narrative: reaction + (previous ? " Il tient compte de l'échange précédent et ne reprend pas la position initiale." : ""),
+                        action_valid: true,
+                        health_change: 0
+                    };
+                    parsedSuccessfully = true;
+                    console.warn('[TUTORIAL] Deterministic local referee used (AI providers unavailable).');
+                } else {
+                    console.warn('[TUTORIAL] No AI response and no recognizable action; exchange not advanced.');
+                    await sock.sendMessage(jid, { text: "L'Instructeur attend un mouvement précis : avance, recule, esquive, pare ou tente une attaque. Aucun progrès ni PV n'a été modifié." });
+                    return;
+                }
             }
 
             const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '').trim();
