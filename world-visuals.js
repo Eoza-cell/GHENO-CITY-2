@@ -68,15 +68,15 @@ const V2_SCENE_ASSETS = [
   { asset: 'dominion-noir', terms: ['dominion noir de vharos', 'dominion noir', 'vharos', 'necropolis', 'marais putrides', 'donjon de la liche', 'fort desolation', 'sepulture de sang'] },
   { asset: 'lycee-ether', terms: ['lycee de l ether', 'lycee superieur de l ether'] },
   { asset: 'ecole-ombres', terms: ['ecole des ombres', 'ecole de l ombre silencieuse'] },
-  { asset: 'ports-mers', terms: ['ports et mers', 'port des brumes', 'ports mers'] },
+  { asset: 'ports-mers', terms: ['ports et mers', 'port des brumes', 'ports mers', 'archipel des murmures', 'port brume', 'quai des brumes'] },
   { asset: 'marche-noir', terms: ['marche noir', 'syndicat du marche noir'] },
   { asset: 'iles-flottantes', terms: ['iles flottantes', 'ile flottante'] },
-  { asset: 'champs-ruines', terms: ['champs de bataille', 'champs ruines', 'ruines'] },
+  { asset: 'champs-ruines', terms: ['champs de bataille', 'champs ruines', 'ruines', 'bastion d orkh', 'fort sang', 'fort-sang'] },
   { asset: 'donjons-cristal', terms: ['donjons de cristal', 'donjon de cristal', 'labyrinthe'] },
-  { asset: 'villes-neon', terms: ['villes neon', 'gheno city 2', 'gheno city'] },
+  { asset: 'villes-neon', terms: ['villes neon', 'gheno city 2', 'gheno city', 'gheno souterrain', 'gheno'] },
   { asset: 'temples-divins', terms: ['temples divins', 'temple du one above all', 'sanctuaire'] },
   { asset: 'forets-mystiques', terms: ['forets mystiques', 'foret de l eveil', 'sylva lumia', 'college elfique'] },
-  { asset: 'creatures-aetheris', terms: ['creatures d aetheris', 'bestiaire', 'bestiary'] }
+  { asset: 'creatures-aetheris', terms: ['creatures d aetheris', 'bestiaire', 'bestiary', 'terres bestiales', 'oakhaven', 'cercle des totems'] }
 ];
 
 function findBackground(player = {}) {
