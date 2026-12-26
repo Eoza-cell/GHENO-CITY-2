@@ -24,5 +24,6 @@ jobs:
           node --check ai-handler.js
           node --check tutorial-handler.js
           node --check character-portrait-board.js
+          node --check character-cutout.js
           node --check profile-generator.js
           node --check world-visuals.js
