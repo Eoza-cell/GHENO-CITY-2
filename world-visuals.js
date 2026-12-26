@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
+const { getSubjectCutout } = require('./character-cutout');
 const { getPageAsset, getNpcPortrait, getAtrV2Asset } = require('./aetherys-visual-pack');
 
 /**
@@ -228,9 +229,12 @@ async function buildSceneVisual({ player, npcs = [] }) {
       if (source) {
         try {
           const raw = await readVisual(source);
-          if (raw) portrait = await sharp(raw).rotate()
-            .resize(cardWidth - 12, 142, { fit: 'cover', position: 'attention' })
-            .jpeg({ quality: 88 }).toBuffer();
+          if (raw) {
+            const cutout = await getSubjectCutout(raw, 'scene-cast:' + (npc.id || npc.name) + ':' + visualKey);
+            portrait = await sharp(cutout).rotate()
+              .resize(cardWidth - 12, 142, { fit: 'contain', position: 'centre' })
+              .png().toBuffer();
+          }
         } catch (portraitError) {
           console.warn('[WORLD VISUAL] Portrait PNJ ignoré (' + npc.name + '):', portraitError.message);
         }
