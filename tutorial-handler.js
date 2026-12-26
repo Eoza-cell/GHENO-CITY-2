@@ -398,66 +398,11 @@ async function handleTutorialAction(sock, message, player, actionText) {
     }
 
     if (player.tutorialStep === 2) {
-        // The tutorial is a persisted three-exchange lesson, not an open-ended
-        // freeform fight. One instructor, one arena, and no surprise opponents.
+        // All natural-language actions now use the same combat referee.
+        // This removes the keyword shortcut that treated movement as a completed exercise.
         const turnsSoFar = Math.max(0, Number(player.tutorialTurns) || 0);
         const nextExchange = turnsSoFar + 1;
-
-        // Deterministic local referee for the onboarding sparring match.
-        // Clear physical actions must never depend on an external LLM being available.
-        const normalizedAction = String(actionText || '').toLowerCase()
-            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const isAttack = /\b(attaque|attaquer|frappe|frapper|tape|taper|poignarde|poignarder|estoc|taillade|coup|assene|fonce sur|fondre sur)\b/.test(normalizedAction);
-        const isDefence = /\b(par(e|er)|bloque|bloquer|esquive|esquiver|protege|proteger|me baisse|me couvre|me defend)\b/.test(normalizedAction);
-        const isMovement = /\b(avance|avancer|approche|approcher|recule|reculer|deplace|deplacer|me releve|me redresse|me positionne|me place|contourne|contourner|bondis|cours|marche|saisis|prends|garde ma dague)\b/.test(normalizedAction);
-        const mentionsInstructor = /\b(instructeur|son torse|son flanc|son epaule|lui|face a lui|vers lui)\b/.test(normalizedAction);
-        const clearAction = (isAttack && (mentionsInstructor || /\b(attaque|frappe|poignarde)\b/.test(normalizedAction)))
-            || isDefence || isMovement;
-
-        if (clearAction) {
-            let narrative = '';
-            let healthChange = 0;
-            if (isAttack) {
-                if (nextExchange === 1) {
-                    narrative = "Tu engages ton attaque. L'Instructeur pivote au dernier instant et détourne ta trajectoire avec sa garde. Ta dague ne touche pas sa cible. Il te repousse d'un pas et lance : « Ne mise pas tout sur la vitesse. Lis d'abord ma posture. »";
-                    healthChange = -2;
-                } else if (nextExchange === 2) {
-                    narrative = "Tu relances une attaque. L'Instructeur esquive latéralement et laisse volontairement une ouverture, puis arrête son mouvement avant de te toucher : « Tu regardes la cible, mais tu oublies ses appuis. Corrige ton angle. »";
-                } else {
-                    narrative = "Tu attaques une dernière fois. L'Instructeur pare proprement, puis abaisse sa garde. « Bien. Tu as identifié une cible, engagé ton mouvement et gardé le contrôle. L'exercice est terminé. »";
-                }
-            } else if (isDefence) {
-                narrative = nextExchange === 1
-                    ? "Tu adoptes une garde. L'Instructeur teste ta défense d'un mouvement bref ; tu encaisses la pression sans perdre l'équilibre. « Bien. Garde les yeux sur les épaules, pas sur l'arme. »"
-                    : nextExchange === 2
-                        ? "Tu ajustes ta défense au bon moment. L'Instructeur interrompt son geste et acquiesce : « Tu commences à anticiper. Ne reste pas figé. »"
-                        : "Tu maintiens ta garde et contrôles la distance. L'Instructeur recule : « C'est suffisant. Tu sais maintenant défendre ta position. »";
-            } else {
-                narrative = nextExchange === 1
-                    ? "Tu te relèves et avances dans l'arène, ta dague en main. L'Instructeur se décale pour te faire face : « Bien. Stabilise tes appuis avant d'attaquer. »"
-                    : nextExchange === 2
-                        ? "Tu changes d'angle et ajustes la distance. L'Instructeur suit ton déplacement sans te quitter des yeux : « Mieux. Maintenant, transforme ce placement en action. »"
-                        : "Tu prends une dernière position stable. L'Instructeur baisse sa garde : « Tu as compris les bases du déplacement et du placement. Exercice terminé. »";
-            }
-
-            const nextHealth = Math.max(1, Math.min(Number(player.maxHealth) || 100, Number(player.health) + healthChange));
-            const tutorialComplete = nextExchange >= 3;
-            await player.update({
-                tutorialTurns: nextExchange,
-                ...(healthChange !== 0 ? { health: nextHealth } : {}),
-                ...(tutorialComplete ? { tutorialStep: 3, mode: 'normal' } : {})
-            });
-
-            if (healthChange !== 0) narrative += `\n\n❤️ PV : ${nextHealth}/${player.maxHealth}`;
-            narrative += tutorialComplete
-                ? "\n\n*🏆 Les trois exercices sont terminés. Tu peux maintenant commencer ton aventure avec /menu.*"
-                : `\n\n*Exercice ${nextExchange}/3 terminé.*`;
-
-            await sendWithImage(sock, jid, { narrative });
-            console.log(`[TUTORIAL REFEREE] player=${player.name} exchange=${nextExchange}/3 type=${isAttack ? 'attack' : isDefence ? 'defence' : 'movement'} completed=${tutorialComplete}`);
-            return;
-        }
-
+        const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (/^next\b|^suivant\b|^[?.!]+$/.test(normalizedAction.trim())) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
             return;
@@ -469,7 +414,8 @@ Le joueur est un ${player.class} (${player.derivative}), métier : ${player.occu
 Statistiques réelles : FOR ${player.strength}, AGI ${player.agility}, INT ${player.intelligence}, DEF ${player.defense}, PV ${player.health}/${player.maxHealth}.
 ÉTAPE PERSISTANTE : échange ${nextExchange}/3. Le nombre d'échanges validés est enregistré entre les messages.
 CONTINUITÉ : conserve la distance, la posture, l'équilibre et la dernière action établis. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
-ARBITRAGE : distingue une intention, une tentative et son résultat. Compare les statistiques, la portée, le mouvement et le temps de réaction. Une action impossible ou incompréhensible doit recevoir action_valid=false et une seule question courte de clarification ; dans ce cas, aucun dégât et aucune progression de tutoriel.
+ARBITRAGE : lis toute l'action, pas seulement les premiers mots. Décompose les mouvements successifs (déplacement, feinte, invocation, attaque, saisie, immobilisation) et arbitre-les dans l'ordre. N'efface jamais une action décrite par le joueur et ne la remplace pas par une action différente. Compare statistiques, portée, mouvement, terrain, coûts en mana et temps de réaction. Une action impossible ou incompréhensible reçoit action_valid=false et une question courte ; aucun dégât ni progression dans ce cas.
+INSTRUCTEUR COMBATTANT : l'Instructeur est un adversaire actif, pas un narrateur immobile. Il doit choisir et exécuter une décision crédible à chaque échange : observer, feinter, avancer, reculer, esquiver, parer, contre-attaquer, rompre une saisie ou exploiter une ouverture. Il agit selon la situation comme un joueur contrôlé par le moteur. Il peut être touché, déséquilibré, repoussé ou immobilisé si l'action du joueur le justifie ; il n'esquive pas automatiquement tout. Une immobilisation réussie reste acquise jusqu'à ce que l'Instructeur tente de s'en dégager lors d'un échange ultérieur.
 COMBAT : une seule action et une réaction crédible par échange. L'Instructeur cherche à enseigner, pas à tuer. Pas d'attaque mortelle, pas de menace de mort, pas de blessure graphique, pas de fracture décrite. Les conséquences restent modérées et cohérentes.
 PROGRESSION : n'annonce jamais la fin du tutoriel avant le troisième échange valide. Sur les échanges 1 et 2, laisse une ouverture concrète pour apprendre. Sur l'échange 3, conclus uniquement après avoir arbitré une action valide du joueur.
 FORMAT : réponds uniquement avec ce JSON :
