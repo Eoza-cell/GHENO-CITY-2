@@ -13,7 +13,7 @@ let removerPromise = null;
 function getRemover() {
   if (!removerPromise) {
     removerPromise = (async () => {
-      const { pipeline, env } = await import('@huggingface/transformers');
+      const { pipeline, env, RawImage } = await import('@huggingface/transformers');
       env.allowRemoteModels = true;
       env.cacheDir = path.join(os.tmpdir(), 'atr-hf-model-cache');
       console.log('[ATR CUTOUT] Chargement du modèle de détourage ' + MODEL_ID + '...');
@@ -63,8 +63,14 @@ async function getSubjectCutout(input, cacheHint) {
     return existing;
   }
 
+  // Normalize orientation and cap input dimensions before inference to keep
+  // memory and CPU use predictable on the Render instance.
+  const normalized = await sharp(source).rotate()
+    .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
+    .png().toBuffer();
+  const image = await RawImage.fromBlob(new Blob([normalized], { type: 'image/png' }));
   const remover = await getRemover();
-  const results = await remover([source]);
+  const results = await remover([image]);
   const subject = Array.isArray(results) ? results[0] : results;
   if (!subject || !subject.data || !subject.width || !subject.height) {
     throw new Error('Le modèle n’a pas renvoyé de masque de personnage exploitable.');
