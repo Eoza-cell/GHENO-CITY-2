@@ -5,7 +5,7 @@ const { generateLinkStartImage } = require('./start-image-generator');
 const { generateProfileCard } = require('./profile-generator');
 const { sendWithImage } = require('./message-handler');
 const { callAI } = require('./ai-utils');
-const { Skill, Op } = require('./database');
+const { Skill, Op, PlayerMemory } = require('./database');
 const { buildCharacterPortraitBoard, getCharacterPortraitChoices } = require('./character-portrait-board');
 
 async function startTutorial(sock, jid, player) {
@@ -274,7 +274,9 @@ async function handleTutorialAction(sock, message, player, actionText) {
             maxMana: player.maxMana + bonus.maxMana,
             mana: player.mana + bonus.maxMana,
             skillPoints: player.skillPoints + bonus.skillPoints,
-            tutorialStep: 2
+            tutorialTurns: 0,
+            tutorialStep: 2,
+            mode: 'creation'
         });
 
         const nextText = `Superviseur : 'Don ${gift} activé. Ton profil est maintenant complet.'\n\n` +
@@ -430,8 +432,22 @@ async function handleTutorialAction(sock, message, player, actionText) {
     if (player.tutorialStep === 2) {
         // All natural-language actions now use the same combat referee.
         // This removes the keyword shortcut that treated movement as a completed exercise.
-        const turnsSoFar = Math.max(0, Number(player.tutorialTurns) || 0);
+        const turnsSoFar = Math.max(0, Math.min(2, Number(player.tutorialTurns) || 0));
         const nextExchange = turnsSoFar + 1;
+        let trainingHistory = [];
+        try {
+            trainingHistory = await PlayerMemory.findAll({
+                where: { playerWhatsappId: player.whatsappId, category: 'tutorial_instructor' },
+                order: [['createdAt', 'DESC']],
+                limit: 6
+            });
+            trainingHistory = trainingHistory.reverse().map(entry => ({
+                action: String(entry.action || '').slice(0, 500),
+                result: String(entry.content || '').slice(0, 900)
+            }));
+        } catch (memoryError) {
+            console.warn('[TUTORIAL] Instructor memory read failed:', memoryError.message);
+        }
         const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (/^next\b|^suivant\b|^[?.!]+$/.test(normalizedAction.trim())) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
@@ -443,7 +459,9 @@ PERSONNAGES ET LIEU FIXES : le seul adversaire est l'Instructeur déjà présent
 Le joueur est un ${player.class} (${player.derivative}), métier : ${player.occupation}.
 Statistiques réelles : FOR ${player.strength}, AGI ${player.agility}, INT ${player.intelligence}, DEF ${player.defense}, PV ${player.health}/${player.maxHealth}.
 ÉTAPE PERSISTANTE : échange ${nextExchange}/3. Le nombre d'échanges validés est enregistré entre les messages.
-CONTINUITÉ : conserve la distance, la posture, l'équilibre et la dernière action établis. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
+HISTORIQUE RÉEL DES ÉCHANGES (du plus ancien au plus récent) :
+${trainingHistory.length ? trainingHistory.map((entry, index) => (index + 1) + ". Action du joueur : " + entry.action + "\\nRéaction précédente : " + entry.result).join("\\n") : "Aucun échange précédent. Commence face au joueur à quelques mètres, en garde d'entraînement."}
+CONTINUITÉ : conserve exactement la distance, la posture, l'équilibre, les déplacements et la dernière action établis dans cet historique. Ne réinitialise jamais la scène entre deux messages. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
 ARBITRAGE : lis toute l'action, pas seulement les premiers mots. Décompose les mouvements successifs (déplacement, feinte, invocation, attaque, saisie, immobilisation) et arbitre-les dans l'ordre. N'efface jamais une action décrite par le joueur et ne la remplace pas par une action différente. Compare statistiques, portée, mouvement, terrain, coûts en mana et temps de réaction. Une action impossible ou incompréhensible reçoit action_valid=false et une question courte ; aucun dégât ni progression dans ce cas.
 INSTRUCTEUR COMBATTANT : l'Instructeur est un adversaire actif, pas un narrateur immobile. Il doit choisir et exécuter une décision crédible à chaque échange : observer, feinter, avancer, reculer, esquiver, parer, contre-attaquer, rompre une saisie ou exploiter une ouverture. Il agit selon la situation comme un joueur contrôlé par le moteur. Il peut être touché, déséquilibré, repoussé ou immobilisé si l'action du joueur le justifie ; il n'esquive pas automatiquement tout. Une immobilisation réussie reste acquise jusqu'à ce que l'Instructeur tente de s'en dégager lors d'un échange ultérieur.
 COMBAT : une seule action et une réaction crédible par échange. L'Instructeur cherche à enseigner, pas à tuer. Pas d'attaque mortelle, pas de menace de mort, pas de blessure graphique, pas de fracture décrite. Les conséquences restent modérées et cohérentes.
@@ -456,17 +474,29 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
 
         try {
             const contentRaw = await callAI(systemPrompt, fullPrompt, { playerAction: true, maxOutputTokens: 350 });
-            let aiResponse = { narrative: "", action_valid: true, health_change: 0 };
+            let aiResponse = { narrative: "", action_valid: false, health_change: 0 };
             const raw = typeof contentRaw === 'string' ? contentRaw : JSON.stringify(contentRaw || {});
             const firstBrace = raw.indexOf('{');
             const lastBrace = raw.lastIndexOf('}');
+            let parsedSuccessfully = false;
             if (firstBrace >= 0 && lastBrace > firstBrace) {
-                try { aiResponse = { ...aiResponse, ...JSON.parse(raw.slice(firstBrace, lastBrace + 1)) }; }
-                catch (error) { console.warn('[TUTORIAL] JSON parse failed:', error.message); }
-            } else if (typeof contentRaw === 'object' && contentRaw) {
+                try {
+                    const parsed = JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+                    if (parsed && typeof parsed === 'object' && typeof parsed.narrative === 'string') {
+                        aiResponse = { ...aiResponse, ...parsed };
+                        parsedSuccessfully = true;
+                    }
+                } catch (error) {
+                    console.warn('[TUTORIAL] JSON parse failed:', error.message);
+                }
+            } else if (typeof contentRaw === 'object' && contentRaw && typeof contentRaw.narrative === 'string') {
                 aiResponse = { ...aiResponse, ...contentRaw };
-            } else {
-                aiResponse.narrative = raw.trim();
+                parsedSuccessfully = true;
+            }
+            if (!parsedSuccessfully) {
+                console.warn('[TUTORIAL] Invalid instructor response; exchange not advanced.');
+                await sock.sendMessage(jid, { text: "L'Instructeur reprend sa garde. Le système n'a pas pu arbitrer cette action. Reformule-la simplement ; aucun progrès ni PV n'a été modifié." });
+                return;
             }
 
             const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '').trim();
@@ -475,13 +505,28 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 return;
             }
 
-            const actionValid = aiResponse.action_valid !== false;
+            const actionValid = aiResponse.action_valid === true;
             let nextTurns = turnsSoFar;
             if (actionValid) nextTurns += 1;
 
             const healthChange = actionValid ? Math.max(-10, Math.min(0, Number(aiResponse.health_change) || 0)) : 0;
             const nextHealth = Math.max(1, Math.min(Number(player.maxHealth) || 100, Number(player.health) + healthChange));
             const tutorialComplete = actionValid && nextTurns >= 3;
+
+            try {
+                await PlayerMemory.create({
+                    playerWhatsappId: player.whatsappId,
+                    category: 'tutorial_instructor',
+                    action: String(actionText || '').slice(0, 1000),
+                    content: narrative.slice(0, 2000),
+                    location: 'Arène d’entraînement',
+                    subLocation: 'Simulation finale de création',
+                    importance: 3,
+                    metadata: { exchange: nextExchange, actionValid, healthChange, healthAfter: nextHealth }
+                });
+            } catch (memoryError) {
+                console.warn('[TUTORIAL] Instructor memory write failed:', memoryError.message);
+            }
 
             await player.update({
                 tutorialTurns: nextTurns,
