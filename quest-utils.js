@@ -67,7 +67,7 @@ async function findQuest(title) {
     const exact = await Quest.findOne({ where: { title: String(title).trim() } });
     if (exact) return exact;
     const matches = await Quest.findAll({
-        where: { title: { [Op.iLike]: `%${String(title).trim()}%` } },
+        where: { title: { [Op.like]: `%${String(title).trim()}%` } },
         limit: 3
     });
     return matches.length === 1 ? matches[0] : null;
