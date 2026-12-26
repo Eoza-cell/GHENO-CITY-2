@@ -7,6 +7,7 @@ const { sendWithImage } = require('./message-handler');
 const { callAI } = require('./ai-utils');
 const { Skill, Op, PlayerMemory } = require('./database');
 const { buildCharacterPortraitBoard, getCharacterPortraitChoices } = require('./character-portrait-board');
+const { retrieveInstructorKnowledge } = require('./instructor-rag');
 
 async function startTutorial(sock, jid, player) {
     // The first registration form already collected name, identity, age and appearance.
@@ -453,6 +454,7 @@ async function handleTutorialAction(sock, message, player, actionText) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
             return;
         }
+        const ragResult = await retrieveInstructorKnowledge({ actionText, player, history: trainingHistory, limit: 6 });
         const systemPrompt = `
 Tu es l'Instructeur officiel de la simulation de GHENO CITY.
 PERSONNAGES ET LIEU FIXES : le seul adversaire est l'Instructeur déjà présenté. Le combat se déroule dans la même arène d'entraînement. N'introduis jamais de colosse, cartel, garde, deuxième adversaire ou nouveau lieu. Ne change jamais l'identité de l'Instructeur.
@@ -461,7 +463,7 @@ Statistiques réelles : FOR ${player.strength}, AGI ${player.agility}, INT ${pla
 ÉTAPE PERSISTANTE : échange ${nextExchange}/3. Le nombre d'échanges validés est enregistré entre les messages.
 HISTORIQUE RÉEL DES ÉCHANGES (du plus ancien au plus récent) :
 ${trainingHistory.length ? trainingHistory.map((entry, index) => (index + 1) + ". Action du joueur : " + entry.action + "\nRéaction précédente : " + entry.result).join("\n") : "Aucun échange précédent. Commence face au joueur à quelques mètres, en garde d'entraînement."}
-CONTINUITÉ : conserve exactement la distance, la posture, l'équilibre, les déplacements et la dernière action établis dans cet historique. Ne réinitialise jamais la scène entre deux messages. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
+CONNAISSANCES RÉCUPÉRÉES PAR LE RAG (référentiel de l'instructeur ; applique uniquement les règles pertinentes) :\n${ragResult.context}\nCONTINUITÉ : conserve exactement la distance, la posture, l'équilibre, les déplacements et la dernière action établis dans cet historique. Ne réinitialise jamais la scène entre deux messages. N'invente pas une nouvelle attaque ennemie sans lien avec la position précédente. Ne décris jamais les pensées, paroles ou décisions du joueur.
 ARBITRAGE : lis toute l'action, pas seulement les premiers mots. Décompose les mouvements successifs (déplacement, feinte, invocation, attaque, saisie, immobilisation) et arbitre-les dans l'ordre. N'efface jamais une action décrite par le joueur et ne la remplace pas par une action différente. Compare statistiques, portée, mouvement, terrain, coûts en mana et temps de réaction. Une action impossible ou incompréhensible reçoit action_valid=false et une question courte ; aucun dégât ni progression dans ce cas.
 INSTRUCTEUR COMBATTANT : l'Instructeur est un adversaire actif, pas un narrateur immobile. Il doit choisir et exécuter une décision crédible à chaque échange : observer, feinter, avancer, reculer, esquiver, parer, contre-attaquer, rompre une saisie ou exploiter une ouverture. Il agit selon la situation comme un joueur contrôlé par le moteur. Il peut être touché, déséquilibré, repoussé ou immobilisé si l'action du joueur le justifie ; il n'esquive pas automatiquement tout. Une immobilisation réussie reste acquise jusqu'à ce que l'Instructeur tente de s'en dégager lors d'un échange ultérieur.
 COMBAT : une seule action et une réaction crédible par échange. L'Instructeur cherche à enseigner, pas à tuer. Pas d'attaque mortelle, pas de menace de mort, pas de blessure graphique, pas de fracture décrite. Les conséquences restent modérées et cohérentes.
