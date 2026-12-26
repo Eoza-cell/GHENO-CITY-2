@@ -1682,7 +1682,7 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
 
   const playerSkills = await player.getSkills();
   const skillState = playerSkills.length > 0
-    ? "TECHNIQUES RÉELLEMENT CONNUES (source BD) :\\n" + playerSkills.map(skill => {
+    ? "TECHNIQUES RÉELLEMENT CONNUES (source BD) :\n" + playerSkills.map(skill => {
         const details = [
           skill.name,
           skill.description ? "Description: " + skill.description : "",
@@ -1694,19 +1694,19 @@ RÈGLES DE TRAME — QUÊTE PRINCIPALE COMME FIL CONDUCTEUR, JAMAIS COMME CONTRA
           skill.masteryDescription ? "Maîtrise: " + skill.masteryDescription : ""
         ].filter(Boolean);
         return "- " + details.join(" | ");
-      }).join("\\n")
+      }).join("\n")
     : "Aucune technique enregistrée dans la BD.";
   const equippedWeaponState = player.equippedWeapon || player.weapon || player.mainWeapon || 'Aucune arme équipée explicitement';
 
   const allKingdoms = await Kingdom.findAll();
   const worldGeography = allKingdoms.map(k => `- [${k.continent || 'Aetheria'}] ${k.name}: ${k.description}`).join('\n');
 
-  // Find current kingdom lore even if location is a city name
-  let kingdom = allKingdoms.find(k => k.name === player.location);
-  if (!kingdom) {
-      kingdom = allKingdoms.find(k => String(k.description || '').toLowerCase().includes(String(player.location || '').toLowerCase()));
-  }
-  const subLocContext = kingdom ? `\nLORE_LIEU: ${kingdom.description}` : "";
+  // Only attach kingdom lore when the persisted location matches a canonical kingdom name.
+  // Fuzzy matching inside descriptions can silently assign a neighbouring/wrong kingdom.
+  const kingdom = allKingdoms.find(k =>
+      normalizeSceneText(k.name) === normalizeSceneText(player.location)
+  ) || null;
+  const subLocContext = kingdom ? `\nROYAUME_ACTUEL_CONFIRME: ${kingdom.name}\nLORE_DU_ROYAUME: ${kingdom.description}` : "";
 
   const npcState = "PNJ_PRÉSENTS: " + npcs.map(n => `${n.name}(Rôle:${n.role}, Force:${n.powerLevel}, Spé:${n.specialty})`).join(' | ');
   const playerPacts = await player.getEntities();
