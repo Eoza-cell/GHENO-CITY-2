@@ -64,14 +64,13 @@ async function validateObjectiveEvidence(player, quest, objectiveIndex, evidence
  */
 async function findQuest(title) {
     if (!title) return null;
-    return Quest.findOne({
-        where: {
-            [Op.or]: [
-                { title: title },
-                { title: { [Op.like]: `%${title}%` } }
-            ]
-        }
+    const exact = await Quest.findOne({ where: { title: String(title).trim() } });
+    if (exact) return exact;
+    const matches = await Quest.findAll({
+        where: { title: { [Op.iLike]: `%${String(title).trim()}%` } },
+        limit: 3
     });
+    return matches.length === 1 ? matches[0] : null;
 }
 
 /**
@@ -111,6 +110,11 @@ async function startQuest(player, title) {
 async function advanceQuest(player, title, progress, note) {
     const quest = await findQuest(title);
     if (!quest) return null;
+    // Checklist quests can only advance through validated objective evidence.
+    if (Array.isArray(quest.objectives) && quest.objectives.length > 0) {
+        console.warn('[QUEST SYNC] Percentage update blocked for checklist quest:', quest.title);
+        return null;
+    }
     const pq = await getPlayerQuest(player, quest);
     if (!pq || pq.status === 'completed') return null;
 
