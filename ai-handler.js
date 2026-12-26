@@ -2603,7 +2603,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
         } else if (/^(je\s+)?(attends|patiente|reste immobile)(\b|\s)/i.test(actionLower)) {
             content = 'Tu restes sur place' + placePhrase + ', attentif à ce qui se passe autour de toi.';
         } else {
-            const safeAction = String(actionText || 'ton action').replace(/\\s+/g, ' ').trim().slice(0, 220);
+            const safeAction = String(actionText || 'ton action').replace(/\s+/g, ' ').trim().slice(0, 220);
             content = `Tu commences à : « ${safeAction} ». La scène reste en attente de résolution : aucun déplacement, résultat, dialogue de PNJ ou changement d'état n'est inventé tant que le narrateur n'a pas pu traiter cette action. Réessaie dans un instant.`;
         }
         console.warn('[AI FALLBACK] Narration locale utilisée après échec de tous les fournisseurs.');
@@ -3016,7 +3016,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
                 // Extract only the NPC's spoken words. Narration/action text is
                 // deliberately excluded from the speech bubble.
                 const npcDialogueLine = contentLines.find(line => {
-                    const match = line.trim().match(/^(?:[-•]\\s*)?(?:\\*\\*)?([^:—–-]{2,60}?)(?:\\*\\*)?\\s*(?::|—|–|-)(?:\\s|$)/);
+                    const match = line.trim().match(/^(?:[-•]\s*)?(?:\*\*)?([^:—–-]{2,60}?)(?:\*\*)?\s*(?::|—|–|-)(?:\s|$)/);
                     return match && normalizeSpeaker(match[1]) === normalizeSpeaker(speakingNpc.name);
                 });
                 let spokenWords = '';
@@ -3026,7 +3026,7 @@ ${lastOpeningHint ? `- Ta narration précédente commençait par « ${lastOpenin
                     const quoted = spokenWords.match(/[«“"]([^»”"]{1,500})[»”"]/);
                     if (quoted) spokenWords = quoted[1];
                     else spokenWords = spokenWords.replace(/^['*_]+|['*_]+$/g, '').trim();
-                    spokenWords = spokenWords.replace(/\\s+/g, ' ').slice(0, 220);
+                    spokenWords = spokenWords.replace(/\s+/g, ' ').slice(0, 220);
                 }
 
                 let dialoguePortrait = portraitBuffer;
