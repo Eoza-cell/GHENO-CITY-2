@@ -3,16 +3,16 @@
  * Stockage principal : PostgreSQL / table PlayerMemories.
  * WorldJournal reste lu en compatibilité avec les anciennes sauvegardes.
  */
-const clean = value => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 1800);
+const clean = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 1800);
 const PLAYER_PREFIX = 'LOCAL_PLAYER_MEMORY:';
 const WORLD_PREFIX = 'LOCAL_WORLD_MEMORY:';
 
 function tokenize(value) {
   return new Set(String(value || '')
     .toLowerCase()
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
-    .split(/\\s+/)
+    .split(/\s+/)
     .filter(word => word.length >= 3 && !['dans','avec','pour','mais','alors','elle','elles','vous','nous','leur','cette','cela','fait','faire','etre','avoir','tout','tous','joueur','personnage'].includes(word)));
 }
 
@@ -117,7 +117,7 @@ async function getNarrativeContext({ player, location, subLocation, query = '', 
   const localMemory = playerMemory.filter(m => m.location === location && m.subLocation === subLocation);
   const summary = selected.slice(0, 10).reverse()
     .map(m => clean((m.location || '?') + ' > ' + (m.subLocation || '?') + ' : ' + (m.content || m.action)))
-    .join('\\n• ').slice(-4200) || null;
+    .join('\n• ').slice(-4200) || null;
   console.log('[ATR MEMORY] PostgreSQL recall:', { playerId, candidates: candidates.length, selected: selected.length, local: localMemory.length });
   return { enabled: true, playerMemory, localMemory, worldMemory: [], summary, retrieved: selected };
 }
@@ -133,7 +133,7 @@ function formatMemoryContext(memory) {
       const impacts = Array.isArray(event.impacts) && event.impacts.length ? ' | Faits système : ' + event.impacts.join('; ') : '';
       return '- [' + (event.category || event.type || 'souvenir') + '] ' + (where || 'lieu inconnu') + ' | ' + (event.content || event.summary || event.action || '') + impacts;
     })
-  ].join('\\n').slice(0, 4600);
+  ].join('\n').slice(0, 4600);
 }
 
 module.exports = {
