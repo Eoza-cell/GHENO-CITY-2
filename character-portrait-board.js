@@ -8,12 +8,12 @@ const LIMIT = 6;
 function getCharacterPortraitChoices() {
   if (!fs.existsSync(ROOT)) return [];
   return fs.readdirSync(ROOT)
-    .filter(file => /^atr_v2_npcs_[a-z0-9-]+\\.webp$/i.test(file))
+    .filter(file => /^atr_v2_npcs_[a-z0-9-]+\.webp$/i.test(file))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .slice(0, LIMIT)
     .map((file, index) => ({
       number: index + 1,
-      slug: file.replace(/^atr_v2_npcs_/, '').replace(/\\.webp$/i, ''),
+      slug: file.replace(/^atr_v2_npcs_/, '').replace(/\.webp$/i, ''),
       file: path.join(ROOT, file)
     }));
 }
