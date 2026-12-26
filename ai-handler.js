@@ -1533,10 +1533,9 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
   const questState = activeQuests.length > 0 ? "QUÊTES ACTIVES — ÉTAT CANONIQUE POSTGRESQL :\\n" + activeQuests.map(q => {
     const objectives = Array.isArray(q.objectives) ? q.objectives : [];
     const progress = Array.isArray(q.PlayerQuest.metadata?.objectiveProgress) ? q.PlayerQuest.metadata.objectiveProgress : [];
-    const checklist = objectives.map((objective, index) => (progress[index] === true ? '[VALIDÉ]' : '[À FAIRE]') + ' ' + (index + 1) + '. ' + (typeof objective === 'string' ? objective : objective.title || objective.description || 'Objectif')).join('\\n');
-    return q.title + ' | ' + Number(q.PlayerQuest.progress || 0) + '% | Statut:' + q.PlayerQuest.status + (q.PlayerQuest.branch ? ' | Branche:' + q.PlayerQuest.branch : '') + (q.PlayerQuest.notes ? ' | Notes:' + q.PlayerQuest.notes : '') + (checklist ? '\\n' + checklist : '');
-  }).join('\\n\\n') : "Aucune quête active.";
-
+    const checklist = objectives.map((objective, index) => (progress[index] === true ? '[VALIDÉ]' : '[À FAIRE]') + ' ' + (index + 1) + '. ' + (typeof objective === 'string' ? objective : objective.title || objective.description || 'Objectif')).join(String.fromCharCode(10));
+    return q.title + ' | ' + Number(q.PlayerQuest.progress || 0) + '% | Statut:' + q.PlayerQuest.status + (q.PlayerQuest.branch ? ' | Branche:' + q.PlayerQuest.branch : '') + (q.PlayerQuest.notes ? ' | Notes:' + q.PlayerQuest.notes : '') + (checklist ? String.fromCharCode(10) + checklist : '');
+  }).join(String.fromCharCode(10) + String.fromCharCode(10)) : "Aucune quête active.";
   const availableQuestState = "Quêtes Dispo: " + availableQuests.filter(q => !q.conditions?.requiredFamily || String(q.conditions.requiredFamily) === String(player.family || "Aucune")).map(q => `${q.title} (Rang ${q.rank_required} | Coop: ${q.isMultiplayer ? "oui" : "non"} | Lieu: ${q.subLocation || "non précisé"})`).join(', ');
 
   const dungeons = await Dungeon.findAll({ limit: 1 });
