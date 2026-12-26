@@ -2,6 +2,63 @@ const { Quest, Player } = require('./database');
 const { Op } = require('sequelize');
 const { checkLevelUp } = require('./level-utils');
 
+function normalizeEvidence(value) {
+    return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+}
+
+async function validateObjectiveEvidence(player, quest, objectiveIndex, evidence = {}) {
+    const action = normalizeEvidence(evidence.actionText);
+    const narration = normalizeEvidence(evidence.narration);
+    const objective = normalizeEvidence(quest.objectives?.[objectiveIndex - 1]);
+    if (!action || !narration || !objective) return false;
+    const combined = action + ' ' + narration;
+    const currentPlace = normalizeEvidence([player.location, player.zone, player.subLocation].join(' '));
+
+    // Location objectives are confirmed by the persisted player position, not prose alone.
+    if (/rejoindre|atteindre|se rendre|aller|entrer|retourner|arriver/.test(objective) &&
+        /lieu|quartier|poste|ville|camp|temple|academie|milice|donjon|foret|mine/.test(objective)) {
+        const placeTerms = objective.split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !['rejoindre','atteindre','rendre','aller','entrer','retourner','arriver','quartier','poste','ville'].includes(w));
+        return placeTerms.some(term => currentPlace.includes(term));
+    }
+
+    // Dialogue objectives require an explicit player attempt and a canonical NPC in the same place.
+    if (/parler|dialogue|interroger|discuter|rencontrer|demander/.test(objective)) {
+        if (!/parl|discut|interrog|demande|question|adresse/.test(action)) return false;
+        const { NPC } = require('./database');
+        const localNpcs = await NPC.findAll({ where: { location: player.location, subLocation: player.subLocation } });
+        const objectiveNames = objective.split(/[^a-z0-9]+/).filter(w => w.length >= 5);
+        return localNpcs.some(npc => {
+            const identity = normalizeEvidence([npc.name, npc.role].join(' '));
+            return /capitaine|officier|professeur|marchand|chef|garde|temoin/.test(objective)
+                ? /capitaine|officier|professeur|marchand|chef|garde|temoin/.test(identity)
+                : objectiveNames.some(term => identity.includes(term));
+        }) && /repond|explique|dit|confirme|indique|demande|question|dialogue/.test(narration);
+    }
+
+    // Practical evaluations require a known skill and a narrated, observable test.
+    if (/evaluation|epreuve|mannequin|test pratique|maitrise/.test(objective)) {
+        if (!/technique|mannequin|evaluation|epreuve|test|lance|utilise|execute/.test(action)) return false;
+        if (!/mannequin|evaluation|epreuve|test|impact|reussit|rate|bloque/.test(narration)) return false;
+        const skills = await player.getSkills();
+        const known = skills.some(skill => action.includes(normalizeEvidence(skill.name)));
+        return known;
+    }
+
+    // An assignment objective must contain the concrete assignment/result, not just a promise to do it.
+    if (/affectation|assignation|recevoir|ordre/.test(objective)) {
+        return /affect|assign|ordre|mission|confie/.test(combined) &&
+            (!/beherit/.test(objective) || /beherit/.test(combined));
+    }
+
+    const stop = new Set(['pour','dans','avec','elle','elles','vous','nous','leur','cette','cela','faire','etre','avoir','rejoindre','parler','passer','recevoir','decouvrir','objectif']);
+    const terms = objective.split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !stop.has(w));
+    if (!terms.length) return false;
+    const inAction = terms.some(term => action.includes(term));
+    const inNarration = terms.some(term => narration.includes(term));
+    const overlap = terms.filter(term => combined.includes(term)).length;
+    return inAction && inNarration && overlap >= Math.min(2, terms.length);
+}
+
 /**
  * Find a quest by (fuzzy) title.
  */
@@ -80,7 +137,7 @@ async function advanceQuest(player, title, progress, note) {
  * the AI and player-facing quest list. Overall progress is derived from the
  * objective checklist, so a quest cannot be completed by jumping to 100%.
  */
-async function advanceQuestObjective(player, title, objectiveIndex, completed = true, note) {
+async function advanceQuestObjective(player, title, objectiveIndex, completed = true, note, evidence = null) {
     const quest = await findQuest(title);
     if (!quest) return null;
     const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];
@@ -90,6 +147,10 @@ async function advanceQuestObjective(player, title, objectiveIndex, completed = 
     if (!Number.isInteger(index) || index < 0 || index >= objectives.length) return null;
     const pq = await getPlayerQuest(player, quest);
     if (!pq || pq.status !== 'in_progress') return null;
+    if (completed !== false && evidence && !(await validateObjectiveEvidence(player, quest, Number(objectiveIndex), evidence))) {
+        console.warn('[QUEST SYNC] Evidence rejected for ' + quest.title + ' objective ' + objectiveIndex + '.');
+        return '⏳ L’action est enregistrée dans la scène, mais la preuve de cet objectif n’est pas encore suffisante pour le valider.';
+    }
 
     const metadata = { ...(pq.metadata || {}) };
     const progress = Array.isArray(metadata.objectiveProgress)
@@ -261,6 +322,7 @@ module.exports = {
     startQuest,
     advanceQuest,
     advanceQuestObjective,
+    validateObjectiveEvidence,
     modifyQuest,
     completeQuest,
     startMultiplayerQuest,
