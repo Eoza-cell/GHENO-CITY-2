@@ -3,7 +3,7 @@ const { Op } = require('sequelize');
 const { checkLevelUp } = require('./level-utils');
 
 function normalizeEvidence(value) {
-    return String(value || '').normalize('NFD').replace(/\\p{M}/gu, '').toLowerCase();
+    return String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 async function validateObjectiveEvidence(player, quest, objectiveIndex, evidence = {}) {
