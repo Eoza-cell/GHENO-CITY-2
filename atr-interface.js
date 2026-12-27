@@ -37,36 +37,58 @@ function shell(title, subtitle, body) {
 }
 
 async function generateRegistrationPanel(step, data={}) {
-  const steps = ['IDENTITÉ','PROFIL','ÂGE','ORIGINE','RACE','AFFINITÉ','APPARENCE','VALIDATION'];
+  const steps = ['IDENTITÉ','PROFIL','ÂGE','ORIGINE','RACE','AFFINITÉ','APPARENCE','ÉVEIL'];
   const current = Math.max(0, Math.min(7, Number(step)||0));
-  let stepSvg = steps.map((s,i)=>{
-    const x=90+(i%4)*290, y=168+Math.floor(i/4)*62, active=i===current, done=i<current;
-    return `<rect x="${x}" y="${y}" width="250" height="46" rx="8" fill="${active?'#12344b':done?'#153326':'#0b111a'}" stroke="${active?'#33c7ff':done?'#55e88b':'#243447'}"/><text x="${x+125}" y="${y+30}" text-anchor="middle" fill="${active?'#dff7ff':done?'#9ff5bf':'#64748b'}" font-size="16" font-family="Arial" font-weight="700">${i+1}. ${s}</text>`;
-  }).join('');
-
-  const prompts=[
-    ['CHOISIS TON NOM','Entre un nom de 3 à 20 caractères.'],
-    ['IDENTITÉ DU PERSONNAGE','Indique le genre/identité que tu souhaites pour ton personnage.'],
-    ['ÂGE DU PERSONNAGE','Entre un âge entre 13 et 120.'],
-    ['TON ORIGINE','Choisis un royaume, une cité ou une région.'],
-    ['TA RACE','Humain • Elfe • Nain • Homme-bête • Démon • Esprit • Dragon'],
-    ['AFFINITÉ INITIALE','Feu • Eau • Vent • Terre • Foudre • Lumière • Ombre • Nature • Éther'],
-    ['APPARENCE & STYLE','Décris cheveux, yeux, vêtements, signes distinctifs et aura.'],
-    ['PERSONNAGE CRÉÉ','Ton identité est enregistrée dans la Matrice.']
+  const prompts = [
+    ['TON NOM. TON HISTOIRE.','Entre le nom qui sera inscrit dans les chroniques.'],
+    ['QUI DEVIENDRAS-TU ?','Définis l’identité de ton héritier.'],
+    ['LE TEMPS FAÇONNE LES DESTINS','Choisis l’âge de ton personnage.'],
+    ['D’OÙ VIENS-TU ?','Un royaume, une cité ou une terre oubliée.'],
+    ['LE SANG DES ANCIENS','Choisis la race qui marquera ton existence.'],
+    ['LA PREMIÈRE RÉSONANCE','Quelle force répond à ton âme ?'],
+    ['L’APPARENCE DE TON DESTIN','Décris ton visage, tes cheveux, ta tenue et ton aura.'],
+    ['LA MATRICE T’A RECONNU','Ton personnage entre désormais dans Aetheris.']
   ];
-  const [headline,desc]=prompts[current];
-  const body=`
-  ${stepSvg}
-  <rect x="90" y="260" width="1100" height="300" rx="16" fill="#08111d" stroke="#263a50" filter="url(#shadow)"/>
-  <text x="140" y="332" fill="#33c7ff" font-size="22" font-family="Arial" font-weight="700">CRÉATION DU PERSONNAGE</text>
-  <text x="140" y="395" fill="#ffffff" font-size="40" font-family="Arial" font-weight="700">${esc(headline)}</text>
-  <text x="140" y="438" fill="#a9bac9" font-size="23" font-family="Arial">${esc(desc)}</text>
-  <rect x="140" y="480" width="900" height="2" fill="#20354a"/>
-  <text x="140" y="525" fill="#7f9ab3" font-size="19" font-family="Arial">HÉRITIER : ${esc(data.name || 'NON DÉFINI')}</text>
-  `;
-  return render(shell('AFTER THE REBIRTH', 'MATRICE D’INCARNATION • ÉTAPE '+(current+1)+'/8', body));
+  const [headline,desc] = prompts[current];
+  const backgrounds = [
+    'assets/atr_v2/atr_v2_world_empire-elion.webp',
+    'assets/atr_v2/atr_v2_world_aetheris-cover.webp',
+    'assets/atr_v2/atr_v2_world_temples-divins.webp',
+    'assets/atr_v2/atr_v2_world_empire-elion.webp',
+    'assets/atr_v2/atr_v2_world_creatures-aetheris.webp',
+    'assets/atr_v2/atr_v2_world_donjons-cristal.webp',
+    'assets/atr_v2/atr_v2_world_valkyrr.webp',
+    'assets/atr_v2/atr_v2_world_aetheris-cover.webp'
+  ];
+  const backgroundPath = path.join(__dirname, backgrounds[current]);
+  const progress = Math.round(((current+1)/8)*100);
+  const stepsSvg = steps.map((s,i)=>{
+    const x=86+i*137, active=i===current, done=i<current;
+    return '<g><circle cx="'+(x+14)+'" cy="615" r="13" fill="'+(active?'#e8c98a':done?'#83c9aa':'#273343')+'" stroke="'+(active?'#fff0c8':'#66758a')+'" stroke-width="1.5"/><text x="'+(x+14)+'" y="620" text-anchor="middle" fill="#111820" font-size="12" font-family="Arial" font-weight="700">'+(i+1)+'</text><text x="'+(x+34)+'" y="620" fill="'+(active?'#fff0c8':done?'#b9e5d0':'#a7b2c1')+'" font-size="12" font-family="Arial" font-weight="700">'+s+'</text></g>';
+  }).join('');
+  const overlay = Buffer.from(
+    '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">'+
+    '<defs><linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#080d16" stop-opacity=".08"/><stop offset=".42" stop-color="#080d16" stop-opacity=".60"/><stop offset=".68" stop-color="#070b13" stop-opacity=".96"/><stop offset="1" stop-color="#070b13" stop-opacity=".98"/></linearGradient>'+
+    '<linearGradient id="goldline" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8b6b3e"/><stop offset=".5" stop-color="#f0d8a2"/><stop offset="1" stop-color="#8b6b3e"/></linearGradient><radialGradient id="sigil"><stop stop-color="#e8c98a" stop-opacity=".22"/><stop offset="1" stop-color="#e8c98a" stop-opacity="0"/></radialGradient></defs>'+
+    '<rect width="1280" height="720" fill="#080d16"/><rect width="1280" height="720" fill="url(#shade)"/>'+
+    '<rect x="34" y="30" width="1212" height="660" rx="18" fill="none" stroke="#d6bd8b" stroke-opacity=".50" stroke-width="1.5"/><path d="M34 92 H1246" stroke="url(#goldline)" stroke-opacity=".65"/>'+
+    '<text x="78" y="67" fill="#f1dfb7" font-size="18" font-family="Georgia,serif" letter-spacing="5">AFTER THE REBIRTH</text><text x="1200" y="67" text-anchor="end" fill="#a9b4c3" font-size="13" font-family="Arial" letter-spacing="3">MATRICE D’INCARNATION</text>'+
+    '<circle cx="350" cy="355" r="260" fill="url(#sigil)"/><circle cx="350" cy="355" r="206" fill="none" stroke="#e7c98d" stroke-opacity=".28" stroke-width="1.5"/><circle cx="350" cy="355" r="184" fill="none" stroke="#e7c98d" stroke-opacity=".18" stroke-dasharray="4 12"/>'+
+    '<path d="M350 128 V165 M350 545 V582 M123 355 H160 M540 355 H577" stroke="#f0d8a2" stroke-opacity=".7" stroke-width="2"/>'+
+    '<rect x="690" y="126" width="510" height="432" rx="16" fill="#070b13" fill-opacity=".76" stroke="#c9ad76" stroke-opacity=".54"/>'+
+    '<text x="738" y="177" fill="#d7bb83" font-size="14" font-family="Arial" letter-spacing="4">ÉTAPE '+(current+1)+' / 8</text>'+
+    '<text x="738" y="245" fill="#fff7e8" font-size="34" font-family="Georgia,serif" font-weight="700">'+esc(headline)+'</text><path d="M738 270 H1148" stroke="url(#goldline)" stroke-width="2"/>'+
+    '<text x="738" y="316" fill="#c2cbd5" font-size="19" font-family="Arial">'+esc(desc)+'</text>'+
+    '<text x="738" y="390" fill="#8493a5" font-size="13" font-family="Arial" letter-spacing="3">HÉRITIER</text><text x="738" y="428" fill="#f4e7ca" font-size="27" font-family="Georgia,serif">'+esc(data.name || 'NOM NON DÉFINI')+'</text>'+
+    '<rect x="738" y="470" width="410" height="5" rx="2.5" fill="#29313d"/><rect x="738" y="470" width="'+Math.round(410*progress/100)+'" height="5" rx="2.5" fill="url(#goldline)"/>'+
+    '<text x="1148" y="501" text-anchor="end" fill="#b9a47e" font-size="13" font-family="Arial">'+progress+'% DE L’INCARNATION</text>'+
+    stepsSvg+'<text x="78" y="665" fill="#a9b4c3" font-size="12" font-family="Arial" letter-spacing="2">AETHERIS • LES CHRONIQUES DU MONDE BRISÉ</text><text x="1200" y="665" text-anchor="end" fill="#d8c08e" font-size="12" font-family="Arial" letter-spacing="2">UN MONDE. MILLE DESTINS.</text></svg>'
+  );
+  if (fs.existsSync(backgroundPath)) {
+    return sharp(backgroundPath).resize(W,H,{fit:'cover',position:'centre'}).modulate({brightness:0.76,saturation:0.88}).composite([{input:overlay}]).jpeg({quality:92,mozjpeg:true}).toBuffer();
+  }
+  return sharp(overlay).jpeg({quality:92,mozjpeg:true}).toBuffer();
 }
-
 async function generateTacticalStatus(player, equipped={}) {
   const hp=bar(player.health,player.maxHealth), mp=bar(player.mana,player.maxMana);
   const row=(label,b,y,color)=>`<text x="110" y="${y}" fill="#d7e5f0" font-size="20" font-family="Arial" font-weight="700">${label}</text><rect x="300" y="${y-20}" width="${b.width}" height="16" rx="8" fill="#182635"/><rect x="300" y="${y-20}" width="${b.fill}" height="16" rx="8" fill="${color}"/><text x="650" y="${y}" fill="#d7e5f0" font-size="18" font-family="Arial">${b.pct}%</text>`;
