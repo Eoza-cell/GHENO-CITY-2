@@ -59,8 +59,8 @@ async function generateRegistrationPanel(step, data={}) {
   ${stepSvg}
   <rect x="90" y="260" width="1100" height="300" rx="16" fill="#08111d" stroke="#263a50" filter="url(#shadow)"/>
   <text x="140" y="332" fill="#33c7ff" font-size="22" font-family="Arial" font-weight="700">CRÉATION DU PERSONNAGE</text>
-  <text x="140" y="395" fill="#ffffff" font-size="40" font-family="Arial" font-weight="700">${headline}</text>
-  <text x="140" y="438" fill="#a9bac9" font-size="23" font-family="Arial">${desc}</text>
+  <text x="140" y="395" fill="#ffffff" font-size="40" font-family="Arial" font-weight="700">${esc(headline)}</text>
+  <text x="140" y="438" fill="#a9bac9" font-size="23" font-family="Arial">${esc(desc)}</text>
   <rect x="140" y="480" width="900" height="2" fill="#20354a"/>
   <text x="140" y="525" fill="#7f9ab3" font-size="19" font-family="Arial">HÉRITIER : ${esc(data.name || 'NON DÉFINI')}</text>
   `;
