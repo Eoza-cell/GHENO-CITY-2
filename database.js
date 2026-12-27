@@ -771,7 +771,7 @@ NPCRelationship.belongsTo(NPC, { foreignKey: 'NPCId' });
 
 // « Elion » saisi à la création -> « Empire Impérial d'Elion ».
 async function resolveKingdomName(input) {
-  const fold = v => String(v || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const wanted = fold(input);
   if (wanted.length < 3) return null;
   const kingdoms = await Kingdom.findAll({ attributes: ['name'] });
