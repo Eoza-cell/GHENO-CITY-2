@@ -769,6 +769,18 @@ NPCRelationship.belongsTo(Player, { foreignKey: 'PlayerWhatsappId' });
 NPC.hasMany(NPCRelationship, { foreignKey: 'NPCId' });
 NPCRelationship.belongsTo(NPC, { foreignKey: 'NPCId' });
 
+// « Elion » saisi à la création -> « Empire Impérial d'Elion ».
+async function resolveKingdomName(input) {
+  const fold = v => String(v || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const wanted = fold(input);
+  if (wanted.length < 3) return null;
+  const kingdoms = await Kingdom.findAll({ attributes: ['name'] });
+  const exact = kingdoms.find(k => fold(k.name) === wanted);
+  if (exact) return exact.name;
+  const partial = kingdoms.filter(k => ` ${fold(k.name)} `.includes(` ${wanted} `));
+  return partial.length === 1 ? partial[0].name : null;
+}
+
 async function setupDatabase() {
   if (dbConfigError) throw dbConfigError;
   try {
@@ -1685,6 +1697,13 @@ async function setupDatabase() {
         const cap = rankCaps[String(p.rank || 'F').toUpperCase()] || 50;
         let changed = false;
 
+        const kingdomName = await resolveKingdomName(p.location);
+        if (kingdomName && kingdomName !== p.location) {
+            console.log(`[DB Normalization] Lieu de ${p.name} : ${p.location} ➔ ${kingdomName}`);
+            p.location = kingdomName;
+            changed = true;
+        }
+
         const stats = ['strength', 'agility', 'intelligence', 'defense', 'luck'];
         for (const s of stats) {
             if (p[s] > cap) {
@@ -1718,5 +1737,6 @@ module.exports = {
   mediaSequelize,
   Player, Dungeon, Quest, PlayerQuest, Bank, Item, Creds, Skill, Kingdom, Conflict, School, Duel, NPC, NPCRelationship, Monster, PlayerSkill, RPMessage, WorldJournal, PlayerMemory, Entity, Pact, Club, PlayerClub, House, TournamentParticipant, MediaAsset,
   setupDatabase,
+  resolveKingdomName,
   safeFindOrCreate,
 };
