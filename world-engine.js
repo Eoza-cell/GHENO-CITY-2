@@ -191,7 +191,7 @@ const capitalSubplaces={
  ]
 };
 
-async function initializeWorld(){
+async function initializeWorldInternal(){
  for(const m of [Region,Location,WorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife]) await m.sync();
  await require('./npc-autonomy').initializeNpcAutonomy();
  // Les continents et royaumes proviennent du catalogue historique du bot.
@@ -477,7 +477,7 @@ async function initializeWorld(){
  console.log('[WORLD] Atlas historique synchronisé:',byContinent.size,'continents,',kingdoms.length,'royaumes,',await Location.count(),'lieux,',npcRows.length,'PNJ individualisés.');
  // Le moteur autonome était défini mais aucun ordonnanceur ne l'appelait : lancer une simulation
  // au démarrage puis toutes les six heures, sans bloquer le processus WhatsApp.
- try { await tickWorld(); } catch(error) { console.error('[WORLD] Première simulation différée:',error?.message||error); }
+ try { await tickWorldInternal(); } catch(error) { console.error('[WORLD] Première simulation différée:',error?.message||error); }
  if(!global.__atrWorldSimulationTimer){
    global.__atrWorldSimulationTimer=setInterval(()=>tickWorld().catch(error=>console.error('[WORLD] Simulation échouée:',error?.message||error)),6*60*60*1000);
    if(typeof global.__atrWorldSimulationTimer.unref==='function') global.__atrWorldSimulationTimer.unref();
@@ -499,15 +499,15 @@ async function worldContext(place=''){
  const matchingSchool=currentKingdom?null:await School.findOne({where:{name:place}});
  const relevantRealm=currentKingdom?.name||matchingPlace?.ownerFaction||matchingSchool?.kingdomName||place;
  const regionKey=currentKingdom?key(currentKingdom.continent||'Aetheria'):(matchingPlace?.regionKey||key(place||''));
- const [region,locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,royalCourt,schoolLives,skillGroups,techniques]=await Promise.all([
-  Region.findOne({where:{key:regionKey}}),
+ const region=await Region.findOne({where:{key:regionKey}});
+ const [locations,factions,events,conflicts,laws,disciplines,kingdoms,socialOrders,institutions,royalCourt,schoolLives,skillGroups,techniques]=await Promise.all([
   Location.findAll({where:{[Op.or]:[{ownerFaction:relevantRealm},{regionKey}]},order:[['kind','ASC'],['name','ASC']],limit:18}),
   Faction.findAll({order:[['influence','DESC']],limit:6}),
   Event.findAll({where:{status:'active'},limit:8,order:[['severity','DESC'],['createdAt','DESC']]}),
   Conflict.findAll({where:{status:'active'},limit:4}),
   Law.findAll({where:{active:true,[Op.or]:[{realm:relevantRealm},{realm:'general'}]},limit:8}),
   Discipline.findAll({order:[['name','ASC']],limit:12}),
-  Kingdom.findAll({where:currentKingdom?{name:currentKingdom.name}:{continent:region?.name},order:[['name','ASC']],limit:8}),
+  Kingdom.findAll({where:currentKingdom?{name:currentKingdom.name}:(region?{continent:region.name}:{name:relevantRealm}),order:[['name','ASC']],limit:8}),
   SocialOrder.findAll({where:{realm:'general'},order:[['rank','ASC']],limit:7}),
   Institution.findAll({where:{realm:relevantRealm},order:[['name','ASC']],limit:8}),
   RoyalCourt.findAll({where:{kingdomName:relevantRealm}}),
@@ -537,9 +537,12 @@ async function worldContext(place=''){
  for(const t of techniques)lines.push('TECHNIQUE ['+(t.type||'non classée')+'] '+t.name+' — '+(t.manaCost??0)+' mana. '+String(t.description||'').slice(0,120));
  return lines.join('\n').slice(0,10000);
 }
-async function tickWorld(){
+async function tickWorldInternal(){
  const npcRows=await NPC.findAll({limit:1000});
+ const haveProfile=new Set((await NPCProfile.findAll({attributes:['npcId'],raw:true})).map(r=>Number(r.npcId)));
+ const haveMemory=new Set((await NPCMemory.findAll({attributes:['npcId'],raw:true})).map(r=>Number(r.npcId)));
  for(const n of npcRows){
+   if(haveProfile.has(Number(n.id))&&haveMemory.has(Number(n.id))) continue;
    const seed=String(n.id)+':'+String(n.name); const h=seed.split('').reduce((a,ch)=>Math.imul(a^ch.charCodeAt(0),16777619)>>>0,2166136261);
    const [profile]=await safeFindOrCreate(NPCProfile,{where:{npcId:n.id},defaults:{npcId:n.id,biography:(n.description||'Histoire encore inconnue.')+' Métier: '+(n.role||'habitant')+'. Spécialité: '+(n.specialty||'aucune')+'.',appearance:n.description||'Apparence non documentée.',voice:['voix posée','ton nerveux','parole douce','voix grave','ton formel'][h%5],values:JSON.stringify(['famille','survie','honneur'].slice(0,1+(h%3))),fears:JSON.stringify(['être trahi','perdre un proche'].slice(0,1+(h%2))),ambitions:JSON.stringify(['protéger son entourage','gagner en influence']),habits:JSON.stringify(['observer les passants','tenir un carnet']),socialStyle:['réservé','curieux','fier','patient','méfiant'][h%5],professionDetail:(n.role||'habitant')+' — '+(n.specialty||'sans spécialité'),personalConflict:'Une difficulté personnelle influence ses décisions.'}});
    await safeFindOrCreate(NPCMemory,{where:{npcId:n.id},defaults:{npcId:n.id,biography:profile.biography,traits:JSON.stringify([profile.socialStyle,n.role||'habitant']),values:profile.values,fears:profile.fears,goals:profile.ambitions,secrets:'[]',memories:'[]'}});
@@ -630,5 +633,18 @@ async function resolveWorldPlace(query, currentPlayer={}){
  const sameRealmName=normalizePlaceText(best.kingdom).includes('elion')&&normalizePlaceText(currentPlayer.location).includes('elion');
  return {location:sameRealmName?currentPlayer.location:(best.kingdom||currentPlayer.location),zone:best.zone||currentPlayer.zone||'Centre-ville',
    subLocation:best.subLocation||best.name,anchor:best.name,source:'world-place-catalogue',matchScore:bestScore};
+}
+// Initialisation et simulation écrivent les mêmes lignes : les lancer en parallèle provoquait
+// des validations concurrentes. Une seule exécution à la fois.
+let initPromise=null;
+let tickPromise=null;
+function initializeWorld(){
+  if(!initPromise) initPromise=initializeWorldInternal().catch(error=>{ initPromise=null; throw error; });
+  return initPromise;
+}
+async function tickWorld(){
+  if(initPromise) await initPromise.catch(()=>{});
+  if(!tickPromise) tickPromise=tickWorldInternal().finally(()=>{ tickPromise=null; });
+  return tickPromise;
 }
 module.exports={initializeWorld,rememberNPC,snapshot,worldContext,tickWorld,marketQuote,FEATURES,Region,Location,WorldPlace,resolveWorldPlace,Faction,NPCMemory,NPCProfile,NPCSocialLink,Event,Market,Discipline,Law,SocialOrder,Institution,RoyalCourt,SchoolLife};
