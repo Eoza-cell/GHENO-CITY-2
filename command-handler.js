@@ -1144,7 +1144,8 @@ commands.set('achetermaison', async (sock, message, args) => {
     const player = await Player.findOne({ where: { whatsappId: jid } });
     const houseId = parseInt(args[0]);
 
-    if (!player || !houseId) return;
+    if (!player) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de personnage. Tape /start pour commencer." });
+    if (!houseId) return void await sock.sendMessage(replyJid, { text: '❌ Utilise : `/achetermaison <numéro>` (liste avec `/maison`).' });
 
     const house = await House.findByPk(houseId);
     if (!house || house.ownerId) {
@@ -1166,7 +1167,9 @@ commands.set('stocker', async (sock, message, args) => {
     const player = await Player.findOne({ where: { whatsappId: jid }, include: 'Houses' });
     const itemName = args.join(' ');
 
-    if (!player || player.Houses.length === 0 || !itemName) return;
+    if (!player) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de personnage. Tape /start pour commencer." });
+    if (player.Houses.length === 0) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de maison. Regarde `/maison`." });
+    if (!itemName) return void await sock.sendMessage(replyJid, { text: '❌ Utilise : `/stocker <nom de l’objet>`.' });
 
     const house = player.Houses[0];
     let inventory = [...player.inventory];
@@ -1197,7 +1200,9 @@ commands.set('recuperer', async (sock, message, args) => {
     const player = await Player.findOne({ where: { whatsappId: jid }, include: 'Houses' });
     const itemName = args.join(' ');
 
-    if (!player || player.Houses.length === 0 || !itemName) return;
+    if (!player) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de personnage. Tape /start pour commencer." });
+    if (player.Houses.length === 0) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de maison. Regarde `/maison`." });
+    if (!itemName) return void await sock.sendMessage(replyJid, { text: '❌ Utilise : `/recuperer <nom de l’objet>`.' });
 
     const house = player.Houses[0];
     let storage = [...house.storage];
