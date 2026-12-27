@@ -3839,7 +3839,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
   if (player && player.awaitingProfilePic) {
       const imageMessage = message.message.imageMessage;
       // Synonymes acceptés, et après 2 rappels on termine sans image : un joueur ne reste plus bloqué ici.
-      const wantsSkip = /^\\/?(passer|passe|skip|non|aucune( image)?|sans image|continuer)[.! ]*$/i.test(messageText.trim());
+      const wantsSkip = /^\/?(passer|passe|skip|non|aucune( image)?|sans image|continuer)[.! ]*$/i.test(messageText.trim());
       const reminders = avatarReminders.get(jid) || 0;
       const skip = wantsSkip || (!imageMessage && !messageText.startsWith('/') && reminders >= 2);
 
