@@ -449,7 +449,7 @@ async function handleTutorialAction(sock, message, player, actionText) {
         } catch (memoryError) {
             console.warn('[TUTORIAL] Instructor memory read failed:', memoryError.message);
         }
-        const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f, '');
+        const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (/^next\b|^suivant\b|^[?.!]+$/.test(normalizedAction.trim())) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
             return;
@@ -507,7 +507,7 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 // Deterministic offline referee: AI providers can all be unavailable.
                 // Do not turn a valid player action into a dead-end because JSON is absent.
                 const intent = String(actionText || '').toLowerCase()
-                    .normalize('NFD').replace(/[\\u0300-\u036f, '');
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                 const hasAction = /\b(attaque|attaquer|frappe|frapper|coup|pied|poing|jab|direct|crochet|uppercut|kick|genou|lance|tape|assene|assener|donne|pare|parade|bloque|bloquer|esquive|esquiver|recule|reculer|avance|avancer|approche|approcher|eloigne|eloigner|saisis|saisir|attrape|attraper|feinte|feinter|saute|sauter|roule|rouler|evite|eviter|invoque|invoquer|incante|incanter|vise|tente|cours|courir|marche|marcher|deplace|deplacer|fonce|foncer|garde|protege|proteger)\b/.test(intent);
                 if (hasAction) {
                     const previous = trainingHistory[trainingHistory.length - 1];
