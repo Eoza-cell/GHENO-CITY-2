@@ -475,7 +475,15 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
         const fullPrompt = `ÉCHANGE ${nextExchange}/3. PV actuels : ${player.health}/${player.maxHealth}. Action du joueur : ${actionText}`;
 
         try {
-            const contentRaw = await callAI(systemPrompt, fullPrompt, { playerAction: true, maxOutputTokens: 350 });
+            const contentRaw = await callAI(systemPrompt, fullPrompt, {
+                playerAction: true,
+                allowEmergencyFallback: true,
+                maxOutputTokens: 1400,
+                reasoningBudget: 256,
+                timeoutMs: 15000,
+                totalTimeoutMs: 55000,
+                temperature: 0.25
+            });
             let aiResponse = { narrative: "", action_valid: false, health_change: 0 };
             const raw = typeof contentRaw === 'string' ? contentRaw : JSON.stringify(contentRaw || {});
             const firstBrace = raw.indexOf('{');
@@ -500,7 +508,7 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 // Do not turn a valid player action into a dead-end because JSON is absent.
                 const intent = String(actionText || '').toLowerCase()
                     .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-                const hasAction = /\\b(attaque|frappe|coup|pied|poing|lance|tape|assene|assener|frapper|donne|pare|bloque|esquive|recule|avance|approche|eloigne|saisis|attrape|feinte|saute|roule|evite|invoque|incante|vise|tente|cours|charge)\\b/.test(intent);
+                const hasAction = /\b(attaque|attaquer|frappe|frapper|coup|pied|poing|jab|direct|crochet|uppercut|kick|genou|lance|tape|assene|assener|donne|pare|parade|bloque|bloquer|esquive|esquiver|recule|reculer|avance|avancer|approche|approcher|eloigne|eloigner|saisis|saisir|attrape|attraper|feinte|feinter|saute|sauter|roule|rouler|evite|eviter|invoque|invoquer|incante|incanter|vise|tente|cours|courir|marche|marcher|deplace|deplacer|fonce|foncer|garde|protege|proteger)\b/.test(intent);
                 if (hasAction) {
                     const previous = trainingHistory[trainingHistory.length - 1];
                     let reaction;
