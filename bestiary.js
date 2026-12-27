@@ -26,7 +26,8 @@ for (let h=0; h<HABITATS.length; h++) {
     const archetype = ARCHETYPES[a];
     const rank = RANKS[Math.min(RANKS.length-1, Math.floor((h+a)/1.7))];
     const scale = RANK_POWER[rank];
-    const name = habitat.creatures[a];
+    // Chaque habitat liste 5 noms pour 6 archétypes : le 6e est la variante légendaire du plus fort.
+    const name = habitat.creatures[a] || `${habitat.creatures[habitat.creatures.length-1]} primordial`;
     creatures.push({
       name, rank, location:habitat.place, subLocation:habitat.place, region:habitat.region,
       speciesType:archetype.role, rarity:a===5?'légendaire':a===4?'épique':a===3?'rare':a===2?'inhabituelle':'commune',
