@@ -593,7 +593,7 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
             await player.update({
                 tutorialTurns: nextTurns,
                 ...(healthChange !== 0 ? { health: nextHealth } : {}),
-                ...(tutorialComplete ? { tutorialStep: 3, mode: 'normal' } : {})
+                ...(tutorialComplete ? { tutorialStep: 3, mode: 'action' } : {})
             });
 
             let finalNarrative = narrative;
