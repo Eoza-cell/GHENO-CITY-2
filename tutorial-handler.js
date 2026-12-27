@@ -529,6 +529,30 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 }
             }
 
+            // Reliable local intent gate: provider JSON must not reject ordinary,
+            // clearly expressed training actions. This also handles compound sequences.
+            const localIntent = String(actionText || '').toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[’']/g, ' ');
+            const movementIntent = /\b(avance|avancer|avances|recul|recule|reculer|approche|approcher|eloigne|eloigner|cours|courir|marche|marcher|deplace|deplacer|fonce|foncer)\b/.test(localIntent);
+            const attackIntent = /\b(attaque|attaquer|frappe|frapper|coup|pied|poing|jab|direct|crochet|uppercut|kick|low kick|genou|lance|tape|assene|donne|vise|charge)\b/.test(localIntent);
+            const defenseIntent = /\b(pare|parer|parade|bloque|bloquer|esquive|esquiver|evite|eviter|garde|protege|proteger)\b/.test(localIntent);
+            const techniqueIntent = /\b(feinte|feinter|saisis|saisir|attrape|attraper|agrippe|agripper|saute|sauter|roule|rouler|invoque|invoquer|incante|incanter)\b/.test(localIntent);
+            if (!aiResponse.action_valid && (movementIntent || attackIntent || defenseIntent || techniqueIntent)) {
+                const parts = [];
+                if (movementIntent) parts.push('Tu effectues le déplacement annoncé et ajustes ta distance.');
+                if (attackIntent) parts.push('Tu engages la frappe annoncée ; l’Instructeur lit la trajectoire et répond par une garde adaptée.');
+                if (defenseIntent) parts.push('Tu prends la défense annoncée ; l’Instructeur teste ta garde sans forcer le contact.');
+                if (techniqueIntent) parts.push('Tu exécutes la technique annoncée ; l’Instructeur adapte son équilibre et sa position.');
+                aiResponse = {
+                    ...aiResponse,
+                    narrative: parts.join(' ') + ' L’échange reste contrôlé et la position obtenue est conservée.',
+                    action_valid: true,
+                    health_change: 0
+                };
+                console.warn('[TUTORIAL] Local action intent accepted despite provider rejection.');
+            }
+
             const narrative = String(aiResponse.narrative || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '').trim();
             if (!narrative) {
                 await sock.sendMessage(jid, { text: "L'Instructeur garde sa position. Reformule ton mouvement en précisant ce que tu essaies de faire et la cible." });
