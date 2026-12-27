@@ -449,7 +449,7 @@ async function handleTutorialAction(sock, message, player, actionText) {
         } catch (memoryError) {
             console.warn('[TUTORIAL] Instructor memory read failed:', memoryError.message);
         }
-        const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const normalizedAction = String(actionText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f, '');
         if (/^next\b|^suivant\b|^[?.!]+$/.test(normalizedAction.trim())) {
             await sock.sendMessage(jid, { text: "L'Instructeur attend une action de ta part. Écris par exemple : « J'avance vers lui », « Je pare son mouvement » ou « J'attaque son torse avec ma dague droite »." });
             return;
@@ -507,18 +507,18 @@ health_change est un entier entre -10 et 0 ; utilise 0 si aucune touche crédibl
                 // Deterministic offline referee: AI providers can all be unavailable.
                 // Do not turn a valid player action into a dead-end because JSON is absent.
                 const intent = String(actionText || '').toLowerCase()
-                    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+                    .normalize('NFD').replace(/[\\u0300-\u036f, '');
                 const hasAction = /\b(attaque|attaquer|frappe|frapper|coup|pied|poing|jab|direct|crochet|uppercut|kick|genou|lance|tape|assene|assener|donne|pare|parade|bloque|bloquer|esquive|esquiver|recule|reculer|avance|avancer|approche|approcher|eloigne|eloigner|saisis|saisir|attrape|attraper|feinte|feinter|saute|sauter|roule|rouler|evite|eviter|invoque|invoquer|incante|incanter|vise|tente|cours|courir|marche|marcher|deplace|deplacer|fonce|foncer|garde|protege|proteger)\b/.test(intent);
                 if (hasAction) {
                     const previous = trainingHistory[trainingHistory.length - 1];
                     let reaction;
-                    if (/\\b(pare|bloque|esquive|evite|recule)\\b/.test(intent)) {
+                    if (/\b(pare|parade|bloque|bloquer|esquive|esquiver|evite|eviter|recule|reculer|garde|protege|proteger)\b/.test(intent)) {
                         reaction = "L'Instructeur observe ta défense et ajuste son angle. Il rompt le contact sans quitter ta portée, puis t'invite à enchaîner.";
-                    } else if (/\\b(attaque|frappe|coup|pied|poing|lance|tape|assene|frapper|donne|charge|vise)\\b/.test(intent)) {
+                    } else if (/\b(attaque|attaquer|frappe|frapper|coup|pied|poing|jab|direct|crochet|uppercut|kick|genou|lance|tape|assene|assener|donne|charge|vise)\b/.test(intent)) {
                         reaction = "L'Instructeur réagit à ton attaque : il dévie le mouvement de son avant-bras et pivote d'un pas pour sortir de l'axe. Le contact est contrôlé ; aucun dégât sérieux n'est infligé. Il reste face à toi, désormais légèrement décalé sur ta droite.";
-                    } else if (/\\b(approche|avance|cours)\\b/.test(intent)) {
+                    } else if (/\b(approche|approcher|avance|avancer|cours|courir|marche|marcher|fonce|foncer|deplace|deplacer)\b/.test(intent)) {
                         reaction = "Tu réduis la distance. L'Instructeur garde sa posture, se décale pour ne pas se laisser enfermer et te fait signe de poursuivre.";
-                    } else if (/\\b(feinte|saisis|attrape|saute|roule|invoque|incante)\\b/.test(intent)) {
+                    } else if (/\b(feinte|feinter|saisis|saisir|attrape|attraper|saute|sauter|roule|rouler|invoque|invoquer|incante|incanter)\b/.test(intent)) {
                         reaction = "L'Instructeur lit ton mouvement et adapte sa garde sans interrompre l'exercice. Il conserve sa position relative et attend la suite de ton enchaînement.";
                     } else {
                         reaction = "L'Instructeur suit ton mouvement, ajuste sa garde et maintient la distance d'entraînement.";
