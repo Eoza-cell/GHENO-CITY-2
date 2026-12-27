@@ -190,7 +190,7 @@ async function callNvidia(system, prompt, options = {}) {
                 top_p: 0.95,
                 max_tokens: maxTokens,
                 reasoning_budget: Math.min(maxTokens, Math.max(0, Number.parseInt(
-                    options.playerAction ? '768' : (process.env.NVIDIA_REASONING_BUDGET || '8192'), 10
+                    options.reasoningBudget != null ? String(options.reasoningBudget) : (options.playerAction ? '768' : (process.env.NVIDIA_REASONING_BUDGET || '8192')), 10
                 ))),
                 stream: true,
                 seed: 42,
@@ -283,7 +283,7 @@ async function callGemini(system, prompt, options = {}) {
     const configuredModels = String(process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite')
         .split(',').map(model => model.trim()).filter(Boolean);
     const models = options.model ? [options.model] : (options.playerAction ? configuredModels.slice(0, 1) : configuredModels);
-    const timeoutMs = Math.max(5000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || (options.playerAction ? '7000' : '8000'), 10));
+    const timeoutMs = Math.max(5000, Number.parseInt(options.timeoutMs || process.env.GEMINI_TIMEOUT_MS || (options.playerAction ? '7000' : '8000'), 10));
     const maxOutputTokens = Math.max(256, Number.parseInt(options.maxOutputTokens || process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10));
 
     for (const model of models) {
@@ -488,7 +488,7 @@ async function callAIProviders(systemPrompt, userPrompt, options = {}) {
 
     // For interactive RP actions, avoid waiting through the unrelated GPT-OSS
     // and Transformers emergency providers; use the local narration fallback.
-    if (options.playerAction) {
+    if (options.playerAction && !options.allowEmergencyFallback) {
         console.warn('[AI] NVIDIA, Gemini et Puter indisponibles pour cette action ; retour au moteur narratif local.');
         return null;
     }
@@ -531,9 +531,9 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
     const configuredTimeout = Math.max(15000, Number.parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '105000', 10));
     // Player actions need a fast fallback path; provider-specific timeouts
     // are enforced inside callAIProviders so one stalled endpoint cannot freeze RP.
-    const timeoutMs = options.playerAction
-        ? Math.min(35000, Math.max(25000, configuredTimeout))
-        : configuredTimeout;
+    const timeoutMs = Number.isFinite(Number(options.totalTimeoutMs))
+        ? Math.max(15000, Number(options.totalTimeoutMs))
+        : (options.playerAction ? Math.min(35000, Math.max(25000, configuredTimeout)) : configuredTimeout);
     let timer;
     try {
         return await Promise.race([
