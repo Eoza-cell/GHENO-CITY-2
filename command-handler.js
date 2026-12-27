@@ -51,6 +51,8 @@ function getJid(message) {
 
 
 const commands = new Map();
+const avatarReminders = new Map();
+const actionHints = new Map();
 
 // Catalogue des créatures connues.
 
@@ -552,6 +554,7 @@ commands.set('quests', async (sock, message) => {
 
 // Alias mapping
 commands.set('quest', commands.get('quests'));
+commands.set('quetes', commands.get('quests'));
 
 
 // Helper function to create a status bar
@@ -813,7 +816,8 @@ commands.set('acheter', async (sock, message, args) => {
     const player = await Player.findOne({ where: { whatsappId: jid } });
     const rawArg = args.join(' ').trim();
 
-    if (!player || !rawArg) return;
+    if (!player) return void await sock.sendMessage(replyJid, { text: "❌ Tu n'as pas encore de personnage. Tape /start pour commencer." });
+    if (!rawArg) return void await sock.sendMessage(replyJid, { text: '❌ Utilise : `/acheter <nom de l’objet>` (liste avec `/boutique`).' });
 
     let item = null;
 
@@ -3766,7 +3770,12 @@ async function handleCommand(sock, message, downloadMediaMessage) {
       } catch (e) {}
   }
 
-  if (!messageText) return;
+  // Une photo (sans texte) doit atteindre l'étape « image de personnage » : avant, elle était ignorée ici.
+  if (!messageText && message.message.imageMessage) {
+      const uploader = await Player.findOne({ where: { whatsappId: getJid(message) } });
+      if (!uploader?.awaitingProfilePic) return;
+      messageText = message.message.imageMessage.caption || '';
+  } else if (!messageText) return;
 
   const jid = getJid(message);
   const replyJid = message.key.remoteJid;
@@ -3824,7 +3833,10 @@ async function handleCommand(sock, message, downloadMediaMessage) {
   // This is deterministic and never sent to the RP AI.
   if (player && player.awaitingProfilePic) {
       const imageMessage = message.message.imageMessage;
-      const skip = /^passer$/i.test(messageText.trim());
+      // Synonymes acceptés, et après 2 rappels on termine sans image : un joueur ne reste plus bloqué ici.
+      const wantsSkip = /^\\/?(passer|passe|skip|non|aucune( image)?|sans image|continuer)[.! ]*$/i.test(messageText.trim());
+      const reminders = avatarReminders.get(jid) || 0;
+      const skip = wantsSkip || (!imageMessage && !messageText.startsWith('/') && reminders >= 2);
 
       if (imageMessage && typeof downloadMediaMessage === 'function') {
           try {
@@ -3846,6 +3858,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
       }
 
       if (skip) {
+          avatarReminders.delete(jid);
           await player.update({ awaitingProfilePic: false });
           await sock.sendMessage(replyJid, { text: "✨ *CRÉATION TERMINÉE*\nLa description officielle servira de référence visuelle à ton personnage." });
           await startTutorial(sock, replyJid, player);
@@ -3853,6 +3866,7 @@ async function handleCommand(sock, message, downloadMediaMessage) {
       }
 
       if (!messageText.startsWith('/')) {
+          avatarReminders.set(jid, reminders + 1);
           await sock.sendMessage(replyJid, { text: "📸 Envoie une image pour ton personnage, ou écris *passer* pour continuer sans image." });
           return;
       }
@@ -3914,7 +3928,9 @@ async function handleCommand(sock, message, downloadMediaMessage) {
 
       if (player.registrationStep === 'awaiting_origin') {
           if (input.length < 2 || input.length > 60) return sendRegistration(3, "⚠️ Indique une origine de 2 à 60 caractères.");
-          await player.update({ location: input, family: 'Aucune', registrationStep: 'awaiting_race' });
+          const kingdomName = await require('./database').resolveKingdomName(input);
+          // Région libre non reconnue : on garde le royaume par défaut pour que le monde reste peuplé.
+          await player.update({ location: kingdomName || "Empire Impérial d'Elion", family: 'Aucune', registrationStep: 'awaiting_race' });
           await sendRegistration(4, "🧬 *ÉTAPE 5/8 — RACE*\\nChoisis : Humain, Elfe, Nain, Homme-bête, Démon, Esprit ou Dragon.\\nTa famille noble sera tirée séparément avec la roue du destin après ta création.");
           return;
       }
@@ -4021,6 +4037,17 @@ async function handleCommand(sock, message, downloadMediaMessage) {
     return;
   }
 
+
+  // En privé, ne pas laisser un joueur sans réponse : lui indiquer comment reprendre le jeu (au plus 1 fois / 10 min).
+  // Jamais dans les groupes, pour ne pas répondre aux discussions.
+  if (player && player.mode === 'normal' && !messageText.startsWith('/') && !String(replyJid).endsWith('@g.us')) {
+      const last = actionHints.get(jid) || 0;
+      if (Date.now() - last > 10 * 60 * 1000) {
+          actionHints.set(jid, Date.now());
+          await sock.sendMessage(replyJid, { text: "💡 Tu es en mode menu. Tape `/action` pour que tes messages soient joués, ou `/help` pour la liste des commandes." });
+      }
+      return;
+  }
 
   // Handle standard commands
   if (!messageText.startsWith('/')) return;
