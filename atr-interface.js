@@ -50,6 +50,7 @@ async function generateRegistrationPanel(step, data={}) {
     ['LA MATRICE T’A RECONNU','Ton personnage entre désormais dans Aetheris.']
   ];
   const [headline,desc] = prompts[current];
+  const headlineSize = headline.length > 24 ? 25 : headline.length > 18 ? 29 : 34;
   const backgrounds = [
     'assets/atr_v2/atr_v2_world_empire-elion.webp',
     'assets/atr_v2/atr_v2_world_aetheris-cover.webp',
@@ -77,7 +78,7 @@ async function generateRegistrationPanel(step, data={}) {
     '<path d="M350 128 V165 M350 545 V582 M123 355 H160 M540 355 H577" stroke="#f0d8a2" stroke-opacity=".7" stroke-width="2"/>'+
     '<rect x="690" y="126" width="510" height="432" rx="16" fill="#070b13" fill-opacity=".76" stroke="#c9ad76" stroke-opacity=".54"/>'+
     '<text x="738" y="177" fill="#d7bb83" font-size="14" font-family="Arial" letter-spacing="4">ÉTAPE '+(current+1)+' / 8</text>'+
-    '<text x="738" y="245" fill="#fff7e8" font-size="34" font-family="Georgia,serif" font-weight="700">'+esc(headline)+'</text><path d="M738 270 H1148" stroke="url(#goldline)" stroke-width="2"/>'+
+    '<text x="738" y="245" fill="#fff7e8" font-size="'+headlineSize+'" font-family="Georgia,serif" font-weight="700">'+esc(headline)+'</text><path d="M738 270 H1148" stroke="url(#goldline)" stroke-width="2"/>'+
     '<text x="738" y="316" fill="#c2cbd5" font-size="19" font-family="Arial">'+esc(desc)+'</text>'+
     '<text x="738" y="390" fill="#8493a5" font-size="13" font-family="Arial" letter-spacing="3">HÉRITIER</text><text x="738" y="428" fill="#f4e7ca" font-size="27" font-family="Georgia,serif">'+esc(data.name || 'NOM NON DÉFINI')+'</text>'+
     '<rect x="738" y="470" width="410" height="5" rx="2.5" fill="#29313d"/><rect x="738" y="470" width="'+Math.round(410*progress/100)+'" height="5" rx="2.5" fill="url(#goldline)"/>'+
