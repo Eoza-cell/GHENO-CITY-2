@@ -51,15 +51,26 @@ async function generateRegistrationPanel(step, data={}) {
   ];
   const [headline,desc] = prompts[current];
   const headlineSize = headline.length > 24 ? 25 : headline.length > 18 ? 29 : 34;
+  // Une illustration distincte par étape pour faire voyager le joueur dans Aetheris.
   const backgrounds = [
-    'assets/atr_v2/atr_v2_world_empire-elion.webp',
+    'assets/atr_v2/atr_v2_world_villes-neon.webp',
     'assets/atr_v2/atr_v2_world_aetheris-cover.webp',
     'assets/atr_v2/atr_v2_world_temples-divins.webp',
-    'assets/atr_v2/atr_v2_world_empire-elion.webp',
+    'assets/atr_v2/atr_v2_world_ports-mers.webp',
     'assets/atr_v2/atr_v2_world_creatures-aetheris.webp',
     'assets/atr_v2/atr_v2_world_donjons-cristal.webp',
-    'assets/atr_v2/atr_v2_world_valkyrr.webp',
-    'assets/atr_v2/atr_v2_world_aetheris-cover.webp'
+    'assets/atr_v2/atr_v2_world_old-npc-portraits.webp',
+    'assets/atr_v2/atr_v2_world_champs-ruines.webp'
+  ];
+  const stageMottos = [
+    'LES CHRONIQUES ATTENDENT TON NOM',
+    'TON IDENTITÉ PREND FORME',
+    'LE TEMPS TRACE TON PREMIER SILLON',
+    'CHAQUE ORIGINE A SON HISTOIRE',
+    'LE SANG PORTE UN HÉRITAGE',
+    'UNE FORCE S’ÉVEILLE EN TOI',
+    'TON APPARENCE, TA SIGNATURE',
+    'LE MONDE OUVRE SES PORTES'
   ];
   const backgroundPath = path.join(__dirname, backgrounds[current]);
   const progress = Math.round(((current+1)/8)*100);
@@ -74,8 +85,9 @@ async function generateRegistrationPanel(step, data={}) {
     '<rect width="1280" height="720" fill="#080d16"/><rect width="1280" height="720" fill="url(#shade)"/>'+
     '<rect x="34" y="30" width="1212" height="660" rx="18" fill="none" stroke="#d6bd8b" stroke-opacity=".50" stroke-width="1.5"/><path d="M34 92 H1246" stroke="url(#goldline)" stroke-opacity=".65"/>'+
     '<text x="78" y="67" fill="#f1dfb7" font-size="18" font-family="Georgia,serif" letter-spacing="5">AFTER THE REBIRTH</text><text x="1200" y="67" text-anchor="end" fill="#a9b4c3" font-size="13" font-family="Arial" letter-spacing="3">MATRICE D’INCARNATION</text>'+
-    '<circle cx="350" cy="355" r="260" fill="url(#sigil)"/><circle cx="350" cy="355" r="206" fill="none" stroke="#e7c98d" stroke-opacity=".28" stroke-width="1.5"/><circle cx="350" cy="355" r="184" fill="none" stroke="#e7c98d" stroke-opacity=".18" stroke-dasharray="4 12"/>'+
-    '<path d="M350 128 V165 M350 545 V582 M123 355 H160 M540 355 H577" stroke="#f0d8a2" stroke-opacity=".7" stroke-width="2"/>'+
+    '<circle cx="350" cy="355" r="260" fill="url(#sigil)"/><circle cx="350" cy="355" r="226" fill="none" stroke="#e7c98d" stroke-opacity=".14" stroke-width="1"/><circle cx="350" cy="355" r="206" fill="none" stroke="#e7c98d" stroke-opacity=".36" stroke-width="1.5"/><circle cx="350" cy="355" r="184" fill="none" stroke="#e7c98d" stroke-opacity=".22" stroke-dasharray="3 10"/><circle cx="350" cy="355" r="150" fill="none" stroke="#f0d8a2" stroke-opacity=".12" stroke-dasharray="1 8"/>',
+    '<path d="M350 105 V165 M350 545 V605 M100 355 H160 M540 355 H600 M173 178 L215 220 M485 490 L527 532 M173 532 L215 490 M485 220 L527 178" stroke="#f0d8a2" stroke-opacity=".66" stroke-width="2"/><path d="M350 205 L368 337 L500 355 L368 373 L350 505 L332 373 L200 355 L332 337 Z" fill="none" stroke="#e8c98a" stroke-opacity=".16" stroke-width="1.5"/><circle cx="350" cy="355" r="8" fill="#e8c98a" fill-opacity=".55"/>',
+    '<text x="350" y="590" text-anchor="middle" fill="#f0d8a2" fill-opacity=".88" font-size="13" font-family="Arial" letter-spacing="3">'+esc(stageMottos[current])+'</text>',
     '<rect x="690" y="126" width="510" height="432" rx="16" fill="#070b13" fill-opacity=".76" stroke="#c9ad76" stroke-opacity=".54"/>'+
     '<text x="738" y="177" fill="#d7bb83" font-size="14" font-family="Arial" letter-spacing="4">ÉTAPE '+(current+1)+' / 8</text>'+
     '<text x="738" y="245" fill="#fff7e8" font-size="'+headlineSize+'" font-family="Georgia,serif" font-weight="700">'+esc(headline)+'</text><path d="M738 270 H1148" stroke="url(#goldline)" stroke-width="2"/>'+
