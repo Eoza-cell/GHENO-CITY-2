@@ -3760,7 +3760,14 @@ commands.set('des', commands.get('casino'));
 
 // Main command handler
 async function handleCommand(sock, message, downloadMediaMessage) {
-  if (message.key.fromMe) return;
+  const remoteJid = String(message?.key?.remoteJid || '');
+  // Les statuts, chaînes et flux de diffusion ne sont pas des conversations RP.
+  // Les ignorer ici protège aussi le routeur si handleCommand est appelé ailleurs.
+  if (remoteJid === 'status@broadcast' || remoteJid.endsWith('@newsletter') || remoteJid.endsWith('@broadcast')) {
+    console.log(`[WA-IN] Flux non conversation ignoré: ${remoteJid}`);
+    return;
+  }
+  if (message?.key?.fromMe) return;
 
   let messageText = message.message.conversation ||
                     message.message.extendedTextMessage?.text ||
