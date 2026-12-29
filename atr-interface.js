@@ -52,6 +52,7 @@ async function generateRegistrationPanel(step, data={}) {
   const [headline,desc] = prompts[current];
   const headlineSize = headline.length > 24 ? 25 : headline.length > 18 ? 29 : 34;
   // Une illustration distincte par étape pour faire voyager le joueur dans Aetheris.
+  // Fonds locaux vérifiés dans le dépôt : toujours disponibles hors ligne.
   const backgrounds = [
     'assets/atr_v2/atr_v2_world_villes-neon.webp',
     'assets/atr_v2/atr_v2_world_aetheris-cover.webp',
@@ -62,6 +63,14 @@ async function generateRegistrationPanel(step, data={}) {
     'assets/atr_v2/atr_v2_world_old-npc-portraits.webp',
     'assets/atr_v2/atr_v2_world_champs-ruines.webp'
   ];
+  // Photographies réelles réutilisées depuis Wikimedia Commons.
+  // Si le réseau est indisponible, le fond local correspondant prend le relais.
+  const remoteBackgrounds = {
+    0: 'https://upload.wikimedia.org/wikipedia/commons/f/f7/Grimaud-village-09.jpg',
+    3: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/View_of_the_Castle_through_a_forest%2C_Prague_-_9482.jpg/1280px-View_of_the_Castle_through_a_forest%2C_Prague_-_9482.jpg',
+    6: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Medieval_garden_of_Sainte-Agnes.jpg/1280px-Medieval_garden_of_Sainte-Agnes.jpg',
+    7: 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Winter_View_of_the_Courtyard_of_a_Medieval_Castle_in_Ruins_%28IA_mma_winter_view_of_the_courtyard_of_a_medieval_castle_in_ruins_383414%29.jpg'
+  };
   const stageMottos = [
     'LES CHRONIQUES ATTENDENT TON NOM',
     'TON IDENTITÉ PREND FORME',
@@ -97,6 +106,18 @@ async function generateRegistrationPanel(step, data={}) {
     '<text x="1148" y="501" text-anchor="end" fill="#b9a47e" font-size="13" font-family="Arial">'+progress+'% DE L’INCARNATION</text>'+
     stepsSvg+'<text x="78" y="665" fill="#a9b4c3" font-size="12" font-family="Arial" letter-spacing="2">AETHERIS • LES CHRONIQUES DU MONDE BRISÉ</text><text x="1200" y="665" text-anchor="end" fill="#d8c08e" font-size="12" font-family="Arial" letter-spacing="2">UN MONDE. MILLE DESTINS.</text></svg>'
   );
+  const remoteUrl = remoteBackgrounds[current];
+  if (remoteUrl) {
+    try {
+      const response = await fetch(remoteUrl, { signal: AbortSignal.timeout(7000) });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const imageBuffer = Buffer.from(await response.arrayBuffer());
+      if (imageBuffer.length > 12 * 1024 * 1024) throw new Error('Image trop volumineuse');
+      return sharp(imageBuffer).rotate().resize(W,H,{fit:'cover',position:'centre'}).modulate({brightness:0.68,saturation:0.82}).composite([{input:overlay}]).jpeg({quality:90,mozjpeg:true}).toBuffer();
+    } catch (error) {
+      console.warn('[ATR-VISUAL] Image distante indisponible, utilisation du fond local:', error.message);
+    }
+  }
   if (fs.existsSync(backgroundPath)) {
     return sharp(backgroundPath).resize(W,H,{fit:'cover',position:'centre'}).modulate({brightness:0.76,saturation:0.88}).composite([{input:overlay}]).jpeg({quality:92,mozjpeg:true}).toBuffer();
   }
