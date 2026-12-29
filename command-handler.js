@@ -2539,7 +2539,36 @@ FORMAT: JSON STRICT {"narrative":"...","actions":[],"imagePrompt":"..."}`;
             }
         } catch (e) {}
 
-        // Save event to history
+        // Persist the event in the shared world, not only in the administrator's chat.
+        // It remains active for three hours so other players and world systems can observe it.
+        const worldEventKey = 'admin_event_' + Date.now();
+        try {
+            const { Event: WorldEvent } = require('./world-engine');
+            await WorldEvent.create({
+                eventKey: worldEventKey,
+                title: String(eventDesc).replace(/\\s+/g, ' ').slice(0, 120),
+                category: 'admin',
+                locationKey: String(player.subLocation || player.location || 'unknown').slice(0, 160),
+                description: String(aiResponse.narrative || eventDesc).slice(0, 5000),
+                status: 'active',
+                severity: 3,
+                startsAt: new Date(),
+                endsAt: new Date(Date.now() + 3 * 60 * 60 * 1000),
+                consequences: JSON.stringify({ source: 'admin', initiator: player.name, prompt: eventDesc.slice(0, 1000) })
+            });
+            const { WorldJournal } = require('./database');
+            await WorldJournal.create({
+                entry: 'ÉVÉNEMENT ADMINISTRATEUR — ' + String(aiResponse.narrative || eventDesc).slice(0, 1800),
+                importance: 5,
+                category: 'world_event'
+            });
+            console.log('[WORLD EVENT] persisted key=' + worldEventKey + ' location=' + (player.subLocation || player.location));
+        } catch (persistError) {
+            console.error('[WORLD EVENT] Persistence failed:', persistError.message);
+            throw persistError;
+        }
+
+        // Keep the visible event announcement in the current chat as before.
         await RPMessage.create({
             senderJid: 'system',
             senderName: 'ATR MJ',
