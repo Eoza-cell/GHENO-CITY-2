@@ -613,6 +613,12 @@ async function connectToWhatsApp() {
     console.log(`[WA-IN] upsert type=${m?.type || 'unknown'} count=${batch.length}`);
     for (const message of batch) {
         const key = message?.key || {};
+        const remoteJid = String(key.remoteJid || '');
+        // Écarter les statuts/chaînes avant même de les placer dans la file RP.
+        if (remoteJid === 'status@broadcast' || remoteJid.endsWith('@newsletter') || remoteJid.endsWith('@broadcast')) {
+            console.log(`[WA-IN] Flux non conversation ignoré avant file: ${remoteJid}`);
+            continue;
+        }
         console.log(`[WA-IN] id=${key.id || 'n/a'} fromMe=${Boolean(key.fromMe)} remote=${key.remoteJid || 'n/a'} remoteAlt=${key.remoteJidAlt || 'n/a'} participant=${key.participant || 'n/a'} participantAlt=${key.participantAlt || 'n/a'} content=${Boolean(message?.message)}`);
         messageQueue.add(async () => {
             try {
