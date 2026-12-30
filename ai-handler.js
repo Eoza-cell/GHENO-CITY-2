@@ -1401,7 +1401,7 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           // First contact opens the evaluation. Later explicit requests to demonstrate
           // mastery receive a concrete practical instruction instead of falling back
           // into an open-ended AI conversation.
-          if (directCaptainIntent && (currentMilitiaProgress < 25 || directCaptainTestIntent)) {
+          if ((directCaptainIntent || directCaptainTestIntent) && (currentMilitiaProgress < 25 || directCaptainTestIntent)) {
               let progress = currentMilitiaProgress;
               if (progress < 25) {
                   await questUtils.advanceQuest(player, activeQuestTitle, 25,
