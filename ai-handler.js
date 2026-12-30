@@ -1326,6 +1326,78 @@ async function handleFreeAction(sock, message, player, actionText, traceId = nul
           const directCaptainIntent = /\b(parler|discuter|voir|rencontrer|demander|mission|quete|presenter|prouver|maitriser|maitrise|commencer|classe|recrue|recrutement|inscrire|inscription|devenir|candidat|evaluation|demonstration|montre|preuve)\b/.test(normalizedActionForGuard);
           const directCaptainTestIntent = /\b(prouver|maitriser|maitrise|montrer|demonstration|technique|classe|executer|execution)\b/.test(normalizedActionForGuard);
           const currentMilitiaProgress = Number(activeMilitiaQuest.PlayerQuest?.progress || 0);
+          const knownMilitiaSkills = await player.getSkills();
+          const normalizedSkillName = value => normalizeSceneText(String(value || ''));
+          const performedMilitiaSkill = knownMilitiaSkills.find(skill => {
+              const skillName = normalizedSkillName(skill.name);
+              return skillName.length >= 4 && normalizedActionForGuard.includes(skillName);
+          });
+          const mannequinTestIntent =
+              /mannequin|cible d entrainement|poteau d entrainement/.test(normalizedActionForGuard) &&
+              /lance|execute|utilise|effectue|realise|frappe|fente|attaque/.test(normalizedActionForGuard);
+
+          // A checklist quest cannot be advanced with a percentage update. Persist
+          // the first two objectives explicitly instead of printing a fake 25%.
+          if (directCaptainIntent && currentMilitiaProgress < 25) {
+              const objectiveOne = await questUtils.advanceQuestObjective(
+                  player, activeMilitiaQuest.title, 1, true,
+                  'Arrivée constatée au Poste de la Milice d’Eldoria.',
+                  { actionText: 'Je rejoins le quartier de la Milice à Eldoria.', narration: 'Eoza se trouve au Poste de la Milice, dans Eldoria.' }
+              );
+              const objectiveTwo = await questUtils.advanceQuestObjective(
+                  player, activeMilitiaQuest.title, 2, true,
+                  'Eoza s’est présenté au capitaine et a reçu sa réponse.',
+                  { actionText: 'Je parle au capitaine et me présente pour mon évaluation.', narration: 'Le capitaine répond à Eoza et lui explique le début de son évaluation.' }
+              );
+              const refreshedQuestRows = await player.getQuests({ where: { id: activeMilitiaQuest.id } });
+              const refreshedProgress = Number(refreshedQuestRows[0]?.PlayerQuest?.progress || 0);
+              console.log('[QUEST SCENE] Militia introduction objectives persisted:', {
+                  objectiveOne: Boolean(objectiveOne), objectiveTwo: Boolean(objectiveTwo), progress: refreshedProgress
+              });
+          }
+
+          // The practical test is deterministic: a named skill must exist in the
+          // player's learned-skill list and the player must explicitly execute it
+          // against the training mannequin. Merely mentioning a skill never passes.
+          if (mannequinTestIntent && performedMilitiaSkill) {
+              const evaluationNarration = 'Eoza exécute ' + performedMilitiaSkill.name +
+                  ' sur le mannequin d’entraînement. Le mannequin reçoit l’impact et les gardes observent la précision, le contrôle et la fin du mouvement.';
+              const evaluationResult = await questUtils.advanceQuestObjective(
+                  player, activeMilitiaQuest.title, 3, true,
+                  'Démonstration pratique exécutée avec la technique connue : ' + performedMilitiaSkill.name,
+                  { actionText: normalizedActionForGuard, narration: evaluationNarration }
+              );
+              const currentQuestRows = await player.getQuests({ where: { id: activeMilitiaQuest.id } });
+              const savedProgress = Number(currentQuestRows[0]?.PlayerQuest?.progress || 0);
+              const directReply = [
+                  '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖',
+                  '',
+                  '*Capitaine Roderic Valen* suit la trajectoire de la technique sans quitter le mannequin des yeux.',
+                  '',
+                  'La technique *' + performedMilitiaSkill.name + '* atteint le mannequin. Le capitaine examine l’impact, la posture de récupération et le contrôle du mouvement.',
+                  '',
+                  evaluationResult || 'Le capitaine prend note de la démonstration. L’évaluation reste à poursuivre.',
+                  '📊 *Progression enregistrée :* ' + savedProgress + '%',
+                  '',
+                  '« Bien. Je veux maintenant voir si tu sais garder cette précision sous pression. »',
+                  '',
+                  '❖ ═════════════════════════════════ ❖'
+              ].join('\\n');
+              try {
+                  await RPMessage.create({ senderJid: 'MJ_AETHERYS', senderName: 'ATR MJ', content: directReply, location: player.location, zone: player.zone || 'Centre-ville', subLocation: player.subLocation });
+              } catch (persistError) {
+                  console.error('[QUEST SCENE] Failed to persist militia evaluation:', persistError.message);
+              }
+              await sock.sendMessage(jid, { text: directReply });
+              return;
+          }
+
+          if (mannequinTestIntent && !performedMilitiaSkill) {
+              const directReply = '❖ ═════ ◈ AFTER THE REBIRTH ◈ ═════ ❖\\n\\n*Capitaine Roderic Valen* observe le mannequin, puis revient vers Eoza.\\n\\n« Je ne peux pas évaluer une technique que tu n’as pas apprise. Donne-moi le nom exact d’une compétence présente dans ton registre, ou demande-moi un exercice fondamental. »\\n\\n❖ ═════════════════════════════════ ❖';
+              await sock.sendMessage(jid, { text: directReply });
+              return;
+          }
+
           // First contact opens the evaluation. Later explicit requests to demonstrate
           // mastery receive a concrete practical instruction instead of falling back
           // into an open-ended AI conversation.
