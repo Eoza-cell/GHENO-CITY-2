@@ -41,6 +41,7 @@ let reconnectScheduled = false;
 let authRejected = false;
 let authRecoveryAttempted = false;
 let undecryptableCount = 0;
+const undecryptableNoticeAt = new Map();
 
 // Baileys peut fournir un JID LID (@lid) avec son numéro associé dans
 // remoteJidAlt/participantAlt. On conserve le LID d'origine pour le diagnostic,
@@ -623,10 +624,26 @@ async function connectToWhatsApp() {
         messageQueue.add(async () => {
             try {
                 if (!message.message) {
-                    // Message non déchiffré : limiter le bruit des retries hors-ligne.
+                    // Message non déchiffré : le bot ne peut pas deviner le texte reçu.
                     undecryptableCount += 1;
                     if (!key.fromMe || undecryptableCount === 1 || undecryptableCount % 25 === 0) {
                         console.warn(`[WA-IN] Message non déchiffré ignoré (id=${key.id || 'n/a'}, total=${undecryptableCount}).`);
+                    }
+                    const chatJid = String(key.remoteJid || '');
+                    const isConversation = chatJid.endsWith('@g.us') || chatJid.endsWith('@s.whatsapp.net');
+                    if (!key.fromMe && !message.messageStubType && isConversation) {
+                        const now = Date.now();
+                        const lastNotice = undecryptableNoticeAt.get(chatJid) || 0;
+                        if (now - lastNotice >= 120000) {
+                            undecryptableNoticeAt.set(chatJid, now);
+                            try {
+                                await sock.sendMessage(chatJid, {
+                                    text: '⚠️ Je n’ai pas réussi à déchiffrer ton dernier message WhatsApp. Je n’ai donc pas reçu son contenu. Renvoie simplement ton action en texte pour que la scène puisse continuer.'
+                                });
+                            } catch (noticeError) {
+                                console.warn('[WA-IN] Impossible d’envoyer l’avertissement de déchiffrement:', noticeError.message);
+                            }
+                        }
                     }
                     return;
                 }
