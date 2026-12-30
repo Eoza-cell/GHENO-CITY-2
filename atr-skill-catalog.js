@@ -1,4 +1,5 @@
 const { Skill, safeFindOrCreate } = require('./database');
+const { Op } = require('sequelize');
 
 /**
  * Référentiel de techniques ATR.
@@ -117,6 +118,80 @@ const CATALOG = [
   }
 ];
 
+
+const GENERATED_ASPECTS = [
+  { key:'martial', label:'Art martial', damage:'physical', mana:0 },
+  { key:'fire', label:'Flamme', damage:'fire', mana:4 },
+  { key:'water', label:'Marée', damage:'water', mana:4 },
+  { key:'wind', label:'Vent', damage:'wind', mana:4 },
+  { key:'earth', label:'Terre', damage:'earth', mana:4 },
+  { key:'lightning', label:'Foudre', damage:'lightning', mana:5 },
+  { key:'ice', label:'Givre', damage:'ice', mana:5 },
+  { key:'light', label:'Lumière', damage:'light', mana:5 },
+  { key:'shadow', label:'Ombre', damage:'shadow', mana:5 },
+  { key:'space', label:'Espace', damage:'spatial', mana:7 }
+];
+const GENERATED_FORMS = [
+  { key:'strike', label:'Frappe', category:'attaque', range:'contact', base:6, effect:'power' },
+  { key:'bolt', label:'Trait', category:'attaque', range:'longue', base:7, effect:'projectile' },
+  { key:'wave', label:'Onde', category:'zone', range:'moyenne', base:5, effect:'area' },
+  { key:'guard', label:'Garde', category:'défense', range:'personnelle', base:3, effect:'defense' },
+  { key:'ward', label:'Barrière', category:'défense', range:'courte', base:4, effect:'barrier' },
+  { key:'step', label:'Pas', category:'mobilité', range:'personnelle', base:3, effect:'mobility' },
+  { key:'bind', label:'Entrave', category:'contrôle', range:'moyenne', base:2, effect:'control' },
+  { key:'surge', label:'Renforcement', category:'soutien', range:'personnelle', base:2, effect:'boost' },
+  { key:'sense', label:'Perception', category:'perception', range:'moyenne', base:2, effect:'sense' },
+  { key:'counter', label:'Contre', category:'contre', range:'courte', base:3, effect:'counter' }
+];
+const ROMAN_TIERS = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+
+function buildGeneratedTechniques() {
+  const generated = [];
+  for (const aspect of GENERATED_ASPECTS) {
+    for (const form of GENERATED_FORMS) {
+      for (let tier = 1; tier <= 10; tier++) {
+        const name = 'ATR • ' + aspect.label + ' • ' + form.label + ' • Palier ' + ROMAN_TIERS[tier - 1];
+        const previousName = tier > 1
+          ? 'ATR • ' + aspect.label + ' • ' + form.label + ' • Palier ' + ROMAN_TIERS[tier - 2]
+          : null;
+        const strength = form.base + tier * 2;
+        const manaCost = aspect.mana === 0 ? 0 : aspect.mana + tier * (aspect.mana >= 7 ? 3 : 2);
+        const effects = { damageType: aspect.damage, durationTurns: form.effect === 'guard' || form.effect === 'barrier' || form.effect === 'boost' || form.effect === 'control' ? Math.min(3, 1 + Math.floor((tier - 1) / 4)) : 1 };
+        if (form.effect === 'power') Object.assign(effects, { basePower: strength, precision: Math.max(1, 5 - Math.floor(tier / 3)) });
+        if (form.effect === 'projectile') Object.assign(effects, { basePower: strength, projectile: true, stagger: Math.floor(tier / 3) });
+        if (form.effect === 'area') Object.assign(effects, { basePower: strength, area: 'small', push: tier >= 5 ? 'medium' : 'short' });
+        if (form.effect === 'defense') Object.assign(effects, { defense: strength, stability: Math.ceil(tier / 2) });
+        if (form.effect === 'barrier') Object.assign(effects, { defense: strength + 2, barrier: true, stability: Math.ceil(tier / 2) });
+        if (form.effect === 'mobility') Object.assign(effects, { evasion: strength, reposition: 'short_step' });
+        if (form.effect === 'control') Object.assign(effects, { control: strength, stagger: Math.floor(tier / 2), restraint: true });
+        if (form.effect === 'boost') Object.assign(effects, { strength: strength, agility: Math.floor(strength / 2) });
+        if (form.effect === 'sense') Object.assign(effects, { detectMagic: aspect.key !== 'martial', detectMovement: true, perception: strength });
+        if (form.effect === 'counter') Object.assign(effects, { counter: strength, guardPressure: Math.ceil(strength / 2), interrupt: 1 });
+        const limitations = aspect.key === 'martial'
+          ? 'Technique physique : exige une posture et un appui adaptés. Aucun effet surnaturel, aucune portée au-delà de la distance indiquée.'
+          : 'La signature élémentaire dépend de l’affinité du pratiquant. Une résistance, une protection adaptée, une rupture de concentration ou un mauvais angle peuvent réduire ou annuler l’effet.';
+        generated.push({
+          name,
+          type: aspect.key === 'martial' ? 'martial' : 'magic',
+          category: form.category,
+          manaCost,
+          range: form.range,
+          cooldownTurns: Math.max(0, Math.floor((tier - 1) / 3) + (form.effect === 'area' || form.effect === 'barrier' ? 1 : 0)),
+          prerequisites: previousName ? [previousName] : [],
+          effects,
+          limitations,
+          description: form.label + ' de ' + aspect.label.toLowerCase() + ' au palier ' + ROMAN_TIERS[tier - 1] + '. La technique produit un effet de niveau ' + strength + ' dans la catégorie ' + form.category + ', à la portée ' + form.range + '. Sa réussite dépend de la maîtrise, de la distance, du timing, de la défense adverse et des ressources réellement disponibles.',
+          masteryDescription: 'La maîtrise réduit les pertes de contrôle et améliore le choix du moment. Elle ne supprime ni les coûts, ni les contres, ni les limites de portée.',
+          visualDescription: 'Illustration anime/manhwa : ' + form.label.toLowerCase() + ' clairement lisible, signature visuelle ' + aspect.label.toLowerCase() + ', intensité correspondant au palier ' + ROMAN_TIERS[tier - 1] + ', silhouette et cible visibles, sans texte ni logo.',
+          animation: { camera: form.effect === 'sense' ? 'subtle_focus_pull' : form.effect === 'mobility' ? 'lateral_tracking' : 'medium_impact', vfx: aspect.key + '_' + form.key + '_tier_' + tier, sound: aspect.key + '_' + form.key }
+        });
+      }
+    }
+  }
+  return generated;
+}
+const GENERATED_CATALOG = buildGeneratedTechniques();
+
 async function seedAtrSkills() {
   let created = 0;
   let updated = 0;
@@ -129,13 +204,25 @@ async function seedAtrSkills() {
       created++;
       continue;
     }
-    // Update catalog text and metadata on every startup; never overwrite a
-    // player's learned level, experience, or ownership association.
     await row.update(skill);
     updated++;
   }
-  console.log('[ATR SKILLS] Catalogue détaillé synchronisé : ' + CATALOG.length +
-    ' techniques (' + created + ' créées, ' + updated + ' actualisées).');
+
+  // 10 affinités × 10 formes × 10 paliers = 1 000 techniques distinctes.
+  // Batch insertion is idempotent and never changes a player's learned skills.
+  const existingGenerated = await Skill.count({ where: { name: { [Op.like]: 'ATR • %' } } });
+  if (existingGenerated < GENERATED_CATALOG.length) {
+    for (let i = 0; i < GENERATED_CATALOG.length; i += 100) {
+      await Skill.bulkCreate(GENERATED_CATALOG.slice(i, i + 100), {
+        ignoreDuplicates: true,
+        validate: true
+      });
+    }
+  }
+  const generatedCount = await Skill.count({ where: { name: { [Op.like]: 'ATR • %' } } });
+  console.log('[ATR SKILLS] Catalogue synchronisé : ' + CATALOG.length + ' techniques fondamentales + ' +
+    generatedCount + ' techniques structurées (' + created + ' créées, ' + updated + ' actualisées).');
+  return { curated: CATALOG.length, generated: generatedCount, total: CATALOG.length + generatedCount };
 }
 
-module.exports = { CATALOG, seedAtrSkills };
+module.exports = { CATALOG, GENERATED_CATALOG, seedAtrSkills };
