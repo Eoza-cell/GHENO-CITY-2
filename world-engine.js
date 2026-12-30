@@ -167,7 +167,9 @@ const capitalSubplaces={
  ],
  "L'Interstice":[
   {name:'Ravin des Âmes',kind:'rift',description:'Faille gigantesque entre des falaises flottantes, fragments de pierre suspendus et ciel déchiré.'},
-  {name:'Pont des Fractures',kind:'bridge',description:'Pont ancien brisé en plusieurs segments au-dessus du vide, arches impossibles et éclats de lumière.'}
+  {name:'Pont des Fractures',kind:'bridge',description:'Pont ancien brisé en plusieurs segments au-dessus du vide, arches impossibles et éclats de lumière.'},
+  {name:'Forêt des Béhérits',kind:'forbidden_forest',description:'Forêt déformée où poussent des arbres noirs et des cristaux rouges ; lieu canonique associé aux Apôtres.'},
+  {name:'Tour de la Main',kind:'apostle_landmark',description:'Structure gigantesque de l’Interstice, explicitement liée aux Apôtres dans le canon d’Aetheris.'}
  ],
  "Cité de Verre":[
   {name:'Galerie des Reflets',kind:'gallery',description:'Galerie de cristal poli où les perspectives se multiplient, colonnes transparentes et reflets colorés.'},
