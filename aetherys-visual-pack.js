@@ -259,6 +259,29 @@ function getNpcPortrait(npc) {
     const file = path.join(ROOT, 'portraits', 'elysia-von-argentia.jpg');
     return fs.existsSync(file) ? file : getPageAsset(39);
   }
+
+  // The world contains hundreds of procedurally generated NPCs whose imageUrl
+  // is intentionally null. Give them a stable, role-appropriate portrait from
+  // the committed character pack instead of rendering an empty black card.
+  const roleText = normalize([npc?.role, npc?.specialty, npc?.description].filter(Boolean).join(' '));
+  const rolePortraits = [
+    { test: /etudiant|professeur|enseignant|academ|mage|chercheur|eleve/, picks: ['lyra','nova','elia','zane'] },
+    { test: /garde|soldat|capitaine|chevalier|milice|guerrier/, picks: ['captain-drake','brynhild','ryo'] },
+    { test: /marchand|citoyen|artisan|forgeron|boutiquier|banquier/, picks: ['mama-elda','dorin','vera','mira'] },
+    { test: /noble|prince|princesse|roi|reine|conseiller/, picks: ['alex','mia','orin'] },
+    { test: /aventurier|mercenaire|voleur|assassin|explorateur|chasseur/, picks: ['kael','noctis','nyx','kai','kenji','yuki'] },
+    { test: /pretre|pretresse|soigneur|guerisseur|medecin/, picks: ['elia','vera','mama-elda'] }
+  ];
+  const matchedRole = rolePortraits.find(entry => entry.test.test(roleText));
+  const candidates = matchedRole ? matchedRole.picks : [
+    'kael','lyra','nyx','zane','brynhild','noctis','ryo','mama-elda','dorin','vera',
+    'elia','captain-drake','mira','kai','yuki','kenji','nova','alex','mia','orin'
+  ];
+  const identity = String(npc?.id || npc?.name || 'npc');
+  let stableHash = 2166136261;
+  for (const character of identity) stableHash = Math.imul(stableHash ^ character.charCodeAt(0), 16777619) >>> 0;
+  const fallbackPortrait = getAtrV2Asset('npcs', candidates[stableHash % candidates.length]);
+  if (fallbackPortrait) return fallbackPortrait;
   return null;
 }
 
