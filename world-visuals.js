@@ -234,10 +234,23 @@ async function buildSceneVisual({ player, npcs = [] }) {
             const cutoutHint = castMember.isPlayer
               ? 'scene-player:' + portraitSlug
               : 'scene-cast:' + (castMember.id || castMember.name);
-            const cutout = await getSubjectCutout(raw, cutoutHint);
-            portrait = await sharp(cutout).rotate()
-              .resize(cardWidth - 12, 142, { fit: 'contain', position: 'centre' })
-              .png().toBuffer();
+            try {
+              const cutout = await getSubjectCutout(raw, cutoutHint);
+              portrait = await sharp(cutout).rotate()
+                .resize(cardWidth - 12, 142, { fit: 'contain', position: 'centre' })
+                .png().toBuffer();
+            } catch (cutoutError) {
+              // The cutout model is optional: a failed/slow download must never
+              // turn a real NPC portrait into an empty dark card.
+              console.warn('[WORLD VISUAL] Détourage indisponible pour ' + castMember.name + ', portrait original conservé:', cutoutError.message);
+              portrait = await sharp(raw).rotate()
+                .resize(cardWidth - 12, 142, {
+                  fit: 'contain',
+                  position: 'centre',
+                  background: { r: 23, g: 38, b: 56, alpha: 1 }
+                })
+                .png().toBuffer();
+            }
           }
         } catch (portraitError) {
           console.warn('[WORLD VISUAL] Portrait ignoré (' + castMember.name + '):', portraitError.message);
