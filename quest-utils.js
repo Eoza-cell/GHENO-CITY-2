@@ -9,7 +9,8 @@ function normalizeEvidence(value) {
 async function validateObjectiveEvidence(player, quest, objectiveIndex, evidence = {}) {
     const action = normalizeEvidence(evidence.actionText);
     const narration = normalizeEvidence(evidence.narration);
-    const objective = normalizeEvidence(quest.objectives?.[objectiveIndex - 1]);
+    const objectiveEntry = quest.objectives?.[objectiveIndex - 1];
+    const objective = normalizeEvidence(typeof objectiveEntry === 'string' ? objectiveEntry : [objectiveEntry?.title, objectiveEntry?.description, objectiveEntry?.kind, objectiveEntry?.target].filter(Boolean).join(' '));
     if (!action || !narration || !objective) return false;
     const combined = action + ' ' + narration;
     const currentPlace = normalizeEvidence([player.location, player.zone, player.subLocation].join(' '));
