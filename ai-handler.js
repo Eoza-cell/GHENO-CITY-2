@@ -809,7 +809,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid, action
     // Execute every quest marker emitted by the narrator. Previously these
     // markers were stripped from the response but never applied to PlayerQuest,
     // which made active missions appear permanently stuck.
-    const questActionRegex = /\[\s*(START_MULTIPLAYER_QUEST|START_QUEST|ADVANCE_QUEST_OBJECTIVE|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\s*:\s*([^\]]+)\]/gi;
+    const questActionRegex = /\[\s*(START_MULTIPLAYER_QUEST|START_QUEST|ADVANCE_QUEST_OBJECTIVE|PROGRESS_MULTIPLAYER_QUEST|PROGRESS_QUEST|PROGRES_QUETE|COMPLETE_MULTIPLAYER_QUEST|COMPLETE_QUEST|COMPLETED_QUEST|FIN_QUETE|UPDATE_QUEST)\s*:\s*([^\]]+)\]/gi;
     let questActionMatch;
     while ((questActionMatch = questActionRegex.exec(text)) !== null) {
         const type = questActionMatch[1].toUpperCase();
@@ -840,7 +840,7 @@ async function parseStatsFromText(text, player, nearbyPlayers, sock, jid, action
                 } else {
                     line = await questUtils.advanceQuest(player, title, progress, args.slice(2).join(' | '));
                 }
-            } else if (type === 'COMPLETED_QUEST' || type === 'FIN_QUETE' || type === 'COMPLETE_MULTIPLAYER_QUEST') {
+            } else if (type === 'COMPLETED_QUEST' || type === 'FIN_QUETE' || type === 'COMPLETE_QUEST' || type === 'COMPLETE_MULTIPLAYER_QUEST') {
                 if (type === 'COMPLETE_MULTIPLAYER_QUEST') {
                     line = await questUtils.completeMultiplayerQuest(player, title, sock);
                 } else {
